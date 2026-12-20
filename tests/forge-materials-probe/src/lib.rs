@@ -1,3 +1,4 @@
+mod quote_bench;
 use yog_api::{Mod, Registry, Schema};
 
 #[derive(Schema)]
@@ -59,6 +60,10 @@ struct Probe;
 impl Mod for Probe {
     fn register(registry: &mut Registry) {
         registry.on::<yog_api::event::server::life::Started, _>(|_, _| {
+            if std::env::var_os("YOG_QUOTE_BENCH").is_some() {
+                quote_bench::run();
+                return;
+            }
             let edge = [
                 0u64,
                 1,
