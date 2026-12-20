@@ -356,13 +356,14 @@ fn absorb(bench: &BenchId) {
     }
 }
 
+fn blueprint_item(bench: &BenchId) -> Option<yog_api::Stack> {
+    yog_api::event::block::inventory_slot(&bench.dimension, bench.pos(), BLUEPRINT_SLOT)
+        .filter(|stack| stack.item.as_str() == BLUEPRINT_ID)
+}
+
 fn blueprint_in(bench: &BenchId) -> (BlueprintView, Option<Blueprint>) {
-    match yog_api::event::block::inventory_slot(&bench.dimension, bench.pos(), BLUEPRINT_SLOT) {
-        Some(yog_api::Stack {
-            item: id,
-            snbt: nbt,
-            ..
-        }) if id.as_str() == BLUEPRINT_ID => match Blueprint::from_nbt(&nbt) {
+    match blueprint_item(bench) {
+        Some(yog_api::Stack { snbt: nbt, .. }) => match Blueprint::from_nbt(&nbt) {
             Some(bp) => {
                 let view = BlueprintView::Design {
                     name: bp.name.clone(),
@@ -484,13 +485,13 @@ struct FabricationFeedback {
 }
 
 fn fabricate(player: &str, bench: &BenchId) -> String {
-    let Some(bp) = blueprint_in(bench).1 else {
+    let Some(bp) = blueprint_item(bench).and_then(|item| Blueprint::from_nbt(&item.snbt)) else {
         return Strings::workbench_need_written();
     };
     if yog_api::event::block::inventory_slot(&bench.dimension, bench.pos(), CHIP_SLOT).is_some() {
         return Strings::workbench_take_chip();
     }
-    let cost = crate::resources::circuit_cost(&bp.circuit, &|id| {
+    let cost = crate::resources::fabrication_cost(&bp.circuit, &|id| {
         crate::chip::CircuitData::load_for_chip(id)
     });
     let stored = STORES.lock().get(bench).copied().unwrap_or_default();

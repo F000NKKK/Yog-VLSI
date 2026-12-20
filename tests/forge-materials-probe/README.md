@@ -9,9 +9,11 @@ The probe runs once at server start. Look for:
 
 ```text
 VLSI parity PASS: 8192 live Rust-to-Script fabricator calls
+VLSI quote PASS: 4096 live Rust-to-Script nested quotes
 ```
 
 This checks the actual mod's provider, JNI bus and signed wire representation
-against Rust's unsigned saturating subtraction. It does not need a player
+against Rust's unsigned saturating subtraction and ordered nested-chip
+discounts, including fractional recipes and round-once behavior. It does not need a player
 and does not touch inventory or world blocks. A missing provider is a failure:
 Rust's fallback in the workbench cannot mask a broken script in this check.

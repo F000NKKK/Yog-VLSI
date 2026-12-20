@@ -6,6 +6,54 @@ struct Balances {
     cost: [i64; 6],
 }
 
+#[derive(Schema)]
+struct Quote {
+    depths: Vec<i32>,
+    subtotals: Vec<f64>,
+    print_share: f64,
+    max_depth: i32,
+}
+
+fn quotes_match(mut sample: impl FnMut() -> u64) -> bool {
+    for case in 0..4096 {
+        let mut quote = Quote {
+            depths: Vec::new(),
+            subtotals: Vec::new(),
+            print_share: 0.5,
+            max_depth: 4,
+        };
+        let mut expected = [0.0f64; 6];
+        for row in 0..(1 + case % 23) {
+            let depth = if row == 0 {
+                1
+            } else {
+                (1 + sample() % 4) as i32
+            };
+            quote.depths.push(depth);
+            for (material, total) in expected.iter_mut().enumerate() {
+                let units = if case < 8 {
+                    if material == 0 {
+                        1.0
+                    } else {
+                        material as f64 / 3.0
+                    }
+                } else {
+                    (sample() % 1_000_001) as f64 / (1 + sample() % 17) as f64
+                };
+                quote.subtotals.push(units);
+                *total += units / f64::from(1u32 << depth);
+            }
+        }
+        let expected = expected.map(f64::ceil);
+        let actual = yog_api::call_export::<_, [f64; 6]>("yog-vlsi", "fabrication_quote", &quote);
+        if actual != Some(expected) {
+            yog_api::error!("VLSI quote parity failed at case {case}: {actual:?} != {expected:?}");
+            return false;
+        }
+    }
+    true
+}
+
 struct Probe;
 
 impl Mod for Probe {
@@ -61,6 +109,9 @@ impl Mod for Probe {
                 }
             }
             yog_api::info!("VLSI parity PASS: 8192 live Rust-to-Script fabricator calls");
+            if quotes_match(sample) {
+                yog_api::info!("VLSI quote PASS: 4096 live Rust-to-Script nested quotes");
+            }
         });
     }
 }

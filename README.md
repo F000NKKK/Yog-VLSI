@@ -76,6 +76,12 @@ uses signed 64-bit slots to preserve every bit of a balance; the script
 compares the values as unsigned. If the script provider is unavailable,
 the workbench applies the same subtraction rule locally.
 
+[`FabricationQuote.ys`](src/FabricationQuote.ys) applies the nesting discount
+to the crafting subtotals and rounds once, after all chips have been added.
+The server collects the recipe subtotals and resolves saved chips. Only an
+actual fabrication request calls this service; regular screen previews and
+very large input sets keep the streaming Rust calculation.
+
 A [dedicated-server parity probe](tests/forge-materials-probe/) checks the
 Rust-to-Script service with ordinary amounts and the full 64-bit range.
 
