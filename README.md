@@ -67,6 +67,18 @@ and its material cost. Build this example with the current Yog Mod Loader
 checkout: it needs the compiler's support for a `[Provide]` method inside a
 `mod` and the host's targeted sound packet.
 
+### Material shortfalls in Yog Script
+
+[`FabricationMaterials.ys`](src/FabricationMaterials.ys) calculates what
+each of the six workbench materials is missing before a chip can be made.
+The native workbench still owns inventory and commits payment. The bus
+uses signed 64-bit slots to preserve every bit of a balance; the script
+compares the values as unsigned. If the script provider is unavailable,
+the workbench applies the same subtraction rule locally.
+
+A [dedicated-server parity probe](tests/forge-materials-probe/) checks the
+Rust-to-Script service with ordinary amounts and the full 64-bit range.
+
 ### The simulator
 
 The circuit inside a chip follows vanilla's rules: dust and its power levels,

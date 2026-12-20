@@ -1,0 +1,8 @@
+[mod]
+id = "vlsi-fabrication-parity"
+name = "VLSI Fabrication Parity"
+version = "0.0.0"
+license = "MIT"
+
+[dependencies]
+yog-api = "0.109.0"

@@ -10,6 +10,30 @@ use yog_api::yog_ids::kind;
 /// An amount of each [`Resource`], in [`Resource::ALL`] order.
 pub type Amounts = [u64; 6];
 
+#[derive(yog_api::Schema)]
+struct FabricationBalances {
+    // The signed wire primitives preserve all bits for Java's record codec.
+    stored: [i64; 6],
+    cost: [i64; 6],
+}
+
+/// What is still needed before the workbench can fabricate a chip.
+pub fn shortfalls(stored: Amounts, cost: Amounts) -> Amounts {
+    let balances = FabricationBalances {
+        stored: stored.map(|n| n as i64),
+        cost: cost.map(|n| n as i64),
+    };
+    yog_api::call_export::<_, [i64; 6]>("yog-vlsi", "fabrication_shortfalls", &balances)
+        // A bad reply cannot authorize spending materials the host lacks.
+        .filter(|missing| (0..missing.len()).all(|i| (missing[i] == 0) == (stored[i] >= cost[i])))
+        .map_or_else(
+            // A headless/native-only host and the brief reload interval have
+            // no script provider. Keep exactly the same material rule there.
+            || std::array::from_fn(|i| cost[i].saturating_sub(stored[i])),
+            |result| result.map(|n| n as u64),
+        )
+}
+
 impl Resource {
     /// The workbench slot it's fed through (1–6; 0 is the chip, 7 the blueprint).
     pub fn slot(self) -> u32 {
@@ -162,6 +186,17 @@ fn add_block(id: &str, n: f64, total: &mut [f64; 6]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shortfalls_without_a_script_host_keep_native_behavior() {
+        assert_eq!(
+            shortfalls(
+                [1, 3, 5, u64::MAX, 0, 1 << 63],
+                [3, 3, 3, 1, u64::MAX, u64::MAX]
+            ),
+            [2, 0, 0, 0, u64::MAX, (1 << 63) - 1],
+        );
+    }
 
     #[test]
     fn compact_numbers() {

@@ -493,23 +493,17 @@ fn fabricate(player: &str, bench: &BenchId) -> String {
     let cost = crate::resources::circuit_cost(&bp.circuit, &|id| {
         crate::chip::CircuitData::load_for_chip(id)
     });
-    {
-        let stores = STORES.lock();
-        let stored = stores.get(bench).copied().unwrap_or_default();
-        let missing: Vec<String> = Resource::ALL
-            .iter()
-            .filter(|r| stored[r.index()] < cost[r.index()])
-            .map(|r| {
-                format!(
-                    "{} {}",
-                    r.shown(cost[r.index()] - stored[r.index()]),
-                    r.name()
-                )
-            })
-            .collect();
-        if !missing.is_empty() {
-            return Strings::workbench_not_enough(missing.join(", "));
-        }
+    let stored = STORES.lock().get(bench).copied().unwrap_or_default();
+    let shortfalls = crate::resources::shortfalls(stored, cost);
+    let missing: Vec<String> = Resource::ALL
+        .iter()
+        .filter_map(|r| {
+            let units = shortfalls[r.index()];
+            (units != 0).then(|| format!("{} {}", r.shown(units), r.name()))
+        })
+        .collect();
+    if !missing.is_empty() {
+        return Strings::workbench_not_enough(missing.join(", "));
     }
     let meta = ChipMeta {
         id: crate::chip::new_id(),

@@ -1,0 +1,21 @@
+using Yog.Native;
+
+// The bus carries i64 bit patterns because Java records have no unsigned
+// primitive. Interpret them as u64 before comparing material balances.
+mod FabricationMaterials {
+    [Provide("yog-vlsi:fabrication_shortfalls")]
+    static i64[] Shortfalls(i64[] stored, i64[] cost) {
+        if (stored.Length != cost.Length) {
+            return new i64[0];
+        }
+        let missing = new i64[cost.Length];
+        for (let mut i = 0; i < cost.Length; i += 1) {
+            let have = (u64) stored[i];
+            let need = (u64) cost[i];
+            if (need.CompareTo(have) > 0) {
+                missing[i] = (i64) (need - have);
+            }
+        }
+        return missing;
+    }
+}
