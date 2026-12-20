@@ -1,0 +1,5 @@
+{
+  "sounds": [
+    { "file": "minecraft:random/click", "volume": 0.8, "pitch": 0.75 }
+  ]
+}

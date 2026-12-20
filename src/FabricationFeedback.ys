@@ -1,0 +1,13 @@
+using Yog.Native;
+
+// The native workbench owns inventory and costs. This script owns the cue;
+// its provider is replaced independently by Yog Script's hot reload.
+mod FabricationFeedback {
+    [Service("yog:sound/play_to_player")]
+    static extern bool PlayToPlayer(string player, string sound, f32 volume, f32 pitch);
+
+    [Provide("yog-vlsi:fabrication_feedback")]
+    static bool Play(string player) {
+        return PlayToPlayer(player, "yog-vlsi:fabricate", 1.0f32, 1.0f32);
+    }
+}

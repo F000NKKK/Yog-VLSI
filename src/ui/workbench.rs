@@ -474,11 +474,16 @@ fn run_request(player: &str, request: Request) -> String {
                 Err(e) => e,
             }
         }
-        Request::Fabricate { bench } => fabricate(&bench),
+        Request::Fabricate { bench } => fabricate(player, &bench),
     }
 }
 
-fn fabricate(bench: &BenchId) -> String {
+#[derive(Schema)]
+struct FabricationFeedback {
+    player: String,
+}
+
+fn fabricate(player: &str, bench: &BenchId) -> String {
     let Some(bp) = blueprint_in(bench).1 else {
         return Strings::workbench_need_written();
     };
@@ -528,6 +533,16 @@ fn fabricate(bench: &BenchId) -> String {
     for (s, c) in store.iter_mut().zip(cost) {
         *s -= c;
     }
+    drop(stores);
+    // The Script provider may be absent during a reload. Feedback is
+    // best-effort and must not alter a committed fabrication.
+    let _: Option<bool> = yog_api::call_export(
+        "yog-vlsi",
+        "fabrication_feedback",
+        &FabricationFeedback {
+            player: player.to_owned(),
+        },
+    );
     Strings::workbench_fabricated(&meta.name, bp.tier.name(), meta.ports.len())
 }
 

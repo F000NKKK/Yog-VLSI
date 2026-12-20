@@ -54,6 +54,19 @@ pick its channel, and it shows up on the ALU's board under that name.
 
 <p align="center"><img src="docs/images/screen-port.png" alt="A Redstone Port: name, direction and bus channel" width="640"></p>
 
+### Fabrication feedback in Yog Script
+
+The workbench's confirmation cue is defined in
+[`resources/sound/fabricate.ysound`](resources/sound/fabricate.ysound) and
+played by [`src/FabricationFeedback.ys`](src/FabricationFeedback.ys).
+Try crafting a chip on a server with two players: only the player who
+successfully fabricates should hear it. A full output slot or missing
+materials should stay silent. The sound never decides whether crafting
+succeeds; the Rust workbench calls the script only after committing the chip
+and its material cost. Build this example with the current Yog Mod Loader
+checkout: it needs the compiler's support for a `[Provide]` method inside a
+`mod` and the host's targeted sound packet.
+
 ### The simulator
 
 The circuit inside a chip follows vanilla's rules: dust and its power levels,
