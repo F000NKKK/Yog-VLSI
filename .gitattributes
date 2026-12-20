@@ -11,3 +11,7 @@
 *.ytexture diff=ydata
 *.ymaterial diff=ydata
 *.ydata diff=ydata
+
+# binary asset sources: never convert line endings
+*.yres binary
+*.ytexture binary

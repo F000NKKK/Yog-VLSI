@@ -1,0 +1,44 @@
+SDAT�mod_namemod_descriptionitem_group)block.vlsi_workbench3block.vlsi_workbench.descblock.alu_wood'block.alu_wood.descblock.alu_stone)block.alu_stone.descblock.alu_gold'block.alu_gold.descblock.alu_iron'block.alu_iron.desc#block.alu_diamond-block.alu_diamond.desc'block.alu_netherite1block.alu_netherite.desc%block.analog_cable/block.analog_cable.desc'block.digital_cable1block.digital_cable.desc'block.redstone_port1block.redstone_port.desc!block.port_input#block.port_outputblock.port_bidiblock.port.descchip.infochip.portschip.no_portsitem.chip_wood'item.chip_wood.descitem.chip_stone)item.chip_stone.descitem.chip_gold'item.chip_gold.descitem.chip_iron'item.chip_iron.desc#item.chip_diamond-item.chip_diamond.desc'item.chip_netherite1item.chip_netherite.descitem.blueprint'item.blueprint.desc#resource_redstoneresource_ironresource_goldresource_quartzresource_woodresource_stonetier_woodtier_stonetier_goldtier_irontier_diamondtier_netheriteport_mode_input!port_mode_outputport_mode_bidi!port_short_input#port_short_outputport_short_bidi-screen.workbench.title+screen.workbench.chip5screen.workbench.resources+screen.workbench.edit5screen.workbench.fabricate#screen.port.title?screen.port.channel_placeholder9screen.port.name_placeholder!screen.port.done!screen.alu.chips-screen.alu.clear_links5screen.workbench.blueprint?screen.workbench.blueprint_help;screen.workbench.no_blueprint+screen.workbench.nameCscreen.workbench.name_placeholder+screen.workbench.tier3screen.workbench.template?screen.workbench.template_empty/screen.workbench.create9screen.workbench.design_tier+screen.workbench.cost3screen.workbench.cost_row+screen.workbench.freeCscreen.workbench.resource_tooltip!screen.alu.title!screen.alu.slots#screen.alu.inputs%screen.alu.outputs'screen.alu.sleeping!screen.alu.emptyscreen.alu.busscreen.alu.help5screen.port.redstone_titleblock.display%block.display.desc)screen.display.title?screen.display.size_placeholderEscreen.display.channel_placeholder/screen.display.channelsdisplay.no_roomcommand.helpcommand.no_nbtcommand.no_chip!command.no_portscommand.portcommand.chip'editor.no_dimensioneditor.editing%editor.not_editingeditor.summaryeditor.saved!editor.saved_new)editor.saved_dropped+editor.workbench_only)board.wire_direction)workbench.need_blank'workbench.no_design-workbench.write_failed#workbench.created-workbench.need_written'workbench.take_chip)workbench.not_enough+workbench.chip_failed)workbench.fabricatedYog VLSI�超大规模集成电路——设计并制造红石微芯片，由 Rust 加速的模拟虚拟机运行。含多阶级工作台、ALU 方块与芯片互联。�VLSI 工作台�§7设计并制造红石微芯片。
+§7右键打开设计界面。
+§7放入空白芯片、蓝图或资源。木质 ALU�§7放入已编程的微芯片，右键打开节点编辑器。
+§7最大芯片数：2 | 每面数字通道数：8石质 ALU�§7放入已编程的微芯片，右键打开节点编辑器。
+§7最大芯片数：3 | 每面数字通道数：16金质 ALU�§7放入已编程的微芯片，右键打开节点编辑器。
+§7最大芯片数：4 | 每面数字通道数：24铁质 ALU�§7放入已编程的微芯片，右键打开节点编辑器。
+§7最大芯片数：5 | 每面数字通道数：32钻石 ALU�§7放入已编程的微芯片，右键打开节点编辑器。
+§7最大芯片数：6 | 每面数字通道数：48!下界合金 ALU�§7放入已编程的微芯片，右键打开节点编辑器。
+§7最大芯片数：8 | 每面数字通道数：64模拟线缆�§7传输单路模拟红石信号（0–15）。
+§7将红石端口接到外部红石线路。数字线缆�§7最多传输 256 位数字信号（64 通道 × 4 色）。
+§7在 ALU 之间连接数字端口。红石端口�§7将模拟线缆接入红石。
+§7右键命名并设置输入或输出；名称会显示在 ALU 界面上。/VLSI 端口（输入）/VLSI 端口（输出）/VLSI 端口（双向）�§7放置在芯片的虚拟电路内。
+§7右键命名并设置输入/输出/双向。Q§7{tier} · §b每刻最多 {steps} 步'§7端口：{ports}§7端口：无木质微芯片�§7阶级：§e木质§7 | §b8 步/刻§7 | §a16×16 世界
+§7放入§6VLSI 工作台§7设计电路。
+§7端口：无（未编程）石质微芯片�§7阶级：§e石质§7 | §b32 步/刻§7 | §a32×32 世界
+§7放入§6VLSI 工作台§7设计电路。
+§7端口：无（未编程）金质微芯片�§7阶级：§e金质§7 | §b128 步/刻§7 | §a64×64 世界
+§7放入§6VLSI 工作台§7设计电路。
+§7端口：无（未编程）铁质微芯片�§7阶级：§e铁质§7 | §b512 步/刻§7 | §a64×64 世界
+§7放入§6VLSI 工作台§7设计电路。
+§7端口：无（未编程）钻石微芯片�§7阶级：§e钻石§7 | §b4096 步/刻§7 | §a128×128 世界
+§7放入§6VLSI 工作台§7设计电路。
+§7端口：无（未编程）+下界合金微芯片�§7阶级：§e下界合金§7 | §b32768 步/刻§7 | §a256×256 世界
+§7放入§6VLSI 工作台§7设计电路。
+§7端口：无（未编程）VLSI 蓝图�§7保存芯片设计，便于分享。
+§7放入 VLSI 工作台即可导入。
+§7先合成空白蓝图，再从工作台导出。红石铁金石英木材石头木质石质金质铁质钻石下界合金输入输出双向入出��芯片资源设计制造端口O总线通道（位于数字线缆上）引脚名称完成�清除连线蓝图�把蓝图放进这里。
+空白蓝图：命名，选阶级和起始内容（空白或现成门电路），然后创建。
+已写入的蓝图：在编辑器中打开，或用它制造芯片。没有蓝图名称设计名称…阶级：{tier}'起始：{template}空白创建c{tier} · {ports} 个端口 · {blocks} 个方块造价O{resource}：需 {need}（存 {have}）1免费——空白设计U{resource}：{amount}
+可放入：{inputs}a{tier} ALU——{chips}/{max} 个芯片运行中M此阶级下 1–{max} 号槽位有效��停机O把已编程的芯片放入下方槽位总线 {side}�	输入（左）：各面线缆送进来的信号。输出（右）：送出到该面线缆的信号。
+从输出引脚（右缘）拖到输入引脚（左缘）即可连线——芯片到芯片的连线留在 ALU 内部。
+把连线从输入引脚拖走可移动它，拖到空白处则删除。按标题拖动芯片或输入/输出面板。
+拖动空白处移动视图，滚轮缩放。
+数字线缆接到的一侧是总线：连入通道左引脚即可驱动它，从右引脚接出即可读取；拉下其底部横条可增加通道。
+给红石端口命名（右键它），名称会显示在其线缆所接的一侧。�显示器�§7带 GPU 的 256×256 屏幕，通过数字线缆驱动。
+§7画面显示在放置时朝向你的那一面。
+§7右键设置尺寸（1–1024 格）和总线通道。�5尺寸（格，1–1024）%起始总线通道�通道 {first}–{last}：数据 8、寄存器 8、切换、应答Q这里放不下 {size}×{size} 的屏幕�§6Yog VLSI §7——超大规模集成电路
+§7设计保存在蓝图上：把蓝图放进 VLSI 工作台。
+§7/vlsi save                 §f——保存正在编辑的电路并返回
+§7/vlsi info                 §f——显示手持芯片的信息9§c手持物品没有 NBT。=§c没有 VLSI 芯片数据。§7（无）[  §e{label}§7：{mode}（{x}，{y}，{z}）�§6芯片：§f{name}
+§7ID：§f{id}
+§7阶级：§e{tier}
+§7端口：
+{ports}s§c无法进入编辑器维度——详见游戏日志。�§6正在编辑“{name}”——{tier} 阶，{width}×{depth}。§7完成后输入 /vlsi save。U§c你当前没有在编辑 VLSI 电路。M{ports} 个端口，{blocks} 个方块s§a已将“{name}”保存到其蓝图——{summary}。�§a已将“{name}”保存到物品栏中的新蓝图——{summary}。�§e已将“{name}”保存到落在此处的新蓝图——{summary}。g§c电路编辑器只能从 VLSI 工作台进入。g§c连线必须从输出引脚连到输入引脚。O§c请把空白蓝图放入工作台。S§c没有名为“{design}”的设计。1§c无法写入蓝图。W§a已创建“{name}”（{tier} 阶）。[§c请把已写入的蓝图放入工作台。O§c请先取出芯片槽中的芯片。=§c资源不足：{missing}。I§c无法把芯片放入芯片槽。§a已制造“{name}”（{tier} 阶，{ports} 个端口）。

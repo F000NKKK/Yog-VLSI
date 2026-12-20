@@ -3,3 +3,13 @@ bin/
 .yog-idle/
 *.designer.rs
 __pycache__/
+
+# local build/run logs
+build.log
+client.log
+run.log
+
+# local build/run logs
+build.log
+client.log
+run.log
