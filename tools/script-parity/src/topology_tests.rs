@@ -4,16 +4,17 @@ use yog_script_run::{Interp, Program, Value};
 
 const SCRIPT: &str = include_str!("../fixtures/WireTopology.ys");
 
-fn build(size: i64, cells: &[i64], kinds: &[i64]) -> Vec<i64> {
+fn run(name: &str, size: i64, cells: &[i64], kinds: Option<&[i64]>) -> Vec<i64> {
     let checked = check("WireTopology.ys", SCRIPT);
     assert!(checked.problems.is_empty(), "{:#?}", checked.problems);
     let program = Program::of(&[&system::DECLS, &checked.file.decls]);
     let list = |values: &[i64]| Value::list(values.iter().copied().map(Value::Int).collect());
+    let mut args = vec![Value::Int(size), list(cells)];
+    if let Some(kinds) = kinds {
+        args.push(list(kinds));
+    }
     let Value::List(result) = Interp::new(&program)
-        .call(
-            "BuildTopology",
-            vec![Value::Int(size), list(cells), list(kinds)],
-        )
+        .call(name, args)
         .expect("build topology")
     else {
         panic!("expected packed graph")
@@ -26,6 +27,22 @@ fn build(size: i64, cells: &[i64], kinds: &[i64]) -> Vec<i64> {
             _ => panic!("expected integer index"),
         })
         .collect()
+}
+
+fn build(size: i64, cells: &[i64], kinds: &[i64]) -> Vec<i64> {
+    run("BuildTopology", size, cells, Some(kinds))
+}
+
+#[test]
+fn sparse_neighborhood_follows_slopes_across_air_without_index_wrap() {
+    let mut expected = vec![-1; 42];
+    expected[18 + 2] = 2; // lower wire 1 -> side air 2 -> upper wire 18
+    expected[18 + 8 + 3] = 2; // lower wire 3 -> side air 2 -> upper wire 18
+    expected[18 + 16 + 4 + 2] = 1; // upper wire 18 -> east air 19 -> lower wire 3
+    expected[18 + 16 + 4 + 3] = 0; // upper wire 18 -> west air 17 -> lower wire 1
+    assert_eq!(run("BuildNeighborhood", 4, &[1, 3, 18], None), expected);
+    assert!(run("BuildNeighborhood", 4, &[3, 3], None).is_empty());
+    assert!(run("BuildNeighborhood", 4, &[64], None).is_empty());
 }
 
 #[test]

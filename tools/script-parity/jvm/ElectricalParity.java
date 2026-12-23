@@ -42,9 +42,10 @@ public final class ElectricalParity {
     private static void phases(String file) throws Exception {
         ByteBuffer data = read(file, 0x53485056);
         var workspace = new WirePropagation.WireWorkspace();
-        int[] previous = null;
+        int[] previous = null, previousCells = null, near = null, slopes = null;
+        int previousSize = -1;
         int cases = 0;
-        long cells = 0, wireCount = 0, graphChanges = 0;
+        long cells = 0, wireCount = 0, graphChanges = 0, geometryChanges = 0, neighborRanks = 0;
         while (data.hasRemaining()) {
             int count = data.getInt(), size = data.getInt();
             int[] indices = array(data, count);
@@ -53,12 +54,24 @@ public final class ElectricalParity {
                 codes[i] = data.getInt(); powers[i] = data.getInt(); ports[i] = data.getInt(); watched[i] = data.getInt();
             }
             int[] expectedElectrical = array(data, count * 4);
-            int[] near = array(data, count * 6), slopes = array(data, count * 8);
+            int[] expectedNear = array(data, count * 6), expectedSlopes = array(data, count * 8);
             int[] expectedBefore = array(data, count * 3);
             int[] expectedPower = array(data, count);
             int[] expectedAfter = array(data, count * 2);
             int[] electrical = CellElectrical.Electrical(codes, powers, ports, watched);
             equal(expectedElectrical, electrical, "electrical cells " + cases);
+            if (size != previousSize || !Arrays.equals(previousCells, indices)) {
+                int[] geometry = WireTopology.BuildNeighborhood(size, indices);
+                if (geometry.length != count * 14) throw new AssertionError("rejected geometry");
+                near = Arrays.copyOfRange(geometry, 0, count * 6);
+                slopes = Arrays.copyOfRange(geometry, count * 6, geometry.length);
+                previousSize = size;
+                previousCells = indices;
+                geometryChanges++;
+            }
+            equal(expectedNear, near, "native direct neighbor ranks " + cases);
+            equal(expectedSlopes, slopes, "native slope ranks " + cases);
+            neighborRanks += (long) count * 14;
             int[] before = CellElectrical.BeforeWire(electrical, near, slopes);
             equal(expectedBefore, before, "pre-wire phases " + cases);
             int[] relevant = new int[count], kinds = new int[count];
@@ -95,6 +108,7 @@ public final class ElectricalParity {
             wireCount += wires;
         }
         System.out.printf("%d native electrical snapshots, %d active cells, %d wire levels, %d topology changes: exact composed JVM match%n", cases, cells, wireCount, graphChanges);
+        System.out.printf("%d direct/slope ranks exact; %d JVM geometry rebuilds, reusing unchanged cell layouts%n", neighborRanks, geometryChanges);
     }
 
     public static void main(String[] args) throws Exception {
