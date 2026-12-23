@@ -294,3 +294,72 @@ ALUs. At the largest size the median time is comparable, but the JVM phase
 array allocation remains a concrete production issue. The next steps are
 functional parity and a bounded resident-state pass, not repeated tuning
 of a microbenchmark. No measured SIMD claim or Minecraft tick claim.
+
+## Resident settle requests
+
+`RedstoneWorkspace.Advance` accepts strictly increasing packed cell IDs
+and levels as interleaved pairs. A complete frame is validated before any
+port value changes. No change leaves an already quiet board quiet; a
+changed input marks it dirty even when the settle budget is zero. Its
+detached reply contains the number of steps, quiet flag and sorted
+output/bidirectional port ID/level pairs. Geometry, wire ranks and the
+settle comparison buffer belong to the instance. After a topology edit,
+`Invalidate` fences every request until a successful `Initialize`; the
+previous clock fact is restored with `ResumeClock` for a running board.
+Only dirty/native topology snapshots initialize this path; the subsequent
+native snapshots in the oracle are assertions, not input to the JVM.
+
+Run the independent replay locally using the same JDK and API settings as
+the other fixture runners:
+
+```sh
+bash tools/script-parity/run-resident-settle-local.sh /tmp/vlsi-resident-evidence
+```
+
+The runner compares output projections and complete cell states across
+successive native batches with varying budgets and changed inputs, including
+quiet zero-step batches, dirty zero-budget requests and reinitialization
+after a topology edit. It also exercises invalid-frame atomicity, instance
+isolation and explicit invalidation. It reports checked fields and input /
+output word counts; these are correctness and transport-size evidence,
+not timing or real JNI performance. The native runtime path remains active
+until resident ownership can be attached to a real game board and measured.
+
+Local run on 2026-12-23 with Rust 1.100.0, Loader source
+`919f0c4355755b7192e4bbd08c241f448e090301` and OpenJDK
+21.0.13.1 (Debian) on AMD EPYC 9V45: 5 topology initializations,
+180 resident requests, 273 executed ticks, 54 quiet zero-step requests
+and 25 dirty zero-budget requests. All 1,427,256 projected and snapshot
+fields matched. Incremental requests carried 802 input words and 1,080
+reply words, excluding initial topology snapshots. Fixture SHA-256:
+`61aaad1782c79783c1c2a218eac12d9054c8e538c919753d5ee9b6d71cdd4957`.
+The actual generated JVM code also passed the invalid-frame and ownership
+checks. Existing 73 independent bounded batch and 432 synchronous-tick
+oracles still matched, and the native project check and 80 regular
+native tests passed (16 local-only tests ignored).
+
+After the correctness runner, execute the matched bounded timing locally:
+
+```sh
+bash tools/script-parity/run-resident-settle-bench-local.sh /tmp/vlsi-resident-evidence
+```
+
+The first three scenarios each process the same 36 request frames, with
+initialization/clone, fixture parsing and comparison outside the timed
+request sequence. Both native and JVM include input updates, settling and
+building the output projection; the JVM measurement excludes JNI and
+records allocations during the request sequence. One 400 ms warmup and
+three 400 ms samples, medians in microseconds per request:
+
+| Edge | Active cells | Native Rust | JVM resident | JVM bytes/request |
+|---:|---:|---:|---:|---:|
+| 16 | 28 | 2.174 | 2.997 | 3,064 |
+| 16 | 288 | 21.576 | 27.176 | 21,208 |
+| 64 | 4,608 | 728.978 | 748.683 | 731,411 |
+
+The resident path is close to native on the largest measured sequence but
+still slower on these medians. These consecutive, mixed-budget requests
+are not directly comparable to the prior isolated stateless 8-step
+benchmark. JVM phase allocations remain significant on the largest
+board. No gameplay or JNI speedup is established: runtime selection stays
+native.

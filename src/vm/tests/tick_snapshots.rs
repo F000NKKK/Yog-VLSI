@@ -3,6 +3,8 @@
 use super::*;
 use std::io::{BufWriter, Write};
 
+mod resident;
+
 fn word(output: &mut impl Write, value: u32) {
     output
         .write_all(&value.to_le_bytes())

@@ -15,9 +15,12 @@ public class RedstoneWorkspace {
     private i32[] _slopes = new i32[0];
     private i32[] _wireRanks = new i32[0];
     private i32[] _sources = new i32[0];
+    private i32[] _outputRanks = new i32[0];
     private WireWorkspace _wires = new WireWorkspace();
+    private SettleHistory _history = new SettleHistory(0);
     private i64 _tick = 0;
     private bool _ready = false;
+    private bool _quiet = false;
 
     public static bool Supports(i32 code) {
         if (code < 0) { return false; }
@@ -50,6 +53,7 @@ public class RedstoneWorkspace {
         let mut points = new i32[count];
         let mut relevantCount = 0;
         let mut wireCount = 0;
+        let mut outputCount = 0;
         for (let mut i = 0; i < count; i += 1) {
             let start = i * 8;
             if (!Supports(state[start]) || state[start + 1] < 0 || state[start + 1] > 15
@@ -61,16 +65,20 @@ public class RedstoneWorkspace {
             let kind = CellElectrical.CellKind(codes[i]);
             if (kind != 0) { relevantCount += 1; }
             if (kind == 1) { wireCount += 1; }
+            if (IsOutputPort(codes[i])) { outputCount += 1; }
         }
         let mut relevant = new i32[relevantCount];
         let mut kinds = new i32[relevantCount];
         let mut wireRanks = new i32[wireCount];
+        let mut outputRanks = new i32[outputCount];
         let mut r = 0;
         let mut w = 0;
+        let mut o = 0;
         for (let mut i = 0; i < count; i += 1) {
             let kind = CellElectrical.CellKind(codes[i]);
             if (kind != 0) { relevant[r] = indices[i]; kinds[r] = kind; r += 1; }
             if (kind == 1) { wireRanks[w] = i; w += 1; }
+            if (IsOutputPort(codes[i])) { outputRanks[o] = i; o += 1; }
         }
         let graph = WireTopology.BuildTopology(size, in relevant, in kinds);
         if (graph.Length < 3 || graph[0] != wireCount) { return false; }
@@ -91,22 +99,66 @@ public class RedstoneWorkspace {
         this._timers = move timers; this._ports = move ports; this._watched = move watched; this._points = move points;
         this._neighbors = move neighbors; this._slopes = move slopes; this._wireRanks = move wireRanks;
         this._sources = new i32[wireCount]; this._wires = move wires;
-        this._tick = 0; this._ready = true;
+        this._outputRanks = move outputRanks;
+        this._history = new SettleHistory(count);
+        this._tick = 0; this._ready = true; this._quiet = false;
         return true;
+    }
+
+    private static bool IsOutputPort(i32 code) =>
+        BlockCode.Kind(code) == BlockCode.Port && BlockCode.PortMode(code) != BlockCode.InputPort;
+
+    private i32 InputRank(i32 cellIndex) {
+        let rank = WireTopology.Find(in this._indices, cellIndex);
+        if (rank < 0 || BlockCode.Kind(this._codes[rank]) != BlockCode.Port
+            || BlockCode.PortMode(this._codes[rank]) == BlockCode.OutputPort) { return -1; }
+        return rank;
+    }
+
+    private void UpdateInput(i32 rank, i32 power) {
+        if (this._ports[rank] != power) {
+            this._ports[rank] = power;
+            this._quiet = false;
+        }
     }
 
     public bool SetPortInput(i32 cellIndex, i32 power) {
         if (!this._ready || power < 0 || power > 15) { return false; }
-        let rank = WireTopology.Find(in this._indices, cellIndex);
-        if (rank < 0 || this._codes[rank] % 256 != 23 || this._codes[rank] / 256 == 1) { return false; }
-        this._ports[rank] = power;
+        let rank = this.InputRank(cellIndex);
+        if (rank < 0) { return false; }
+        this.UpdateInput(rank, power);
+        return true;
+    }
+
+    // One sorted frame of changed input ports. No mutation until the entire
+    // frame has passed validation, including the last pair.
+    private bool ApplyPortInputs(in i32[] updates) {
+        if (!this._ready || updates.Length % 2 != 0) { return false; }
+        let mut previous = -1;
+        for (let mut i = 0; i < updates.Length; i += 2) {
+            let index = updates[i];
+            let power = updates[i + 1];
+            if (index <= previous || power < 0 || power > 15 || this.InputRank(index) < 0) { return false; }
+            previous = index;
+        }
+        for (let mut i = 0; i < updates.Length; i += 2) {
+            this.UpdateInput(this.InputRank(updates[i]), updates[i + 1]);
+        }
         return true;
     }
 
     public i32 PortOutput(i32 cellIndex) {
+        if (!this._ready) { return 0; }
         let rank = WireTopology.Find(in this._indices, cellIndex);
-        if (rank < 0 || this._codes[rank] % 256 != 23 || this._codes[rank] / 256 == 0) { return 0; }
+        if (rank < 0 || !IsOutputPort(this._codes[rank])) { return 0; }
         return this._powers[rank];
+    }
+
+    // Geometry edits invalidate this instance before further requests. A
+    // successful Initialize establishes the next independent topology/state.
+    public void Invalidate() {
+        this._ready = false;
+        this._quiet = false;
     }
 
     public bool Step() {
@@ -143,20 +195,41 @@ public class RedstoneWorkspace {
     // block code, power, strong/weak, timer and watched for each active cell.
     // The port inputs and wire shape are deliberately excluded.
     public i32[] SettleBudget(i32 budget) {
-        if (!this._ready || budget <= 0) { return new i32[0]; }
-        let mut history = new SettleHistory(this._codes.Length);
-        history.Update(in this._codes, in this._powers, in this._strong, in this._weak, in this._timers, in this._watched);
+        if (!this._ready || budget < 0) { return new i32[0]; }
+        if (this._quiet || budget == 0) { return SettleHistory.Result(0, this._quiet); }
+        this._history.Update(in this._codes, in this._powers, in this._strong, in this._weak, in this._timers, in this._watched);
         for (let mut n = 0; n < budget; n += 1) {
             if (!this.Step()) { return new i32[0]; }
-            let changed = history.Update(in this._codes, in this._powers, in this._strong, in this._weak, in this._timers, in this._watched);
-            if (!changed) { return SettleHistory.Result(n + 1, true); }
+            let changed = this._history.Update(in this._codes, in this._powers, in this._strong, in this._weak, in this._timers, in this._watched);
+            if (!changed) {
+                this._quiet = true;
+                return SettleHistory.Result(n + 1, true);
+            }
         }
         return SettleHistory.Result(budget, false);
+    }
+
+    // The resident request path sends only changed inputs, then returns
+    // [steps, quiet, outputIndex, level, ...] in packed-index order.
+    public i32[] Advance(in i32[] updates, i32 budget) {
+        if (budget < 0 || !this.ApplyPortInputs(in updates)) { return new i32[0]; }
+        let status = this.SettleBudget(budget);
+        if (status.Length != 2) { return new i32[0]; }
+        let mut reply = new i32[2 + this._outputRanks.Length * 2];
+        reply[0] = status[0];
+        reply[1] = status[1];
+        for (let mut i = 0; i < this._outputRanks.Length; i += 1) {
+            let rank = this._outputRanks[i];
+            reply[2 + i * 2] = this._indices[rank];
+            reply[3 + i * 2] = this._powers[rank];
+        }
+        return reply;
     }
 
     // Expensive detached inspection for tests/debugging, never required for
     // normal ticks or direct reader output. No array alias escapes the VM.
     public i32[] Snapshot() {
+        if (!this._ready) { return new i32[0]; }
         let count = this._codes.Length;
         let mut state = new i32[count * 8];
         for (let mut i = 0; i < count; i += 1) {
