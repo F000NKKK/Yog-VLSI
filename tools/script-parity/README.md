@@ -259,3 +259,37 @@ VM or a game integration. The orchestration currently allocates phase
 arrays; no complete-tick performance or SIMD claim is made. Keep the
 native implementation as the production path until the remaining semantics
 and state ownership are verified.
+
+## Full static-tick timing checkpoint
+
+After `run-component-tick-local.sh`, run the bounded local checkpoint:
+
+```sh
+bash tools/script-parity/run-full-tick-bench-local.sh /tmp/vlsi-tick-evidence
+```
+
+The fixture recreates the busy 16/64/256 layouts (wires, repeaters, solid
+blocks, torches) and drives corresponding input ports through the same
+periodic input sequence. The independent JVM implementation uses the same
+preceding-state evolution. Before timing, 72 successive ticks of the three
+circuits must match all 15,095,808 state fields. Parsing the fixture and
+compilation are excluded; periodic input updates and the complete static
+VM step are included. Both optimized native and JVM passes use 2-second
+warmup and three 2-second samples, sequentially on the same host. Timing
+includes JVM phase array allocations, measured by ThreadMXBean.
+
+Local run on AMD EPYC 9V45, Rust 1.100.0 and Temurin 21.0.13.1+2,
+2026-12-23 (medians, microseconds per tick):
+
+| Edge | Active cells | Native Rust | JVM | JVM bytes/tick |
+|---:|---:|---:|---:|---:|
+| 16 | 288 | 15.560 | 13.892 | 16,672 |
+| 64 | 4,608 | 264.940 | 197.240 | 265,696 |
+| 256 | 73,728 | 4,034.747 | 4,025.855 | 4,250,720 |
+
+This checkpoint includes only the implemented static-circuit semantics,
+not inventory-backed comparators, movement, cable/bus mutation or nested
+ALUs. At the largest size the median time is comparable, but the JVM phase
+array allocation remains a concrete production issue. The next steps are
+functional parity and a bounded resident-state pass, not repeated tuning
+of a microbenchmark. No measured SIMD claim or Minecraft tick claim.

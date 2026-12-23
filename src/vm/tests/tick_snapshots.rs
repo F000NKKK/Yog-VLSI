@@ -32,6 +32,15 @@ fn state(vm: &RedstoneVM, indices: &[u32], output: &mut impl Write) {
     }
 }
 
+fn port_power(tick: usize, port: usize, scenario: usize) -> u8 {
+    match (tick + port * 3 + scenario * 5) % 16 {
+        0 => 15,
+        5..=8 => 11,
+        12..=14 => 15,
+        _ => 0,
+    }
+}
+
 fn trace(mut vm: RedstoneVM, scenario: usize, steps: usize, output: &mut impl Write) {
     let indices = vm.active.clone();
     let ports: Vec<_> = indices
@@ -55,13 +64,7 @@ fn trace(mut vm: RedstoneVM, scenario: usize, steps: usize, output: &mut impl Wr
     for tick in 0..steps {
         count(output, ports.len());
         for (port, &(rank, index)) in ports.iter().enumerate() {
-            let phase = (tick + port * 3 + scenario * 5) % 16;
-            let power = match phase {
-                0 => 15,
-                5..=8 => 11,
-                12..=14 => 15,
-                _ => 0,
-            };
+            let power = port_power(tick, port, scenario);
             let (x, y, z) = vm.pos(index);
             vm.set_port_input(x, y, z, power);
             count(output, rank);
@@ -198,4 +201,82 @@ fn export_native_ticks() {
         trace(vm, scenario, 24, &mut output);
     }
     output.flush().expect("fixture output");
+}
+
+// Same representative busy one-layer layout as the original baseline,
+// but drive each row through an explicit input port and a periodic trace.
+fn benchmark_board(size: u32) -> RedstoneVM {
+    let mut vm = RedstoneVM::new(size);
+    for z in 0..size {
+        for x in 0..size {
+            let block = if z % 2 == 0 {
+                if x == 0 {
+                    input()
+                } else if x % 15 == 0 {
+                    repeater(2)
+                } else {
+                    BlockType::RedstoneWire
+                }
+            } else {
+                BlockType::Solid
+            };
+            vm.set_block(x, 0, z, block);
+        }
+        if z % 2 != 0 {
+            for x in (0..size).step_by(4) {
+                vm.set_block(x, 1, z, TORCH);
+            }
+        }
+    }
+    vm
+}
+
+#[test]
+#[ignore = "local full tick benchmark fixture, compared before timing"]
+fn export_native_tick_benchmark() {
+    let path = std::env::var_os("VLSI_TICK_BENCH_FIXTURES").expect("fixture output path");
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .expect("new fixture file");
+    let mut output = BufWriter::new(file);
+    output.write_all(b"VTIK\x01\0\0\0").expect("header");
+    for size in [16, 64, 256] {
+        trace(benchmark_board(size), 0, 24, &mut output);
+    }
+    output.flush().expect("fixture output");
+}
+
+fn measure(vm: &mut RedstoneVM, tick: &mut usize) -> f64 {
+    let start = std::time::Instant::now();
+    let length = std::time::Duration::from_secs(2);
+    let mut count = 0u64;
+    while start.elapsed() < length {
+        for (port, z) in (0..vm.size).step_by(2).enumerate() {
+            vm.set_port_input(0, 0, z, port_power(*tick, port, 0));
+        }
+        std::hint::black_box(&mut *vm).step();
+        std::hint::black_box(&*vm);
+        *tick += 1;
+        count += 1;
+    }
+    start.elapsed().as_nanos() as f64 / count as f64
+}
+
+#[test]
+#[ignore = "local full synchronous tick timing only"]
+fn benchmark_native_static_ticks() {
+    for size in [16, 64, 256] {
+        let mut vm = benchmark_board(size);
+        let mut tick = 0;
+        measure(&mut vm, &mut tick);
+        for round in 0..3 {
+            println!(
+                "native-tick,{size},{},{round},{:.3}",
+                vm.active.len(),
+                measure(&mut vm, &mut tick)
+            );
+        }
+    }
 }

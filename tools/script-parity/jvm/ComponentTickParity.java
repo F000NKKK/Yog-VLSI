@@ -20,7 +20,7 @@ public final class ComponentTickParity {
         return values;
     }
 
-    private static final class State {
+    static final class State {
         final int[] indices, codes, strong, weak, timers, ports, watched, points, near, slopes;
         int[] powers;
         final int[] wireRanks;
