@@ -13,7 +13,7 @@ public readonly sealed class ResidentSessions {
     }
 
     public readonly string Open(string owner, string token, i32 size, in i32[] indices, in i32[] state, bool hasTicked) {
-        if (owner.Length == 0 || token.Length == 0 || this._epoch.Length == 0) {
+        if (owner.Length == 0 || token.Length == 0 || _epoch.Length == 0) {
             return "";
         }
         let mut workspace = new RedstoneWorkspace();
@@ -21,20 +21,20 @@ public readonly sealed class ResidentSessions {
             return "";
         }
         workspace.ResumeClock(hasTicked);
-        lock (this._owners, ref let owners) {
+        lock (_owners, ref let owners) {
             if (owners.ContainsKey(owner)) {
                 return "";
             }
             owners.Add(owner, new ResidentLease(token, move workspace));
-            return this._epoch;
+            return _epoch;
         }
     }
 
     public readonly i32[] Advance(string owner, string token, string epoch, in i32[] updates, i32 budget) {
-        if (epoch != this._epoch) {
+        if (epoch != _epoch) {
             return new i32[0];
         }
-        lock (this._owners, ref let owners) {
+        lock (_owners, ref let owners) {
             let mut lease = owners.TryGetValue(owner);
             if (lease == null || lease.Token != token) {
                 return new i32[0];
@@ -44,10 +44,10 @@ public readonly sealed class ResidentSessions {
     }
 
     public readonly i32[] Snapshot(string owner, string token, string epoch) {
-        if (epoch != this._epoch) {
+        if (epoch != _epoch) {
             return new i32[0];
         }
-        lock (this._owners, ref let owners) {
+        lock (_owners, ref let owners) {
             let mut lease = owners.TryGetValue(owner);
             if (lease == null || lease.Token != token) {
                 return new i32[0];
@@ -60,7 +60,7 @@ public readonly sealed class ResidentSessions {
     // an open whose successful response was lost. Stale tokens cannot
     // close a different lease of the same owner.
     public readonly bool Close(string owner, string token) {
-        lock (this._owners, ref let owners) {
+        lock (_owners, ref let owners) {
             let mut lease = owners.TryGetValue(owner);
             if (lease == null || lease.Token != token) {
                 return false;
