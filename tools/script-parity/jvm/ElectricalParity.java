@@ -10,7 +10,7 @@ import vlsi.parity.CellElectricalScript.PowerReception;
 import vlsi.parity.CellElectricalScript.PowerBeforeWire;
 import vlsi.parity.WirePropagationScript.WirePropagation;
 import vlsi.parity.WirePropagationScript.WireWorkspace;
-import vlsi.parity.CellElectricalScript.WireTopology;
+import vlsi.parity.CellElectricalScript.WireTopologyFixture;
 import vlsi.parity.CellElectricalScript.BoardGeometry;
 
 /** Compare the actual native cell semantics and composed JVM electrical passes. */
@@ -117,7 +117,7 @@ public final class ElectricalParity {
                     || before.WireSource(i) != expectedBefore[i * 3 + 2])
                     throw new AssertionError("pre-wire phases " + cases + ": rank " + i);
             }
-            int[] graph = WireTopology.BuildTopology(geometry, electrical);
+            int[] graph = WireTopologyFixture.BuildTopology(geometry, electrical);
             int wires = graph[0];
             int[] offsets = Arrays.copyOfRange(graph, wires + 2, wires * 2 + 3);
             int[] links = Arrays.copyOfRange(graph, wires * 2 + 3, graph.length);

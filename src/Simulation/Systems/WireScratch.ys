@@ -1,5 +1,5 @@
 // Owned work buffers for wire attenuation; allocated once per topology.
-public class WireScratch {
+public sealed class WireScratch {
     private i32[] _power;
     private i32[] _head = new i32[16];
     private i32[] _next;
@@ -12,7 +12,7 @@ public class WireScratch {
     }
 
     // All topology and source validation happens before this mutation.
-    public void Propagate(in i32[] sources, in i32[] offsets, in i32[] links) {
+    public void Propagate(in i32[] sources, in WireTopology topology) {
         let count = sources.Length;
         let bucketCount = this._head.Length;
         for (let mut level = 0; level < bucketCount; level += 1) {
@@ -38,8 +38,8 @@ public class WireScratch {
                     this._previous[this._head[level]] = -1;
                 }
                 let candidate = level - 1;
-                for (let mut edge = offsets[index]; edge < offsets[index + 1]; edge += 1) {
-                    let target = links[edge];
+                for (let mut edge = topology.Offset(index); edge < topology.Offset(index + 1); edge += 1) {
+                    let target = topology.Target(edge);
                     let old = this._power[target];
                     if (old < candidate) {
                         // The lower old bucket has not been processed yet.
@@ -66,13 +66,10 @@ public class WireScratch {
         }
     }
 
-    public i32 Level(i32 index) => this._power[index];
-    public i32[] Snapshot() => WirePropagation.CopyArray(in this._power);
-
-    // Only the disposable one-shot caller consumes this result.
-    public i32[] TakePower() {
-        let result = move this._power;
-        this._power = new i32[0];
+    public readonly i32 Level(i32 index) => this._power[index];
+    public readonly i32[] Snapshot() {
+        let mut result = new i32[this._power.Length];
+        for (let mut i = 0; i < result.Length; i += 1) { result[i] = this._power[i]; }
         return result;
     }
 }

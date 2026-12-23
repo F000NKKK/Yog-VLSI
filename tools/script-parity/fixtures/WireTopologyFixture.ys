@@ -1,0 +1,16 @@
+// Pack only at the parity boundary, matching the native fixture format.
+public class WireTopologyFixture {
+    public static i32[] BuildTopology(in BoardGeometry geometry, in CellElectrical electrical) {
+        let mut topology = new WireTopology();
+        if (!topology.Build(in geometry, in electrical)) { return new i32[0]; }
+        let count = topology.Count();
+        let edges = topology.EdgeCount();
+        let mut packed = new i32[count * 2 + edges + 3];
+        packed[0] = count;
+        packed[1] = edges;
+        for (let mut i = 0; i < count; i += 1) { packed[i + 2] = geometry.Index(topology.CellRank(i)); }
+        for (let mut i = 0; i <= count; i += 1) { packed[i + count + 2] = topology.Offset(i); }
+        for (let mut i = 0; i < edges; i += 1) { packed[i + count * 2 + 3] = topology.Target(i); }
+        return packed;
+    }
+}

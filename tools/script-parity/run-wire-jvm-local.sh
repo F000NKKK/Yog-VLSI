@@ -15,7 +15,7 @@ mkdir -p "$work/generated/vlsi/parity" "$work/classes"
   yog --version
   "$JAVA_HOME/bin/java" -version 2>&1
   printf 'CPU: '; grep -m1 '^model name' /proc/cpuinfo || true
-  sha256sum src/Simulation/{WirePropagation,WireScratch,WireWorkspace}.ys "$SLF4J_JAR"
+  sha256sum src/Simulation/Models/WireTopology.ys src/Simulation/Systems/{WireScratch,WireWorkspace}.ys tools/script-parity/fixtures/WirePropagation.ys "$SLF4J_JAR"
 } | tee "$work/environment.txt"
 yog check > "$work/yog-check.log" 2>&1
 VLSI_WIRE_FIXTURES="$work/native.bin" cargo test --locked --manifest-path obj/Cargo.toml \

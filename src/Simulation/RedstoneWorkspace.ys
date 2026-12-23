@@ -11,7 +11,6 @@ public class RedstoneWorkspace {
     private i32[] _ports = new i32[0];
     private i32[] _watched = new i32[0];
     private i32[] _points = new i32[0];
-    private i32[] _wireRanks = new i32[0];
     private i32[] _sources = new i32[0];
     private i32[] _outputRanks = new i32[0];
     private WireWorkspace _wires = new WireWorkspace();
@@ -70,7 +69,6 @@ public class RedstoneWorkspace {
         let mut ports = new i32[count];
         let mut watched = new i32[count];
         let mut points = new i32[count];
-        let mut wireCount = 0;
         let mut outputCount = 0;
         for (let mut i = 0; i < count; i += 1) {
             let start = i * 8;
@@ -84,30 +82,17 @@ public class RedstoneWorkspace {
         }
         let mut electrical = new CellElectrical(count);
         if (!electrical.Calculate(in codes, in powers, in ports, in watched)) { return false; }
-        for (let mut i = 0; i < count; i += 1) {
-            if (electrical.IsWire(i)) { wireCount += 1; }
-        }
-        let mut wireRanks = new i32[wireCount];
         let mut outputRanks = new i32[outputCount];
-        let mut w = 0;
         let mut o = 0;
         for (let mut i = 0; i < count; i += 1) {
-            if (electrical.IsWire(i)) { wireRanks[w] = i; w += 1; }
             if (IsOutputPort(codes[i])) { outputRanks[o] = i; o += 1; }
         }
-        let graph = WireTopology.BuildTopology(in geometry, in electrical);
-        if (graph.Length < 3 || graph[0] != wireCount) { return false; }
-        let edgeCount = graph[1];
-        let mut offsets = new i32[wireCount + 1];
-        let mut links = new i32[edgeCount];
-        for (let mut i = 0; i <= wireCount; i += 1) { offsets[i] = graph[wireCount + 2 + i]; }
-        for (let mut i = 0; i < edgeCount; i += 1) { links[i] = graph[wireCount * 2 + 3 + i]; }
         let mut wires = new WireWorkspace();
-        if (!wires.ReplaceTopology(in offsets, in links)) { return false; }
+        if (!wires.Initialize(in geometry, in electrical)) { return false; }
+        let wireCount = wires.Count();
         this._geometry = move geometry;
         this._codes = move codes; this._powers = move powers; this._strong = move strong; this._weak = move weak;
         this._timers = move timers; this._ports = move ports; this._watched = move watched; this._points = move points;
-        this._wireRanks = move wireRanks;
         this._sources = new i32[wireCount]; this._wires = move wires;
         this._outputRanks = move outputRanks;
         this._history = new SettleHistory(count);
@@ -181,10 +166,10 @@ public class RedstoneWorkspace {
         let count = this._codes.Length;
         if (!this._electrical.Calculate(in this._codes, in this._powers, in this._ports, in this._watched)) { return false; }
         if (!this._preparation.Calculate(in this._electrical, in this._geometry)) { return false; }
-        let wireCount = this._wireRanks.Length;
-        for (let mut w = 0; w < wireCount; w += 1) { this._sources[w] = this._preparation.WireSource(this._wireRanks[w]); }
+        let wireCount = this._wires.Count();
+        for (let mut w = 0; w < wireCount; w += 1) { this._sources[w] = this._preparation.WireSource(this._wires.CellRank(w)); }
         if (!this._wires.Settle(in this._sources)) { return false; }
-        for (let mut w = 0; w < wireCount; w += 1) { this._powers[this._wireRanks[w]] = this._wires.Level(w); }
+        for (let mut w = 0; w < wireCount; w += 1) { this._powers[this._wires.CellRank(w)] = this._wires.Level(w); }
         if (!this._reception.Calculate(in this._electrical, in this._geometry, in this._preparation, in this._powers)) { return false; }
         for (let mut i = 0; i < count; i += 1) {
             this._points[i] = this._preparation.WirePoints(i); this._strong[i] = this._preparation.SolidStrong(i); this._weak[i] = this._reception.SolidWeak(i);

@@ -39,7 +39,7 @@ integration must be measured independently.
 
 ## Wire attenuation
 
-`src/Simulation/WirePropagation.ys` isolates the strongest-first wire attenuation
+`src/Simulation/Systems/WireScratch.ys` isolates the strongest-first wire attenuation
 pass of `src/vm/wire.rs`. The graph is compressed sparse-row adjacency over
 active wires; the caller provides existing non-wire source levels. Its
 16 intrusive buckets use one entry per wire, contiguous integer arrays and
@@ -110,11 +110,12 @@ separate measurements.
 ## Resident workspace
 
 `WireWorkspace` owns its validated CSR graph and its scratch arrays. Graph
-replacement copies the caller's topology once, initializes new state only
-on success and does not expose mutable levels. A pass borrows the sources,
+replacement builds an owned graph directly from board geometry, initializes
+new state only on success and does not expose mutable levels. The independent
+CSR input path copies caller arrays once. A pass borrows the sources,
 rejects invalid input without changing the last result and writes into its
 owned primitive arrays. `WireScratch.Propagate` is shared by the allocating
-and resident entry points; generated Java uses direct array access with no
+fixture and resident entry points; generated Java uses direct array access with no
 `Ref` wrapper or Yog native service call in the kernel. Use `Level` to read
 an individual level and `Snapshot` only when a detached copy is needed.
 
@@ -155,14 +156,14 @@ in the local evidence directory for this run.
 
 ## Sparse JVM topology candidate
 
-`WireTopology.ys` builds the existing native directional wire topology
+`Models/WireTopology.ys` builds the existing native directional wire topology
 from a sorted sparse set of relevant cells. The input flags derive from
 native `Cell::is_wire` and `is_solid`, not a duplicate block-kind catalog.
 It ranks only active wires, checks board edges, climbs only an unobstructed
 solid step, and descends only beside a non-solid cell. It never allocates a
-`size³` world. The packed result enumerates wire indices, CSR offsets and
-neighbor ranks in native direction order. This version constructs the
-CSR on topology edits; it is not called by the propagation pass.
+`size³` world. The model owns cell ranks, offsets and directed links; only
+the parity fixture packs wire IDs, offsets and links for comparison with
+native snapshots. CSR construction runs on topology edits, never every tick.
 
 After the resident parity run, generate and compare native topology:
 

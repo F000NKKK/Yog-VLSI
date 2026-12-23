@@ -5,9 +5,8 @@ import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
-import vlsi.parity.WirePropagationScript.WirePropagation;
-import vlsi.parity.WirePropagationScript.WireWorkspace;
-import vlsi.parity.WireTopologyScript.WireTopology;
+import vlsi.parity.WireTopologyScript.WireWorkspace;
+import vlsi.parity.WireTopologyScript.WireTopologyFixture;
 import vlsi.parity.WireTopologyScript.BoardGeometry;
 import vlsi.parity.WireTopologyScript.CellElectrical;
 
@@ -23,7 +22,32 @@ public final class WireTopologyParity {
         if (!Arrays.equals(expected, actual)) throw new AssertionError(label + ": differing entry " + Arrays.mismatch(expected, actual));
     }
 
+    private static void ownership() {
+        var geometry = new BoardGeometry();
+        var electrical = new CellElectrical(2);
+        int[] cells = {0, 1};
+        int[] codes = {3, 3};
+        int[] zero = {0, 0};
+        var workspace = new WireWorkspace();
+        if (!geometry.Replace(2, cells) || !electrical.Calculate(codes, zero, zero, zero)
+            || !workspace.Initialize(geometry, electrical) || !workspace.Settle(new int[] {15, 0}))
+            throw new AssertionError("initial graph rejected");
+        equal(new int[] {15, 14}, workspace.Snapshot(), "initial power");
+        // Mutating or replacing the input model cannot alter the owned CSR.
+        cells[0] = 7;
+        if (!geometry.Replace(2, new int[] {7})) throw new AssertionError("new geometry rejected");
+        if (workspace.Initialize(geometry, electrical)) throw new AssertionError("accepted mismatched model");
+        if (!workspace.Settle(new int[] {0, 15})) throw new AssertionError("old graph lost");
+        equal(new int[] {14, 15}, workspace.Snapshot(), "detached graph and failed replacement");
+        var empty = new CellElectrical(0);
+        if (!geometry.Replace(2, new int[0]) || !workspace.Initialize(geometry, empty)
+            || workspace.Count() != 0 || !workspace.Settle(new int[0]))
+            throw new AssertionError("empty replacement rejected");
+        equal(new int[0], workspace.Snapshot(), "empty graph");
+    }
+
     public static void main(String[] args) throws Exception {
+        ownership();
         ByteBuffer data = ByteBuffer.wrap(Files.readAllBytes(Path.of(args[0]))).order(ByteOrder.LITTLE_ENDIAN);
         if (data.getInt() != 0x4c505456 || data.getInt() != 1)
             throw new IllegalArgumentException("unexpected topology fixture");
@@ -45,7 +69,7 @@ public final class WireTopologyParity {
                 codes[i] = kinds[i] == 1 ? 3 : 1;
             }
             if (!electrical.Calculate(codes, zero, zero, zero)) throw new AssertionError("rejected native cells");
-            int[] actual = WireTopology.BuildTopology(geometry, electrical);
+            int[] actual = WireTopologyFixture.BuildTopology(geometry, electrical);
             equal(expected, actual, "native topology " + cases);
             int wires = actual[0], edges = actual[1];
             wireCount += wires;
@@ -58,7 +82,11 @@ public final class WireTopologyParity {
                 equal(snapshot.offsets(), offsets, "joined offsets " + cases);
                 equal(snapshot.links(), links, "joined edges " + cases);
                 if (!Arrays.equals(oldGraph, actual)) {
-                    if (!workspace.ReplaceTopology(offsets, links)) throw new AssertionError("rejected native topology");
+                    if (!workspace.Initialize(geometry, electrical)) throw new AssertionError("rejected native topology");
+                    if (workspace.Count() != wires) throw new AssertionError("wrong wire count");
+                    for (int w = 0; w < wires; w++) {
+                        if (geometry.Index(workspace.CellRank(w)) != actual[2 + w]) throw new AssertionError("wrong cell rank");
+                    }
                     oldGraph = actual;
                 }
                 if (!workspace.Settle(snapshot.sources())) throw new AssertionError("rejected native sources");

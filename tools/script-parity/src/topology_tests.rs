@@ -3,7 +3,9 @@ use yog_script_analyze::{check, system};
 use yog_script_run::{Interp, Program, Value};
 
 const SCRIPT: &str = concat!(
-    include_str!("../../../src/Simulation/WireTopology.ys"),
+    include_str!("../../../src/Simulation/Models/WireTopology.ys"),
+    "\n",
+    include_str!("../fixtures/WireTopologyFixture.ys"),
     "\n",
     include_str!("../../../src/Simulation/Models/BoardGeometry.ys"),
     "\n",
@@ -26,7 +28,7 @@ i32[] BuildTopology(i32 size, in i32[] cells, in i32[] kinds) {
     }
     let mut electrical = new CellElectrical(count);
     if (!electrical.Calculate(in codes, in zero, in zero, in zero)) { return new i32[0]; }
-    return WireTopology.BuildTopology(in geometry, in electrical);
+    return WireTopologyFixture.BuildTopology(in geometry, in electrical);
 }
 i32[] BuildNeighborhood(i32 size, in i32[] cells) {
     let mut geometry = new BoardGeometry();

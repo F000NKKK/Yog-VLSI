@@ -1,0 +1,8 @@
+// Allocating compatibility entry for the independent mathematical fixtures.
+public class WirePropagation {
+    public static i32[] SettleWire(in i32[] sources, in i32[] offsets, in i32[] links) {
+        let mut workspace = new WireWorkspace();
+        if (!workspace.ReplaceTopology(in offsets, in links) || !workspace.Settle(in sources)) { return new i32[0]; }
+        return workspace.Snapshot();
+    }
+}

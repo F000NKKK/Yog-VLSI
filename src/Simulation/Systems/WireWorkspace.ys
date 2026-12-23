@@ -1,0 +1,44 @@
+// Own the graph and its corresponding reusable attenuation storage.
+public sealed class WireWorkspace {
+    private WireTopology _topology = new WireTopology();
+    private WireScratch _scratch = new WireScratch(0);
+
+    public bool Initialize(in BoardGeometry geometry, in CellElectrical electrical) {
+        let mut topology = new WireTopology();
+        if (!topology.Build(in geometry, in electrical)) { return false; }
+        this.Adopt(move topology);
+        return true;
+    }
+
+    public bool ReplaceTopology(in i32[] offsets, in i32[] links) {
+        let mut topology = new WireTopology();
+        if (!topology.Replace(in offsets, in links)) { return false; }
+        this.Adopt(move topology);
+        return true;
+    }
+
+    private void Adopt(WireTopology topology) {
+        this._scratch = new WireScratch(topology.Count());
+        this._topology = move topology;
+    }
+
+    public readonly i32 Count() => this._topology.Count();
+    public readonly i32 CellRank(i32 wire) => this._topology.CellRank(wire);
+
+    public bool Settle(in i32[] sources) {
+        if (!this.ValidSources(in sources)) { return false; }
+        this._scratch.Propagate(in sources, in this._topology);
+        return true;
+    }
+
+    private readonly bool ValidSources(in i32[] sources) {
+        if (sources.Length != this.Count()) { return false; }
+        for (let mut i = 0; i < sources.Length; i += 1) {
+            if (sources[i] < 0 || sources[i] > 15) { return false; }
+        }
+        return true;
+    }
+
+    public readonly i32 Level(i32 wire) => this._scratch.Level(wire);
+    public readonly i32[] Snapshot() => this._scratch.Snapshot();
+}
