@@ -351,3 +351,5 @@ mod electrical_snapshots;
 mod tick_snapshots;
 
 mod script_batch;
+
+mod piston_snapshots;

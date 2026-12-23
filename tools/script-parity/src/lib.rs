@@ -242,3 +242,6 @@ mod topology_tests;
 
 #[cfg(test)]
 mod electrical_tests;
+
+#[cfg(test)]
+mod piston_tests;

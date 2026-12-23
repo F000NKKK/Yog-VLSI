@@ -1,0 +1,5 @@
+public enum PushReaction : i32 {
+    Move = 0,
+    Break = 1,
+    Stuck = 2,
+}
