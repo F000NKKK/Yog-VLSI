@@ -347,3 +347,5 @@ mod nested;
 mod wire_snapshots;
 
 mod electrical_snapshots;
+
+mod tick_snapshots;

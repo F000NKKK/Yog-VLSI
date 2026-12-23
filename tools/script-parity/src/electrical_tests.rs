@@ -79,3 +79,19 @@ fn generated_electrical_java_has_no_native_or_ref_calls() {
     assert!(!java.source.contains("dev.yog.script.Ref<"));
     assert!(!java.source.contains("YogServices"));
 }
+
+#[test]
+fn component_tick_codegen_has_no_native_or_ref_calls() {
+    let source = concat!(
+        include_str!("../fixtures/CellElectrical.ys"),
+        "\n",
+        include_str!("../fixtures/ComponentTick.ys")
+    );
+    let checked = check("ComponentTick.ys", source);
+    assert!(checked.problems.is_empty(), "{:#?}", checked.problems);
+    let java = yog_script_java::compile("ComponentTick.ys", source, &checked, "vlsi.parity")
+        .unwrap_or_else(|problems| panic!("{problems:#?}"));
+    assert!(java.source.contains("Decide"));
+    assert!(!java.source.contains("dev.yog.script.Ref<"));
+    assert!(!java.source.contains("YogServices"));
+}

@@ -233,3 +233,29 @@ rather than every snapshot. A separate interpreter test covers diagonal
 slope traversal through air, boundaries and invalid duplicate/out-of-range
 indices. This establishes JVM-owned neighbor derivation, not yet ownership
 of changing block/timer state or measured rebuild latency.
+
+## Independent synchronous component ticks
+
+`ComponentTick.ys` adds the reader outputs, torch inversion, repeater delay
+and lock, comparator comparison/subtraction (no container input), and
+observer pulse/32-bit observed fingerprint. The Java runner initializes
+its own state only once per circuit, applies explicit input-port changes,
+then computes all subsequent steps from its own preceding state. The JVM
+owns the geometry, cached wire graph, emissions, electrical passes and
+component decisions; native snapshots are used only for comparison of
+every code/power/strong/weak/timer/port/watched/points field after a tick.
+
+`run-component-tick-local.sh` regenerates the native fixture and builds the
+actual Yog Script Java backend output. On 2026-12-23, 17 independent circuits
+and 432 sequential ticks matched all 556,416 state fields, including short
+pulses, repeater locking, comparators, torch/solid interactions, observers,
+port changes and 16 deterministic heterogeneous boards. Fixture SHA-256:
+`5a1e3c98e29a1192c465ff522d2ca1e511830f1fc2d1edce08d38544872171d4`.
+
+These are static-geometry circuits without inventory-backed comparators,
+item movement, pistons, nested ALUs, cable/bus mutation or runtime events.
+They establish synchronous state evolution for this subset, not an entire
+VM or a game integration. The orchestration currently allocates phase
+arrays; no complete-tick performance or SIMD claim is made. Keep the
+native implementation as the production path until the remaining semantics
+and state ownership are verified.
