@@ -4,7 +4,7 @@ public class NeighborhoodLayout {
     public static i32 DirectLength(i32 count) => count * FaceDirection.Count;
     public static i32 SlopeLength(i32 count) => count * FaceDirection.HorizontalCount * 2;
     public static i32 Neighbor(in i32[] neighbors, i32 rank, i32 face) =>
-        neighbors[rank * FaceDirection.Count + face];
+    neighbors[rank * FaceDirection.Count + face];
     public static i32 Above(in i32[] slopes, i32 rank, i32 face) =>
         slopes[rank * FaceDirection.HorizontalCount * 2 + face];
     public static i32 Below(in i32[] slopes, i32 rank, i32 face) =>

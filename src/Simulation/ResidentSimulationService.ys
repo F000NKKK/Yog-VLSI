@@ -9,17 +9,17 @@ public class ResidentSimulationService {
 
     [Provide("yog-vlsi:resident_open")]
     public static string Open(string owner, string token, i32 size, i32[] indices, i32[] state, bool hasTicked) =>
-        _sessions.Open(owner, token, size, in indices, in state, hasTicked);
+    _sessions.Open(owner, token, size, in indices, in state, hasTicked);
 
     [Provide("yog-vlsi:resident_advance")]
     public static i32[] Advance(string owner, string token, string epoch, i32[] updates, i32 budget) =>
-        _sessions.Advance(owner, token, epoch, in updates, budget);
+    _sessions.Advance(owner, token, epoch, in updates, budget);
 
     [Provide("yog-vlsi:resident_snapshot")]
     public static i32[] Snapshot(string owner, string token, string epoch) =>
-        _sessions.Snapshot(owner, token, epoch);
+    _sessions.Snapshot(owner, token, epoch);
 
     [Provide("yog-vlsi:resident_close")]
     public static bool Close(string owner, string token) =>
-        _sessions.Close(owner, token);
+    _sessions.Close(owner, token);
 }

@@ -140,13 +140,11 @@ fn malformed_arrays_are_rejected() {
     assert!(invoke("Electrical", &[&[1], &[], &[0], &[0]]).is_empty());
     assert!(invoke("Electrical", &[&[3], &[16], &[0], &[0]]).is_empty());
     assert!(invoke("BeforeWire", &[&[1], &[0], &[0], &[0], &[], &[]]).is_empty());
-    assert!(
-        invoke(
-            "ReceptionFixture",
-            &[&[1], &[0], &[0], &[0], &[], &[], &[0]]
-        )
-        .is_empty()
-    );
+    assert!(invoke(
+        "ReceptionFixture",
+        &[&[1], &[0], &[0], &[0], &[], &[], &[0]]
+    )
+    .is_empty());
 }
 
 #[test]

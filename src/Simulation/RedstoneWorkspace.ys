@@ -27,14 +27,28 @@ public class RedstoneWorkspace {
     private bool _quiet = false;
 
     public static bool Supports(i32 code) {
-        if (code < 0) { return false; }
+        if (code < 0) {
+            return false;
+        }
         let kind = code % 256;
-        if (kind < 1 || (kind > 17 && kind != 23)) { return false; }
-        if (kind == 4 || kind == 6 || kind == 9 || kind == 10) { return code / 512 <= 5; }
-        if (kind == 5) { return code / 65536 <= 5; }
-        if (kind == 12) { return code / 256 <= 5; }
-        if (kind == 23) { return code / 256 <= 2; }
-        if (kind == 11 || kind == 13 || kind == 14) { return code / 256 <= 15; }
+        if (kind < 1 || (kind > 17 && kind != 23)) {
+            return false;
+        }
+        if (kind == 4 || kind == 6 || kind == 9 || kind == 10) {
+            return code / 512 <= 5;
+        }
+        if (kind == 5) {
+            return code / 65536 <= 5;
+        }
+        if (kind == 12) {
+            return code / 256 <= 5;
+        }
+        if (kind == 23) {
+            return code / 256 <= 2;
+        }
+        if (kind == 11 || kind == 13 || kind == 14) {
+            return code / 256 <= 15;
+        }
         return code == kind;
     }
 
@@ -43,10 +57,16 @@ public class RedstoneWorkspace {
     // watched, wire points). No native data is borrowed after this call.
     public bool Initialize(i32 size, in i32[] indices, in i32[] state) {
         let count = indices.Length;
-        if (count > 2147483647 / 14 || state.Length != count * 8) { return false; }
-        if (WireTopology.LayerLength(size) == 0) { return false; }
+        if (count > 2147483647 / 14 || state.Length != count * 8) {
+            return false;
+        }
+        if (WireTopology.LayerLength(size) == 0) {
+            return false;
+        }
         let geometry = WireTopology.BuildNeighborhood(size, in indices);
-        if (geometry.Length != count * 14) { return false; }
+        if (geometry.Length != count * 14) {
+            return false;
+        }
         let mut codes = new i32[count];
         let mut powers = new i32[count];
         let mut strong = new i32[count];

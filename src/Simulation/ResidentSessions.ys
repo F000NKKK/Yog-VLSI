@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+
 using System.Threading;
 
 // One registry per script-provider generation, not a process-wide cache.
@@ -6,38 +6,52 @@ using System.Threading;
 public readonly sealed class ResidentSessions {
     private readonly string _epoch;
     private readonly Lock<Dictionary<string, ResidentLease>> _owners =
-        new Lock<Dictionary<string, ResidentLease>>(new Dictionary<string, ResidentLease>());
+    new Lock<Dictionary<string, ResidentLease>>(new Dictionary<string, ResidentLease>());
 
     public ResidentSessions(string epoch) {
         _epoch = epoch;
     }
 
     public readonly string Open(string owner, string token, i32 size, in i32[] indices, in i32[] state, bool hasTicked) {
-        if (owner.Length == 0 || token.Length == 0 || this._epoch.Length == 0) { return ""; }
+        if (owner.Length == 0 || token.Length == 0 || this._epoch.Length == 0) {
+            return "";
+        }
         let mut workspace = new RedstoneWorkspace();
-        if (!workspace.Initialize(size, in indices, in state)) { return ""; }
+        if (!workspace.Initialize(size, in indices, in state)) {
+            return "";
+        }
         workspace.ResumeClock(hasTicked);
         lock (this._owners, ref let owners) {
-            if (owners.ContainsKey(owner)) { return ""; }
+            if (owners.ContainsKey(owner)) {
+                return "";
+            }
             owners.Add(owner, new ResidentLease(token, move workspace));
             return this._epoch;
         }
     }
 
     public readonly i32[] Advance(string owner, string token, string epoch, in i32[] updates, i32 budget) {
-        if (epoch != this._epoch) { return new i32[0]; }
+        if (epoch != this._epoch) {
+            return new i32[0];
+        }
         lock (this._owners, ref let owners) {
             let mut lease = owners.TryGetValue(owner);
-            if (lease == null || lease.Token != token) { return new i32[0]; }
+            if (lease == null || lease.Token != token) {
+                return new i32[0];
+            }
             return lease.Workspace.Advance(in updates, budget);
         }
     }
 
     public readonly i32[] Snapshot(string owner, string token, string epoch) {
-        if (epoch != this._epoch) { return new i32[0]; }
+        if (epoch != this._epoch) {
+            return new i32[0];
+        }
         lock (this._owners, ref let owners) {
             let mut lease = owners.TryGetValue(owner);
-            if (lease == null || lease.Token != token) { return new i32[0]; }
+            if (lease == null || lease.Token != token) {
+                return new i32[0];
+            }
             return lease.Workspace.Checkpoint();
         }
     }
@@ -48,7 +62,9 @@ public readonly sealed class ResidentSessions {
     public readonly bool Close(string owner, string token) {
         lock (this._owners, ref let owners) {
             let mut lease = owners.TryGetValue(owner);
-            if (lease == null || lease.Token != token) { return false; }
+            if (lease == null || lease.Token != token) {
+                return false;
+            }
             return owners.Remove(owner);
         }
     }

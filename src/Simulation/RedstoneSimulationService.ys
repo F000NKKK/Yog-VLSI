@@ -5,12 +5,18 @@ using Yog.Native;
 public class RedstoneSimulationService {
     [Provide("yog-vlsi:simulate_static_batch")]
     public static i32[] Simulate(i32 size, i32[] indices, i32[] state, bool hasTicked, i32 budget) {
-        if (budget <= 0 || state.Length > 2147483645) { return new i32[0]; }
+        if (budget <= 0 || state.Length > 2147483645) {
+            return new i32[0];
+        }
         let mut workspace = new RedstoneWorkspace();
-        if (!workspace.Initialize(size, in indices, in state)) { return new i32[0]; }
+        if (!workspace.Initialize(size, in indices, in state)) {
+            return new i32[0];
+        }
         workspace.ResumeClock(hasTicked);
         let result = workspace.SettleBudget(budget);
-        if (result.Length != 2) { return new i32[0]; }
+        if (result.Length != 2) {
+            return new i32[0];
+        }
         let snapshot = workspace.Snapshot();
         let mut reply = new i32[snapshot.Length + 2];
         reply[0] = result[0]; reply[1] = result[1];

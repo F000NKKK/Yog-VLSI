@@ -15,7 +15,9 @@ public class FaceDirection {
     public static i32 Opposite(i32 face) => face % 2 == 0 ? face + 1 : face - 1;
     public static i32 Bit(i32 face) {
         let mut bit = 1;
-        for (let mut i = 0; i < face; i += 1) { bit *= 2; }
+        for (let mut i = 0; i < face; i += 1) {
+            bit *= 2;
+        }
         return bit;
     }
     public static bool Points(i32 mask, i32 face) => mask / FaceDirection.Bit(face) % 2 == 1;

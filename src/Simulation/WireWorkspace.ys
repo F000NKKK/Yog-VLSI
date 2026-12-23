@@ -6,7 +6,9 @@ public class WireWorkspace {
     private i32 _count = 0;
 
     public bool ReplaceTopology(in i32[] newOffsets, in i32[] newLinks) {
-        if (!WirePropagation.ValidTopology(in newOffsets, in newLinks)) { return false; }
+        if (!WirePropagation.ValidTopology(in newOffsets, in newLinks)) {
+            return false;
+        }
         let newCount = newOffsets.Length - 1;
         let ownedOffsets = WirePropagation.CopyArray(in newOffsets);
         let ownedLinks = WirePropagation.CopyArray(in newLinks);
@@ -19,7 +21,9 @@ public class WireWorkspace {
     }
 
     public bool Settle(in i32[] sources) {
-        if (!WirePropagation.ValidSources(in sources, this._count)) { return false; }
+        if (!WirePropagation.ValidSources(in sources, this._count)) {
+            return false;
+        }
         this._scratch.Propagate(in sources, in this._offsets, in this._links);
         return true;
     }
