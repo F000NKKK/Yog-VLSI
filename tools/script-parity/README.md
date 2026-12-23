@@ -55,3 +55,54 @@ This verifies attenuation on a supplied graph, **not** native topology,
 component timers, the full VM, actual JVM execution or SIMD performance.
 The next step is to feed real native VM topology and source snapshots into
 both executors, then verify every resulting wire level in the compiled JVM.
+
+## Native snapshots and JVM wire comparison (local)
+
+With the same JDK and Java runtime dependency variables described above and
+Yog CLI 0.60.0 on `PATH`, run these commands from the repository root:
+
+```sh
+bash tools/script-parity/run-wire-jvm-local.sh /tmp/vlsi-wire-evidence
+bash tools/script-parity/run-wire-bench-local.sh /tmp/vlsi-wire-evidence
+```
+
+The first command creates a new evidence directory, checks the real mod,
+exports actual source levels and topology using the native VM's `received`
+and `wire_links`, then computes expected levels with `settle_wire`. The
+export additionally checks each expected level against a true `step()`
+on the unchanged Rust VM. The same binary fixture is passed to the actual
+Java backend output compiled against the Loader beta.7 runtime source,
+without JNI calls to the Rust implementation. The fixture covers empty
+and isolated wires, steps, cut climbs, a removed wire, competing sources,
+and eight successive steps on each of the 16, 64 and 256 grids, including
+source removal. All files are local evidence rather than repository assets.
+
+The second command is an explicitly local measurement, not a CI test.
+Each board size uses its final pre-step snapshot. Both implementations use
+2-second warmup and three 2-second samples; output is nanoseconds per pass.
+The Rust spatial pass still discovers source levels and neighboring wires
+from VM cells. The cached JVM pass already has dense topology and source
+arrays; its timing includes input validation and temporary array allocation,
+but not topology construction, source gathering, or native-JVM transport.
+The two measurements describe different representation boundaries, so they
+must not be treated as a full-VM speedup, or evidence of SIMD. Keep the
+native runtime until the JVM also owns state, topology updates and timing.
+
+Measured locally on 2026-12-23 with AMD EPYC 9V45, Rust 1.100.0 and
+Temurin Java 21.0.13.1+2. The 28 native snapshots contain 259,729 wire
+levels; every level matched compiled JVM output. The fixture SHA-256 was
+`686e02115ed6505eed17b9dc592e0ce1db093517fd95ede132ca2e672dc39968`.
+Median of three 2-second samples (microseconds):
+
+| Grid edge | Active wires | Rust spatial pass | JVM cached graph |
+|---:|---:|---:|---:|
+| 16 | 112 | 9.890 | 0.760 |
+| 64 | 1,888 | 144.622 | 11.627 |
+| 256 | 30,464 | 1,425.242 | 110.224 |
+
+This is an opportunity to retain topology in the JVM; rebuilding the graph
+or crossing JNI on each tick could consume the savings. It is not a
+measured speedup of an entire chip or Minecraft tick. The Java arrays are
+primitive `int[]`; the generated method calls the Java array length helper,
+not the native Yog service bus. SIMD and reusable workspace memory remain
+separate measurements.

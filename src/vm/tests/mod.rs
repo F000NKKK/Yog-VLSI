@@ -343,3 +343,5 @@ fn observer_pulses_once_per_change() {
 
 mod moving;
 mod nested;
+
+mod wire_snapshots;
