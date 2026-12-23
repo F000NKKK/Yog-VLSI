@@ -36,3 +36,22 @@ line step and doesn't allocate a reference wrapper for each pixel. Neither
 benchmark includes JNI or Minecraft. Do not select the runtime path from
 these microbenchmarks alone: the native service bridge and actual game
 integration must be measured independently.
+
+## Wire attenuation candidate
+
+`fixtures/WirePropagation.ys` isolates the strongest-first wire attenuation
+pass of `src/vm/wire.rs`. The graph is compressed sparse-row adjacency over
+active wires; the caller provides existing non-wire source levels. Its
+16 intrusive buckets use one entry per wire, contiguous integer arrays and
+no per-edge object allocation or service invocation. Old source entries
+are moved rather than duplicated. The count is derived from the topology;
+there is no fixed board-size limit in this kernel.
+
+Five interpreter/analyzer/backend tests cover competing sources, finite
+signal reach, disconnected and cyclic graphs, duplicate edges, malformed
+inputs and 128 deterministic directed graphs. The comparison oracle uses
+independent simultaneous relaxation rather than the bucket implementation.
+This verifies attenuation on a supplied graph, **not** native topology,
+component timers, the full VM, actual JVM execution or SIMD performance.
+The next step is to feed real native VM topology and source snapshots into
+both executors, then verify every resulting wire level in the compiled JVM.

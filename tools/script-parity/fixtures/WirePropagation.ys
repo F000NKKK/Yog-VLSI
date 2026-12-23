@@ -1,0 +1,75 @@
+// A candidate for the attenuation pass only. The VM owns the topology and
+// initial non-wire power: sources/edges use dense active-wire indices,
+// not positions in the cubic world. Never call a service per node.
+mod WirePropagation {
+    static i32[] SettleWire(i32[] sources, i32[] offsets, i32[] links) {
+        let count = sources.Length;
+        if (offsets.Length == 0 || offsets.Length - 1 != count
+            || offsets[0] != 0 || offsets[count] != links.Length) {
+            return new i32[0];
+        }
+        let mut power = new i32[count];
+        let mut head = new i32[16];
+        let mut next = new i32[count];
+        let mut previous = new i32[count];
+        for (let mut level = 0; level < head.Length; level += 1) {
+            head[level] = -1;
+        }
+        for (let mut index = 0; index < count; index += 1) {
+            let level = sources[index];
+            if (level < 0 || level > 15 || offsets[index] > offsets[index + 1]
+                || offsets[index + 1] > links.Length) {
+                return new i32[0];
+            }
+            power[index] = level;
+            next[index] = head[level];
+            previous[index] = -1;
+            if (head[level] >= 0) {
+                previous[head[level]] = index;
+            }
+            head[level] = index;
+        }
+        for (let mut i = 0; i < links.Length; i += 1) {
+            if (links[i] < 0 || links[i] >= count) {
+                return new i32[0];
+            }
+        }
+        // One intrusive bucket entry per wire, with no duplicate queue
+        // allocation. A stronger offer moves a wire from a lower bucket.
+        for (let mut level = 15; level >= 2; level -= 1) {
+            while (head[level] >= 0) {
+                let index = head[level];
+                head[level] = next[index];
+                if (head[level] >= 0) {
+                    previous[head[level]] = -1;
+                }
+                let candidate = level - 1;
+                for (let mut edge = offsets[index]; edge < offsets[index + 1]; edge += 1) {
+                    let target = links[edge];
+                    let old = power[target];
+                    if (old < candidate) {
+                        // The lower old bucket has not been processed yet.
+                        let before = previous[target];
+                        let after = next[target];
+                        if (before >= 0) {
+                            next[before] = after;
+                        } else {
+                            head[old] = after;
+                        }
+                        if (after >= 0) {
+                            previous[after] = before;
+                        }
+                        power[target] = candidate;
+                        previous[target] = -1;
+                        next[target] = head[candidate];
+                        if (head[candidate] >= 0) {
+                            previous[head[candidate]] = target;
+                        }
+                        head[candidate] = target;
+                    }
+                }
+            }
+        }
+        return power;
+    }
+}
