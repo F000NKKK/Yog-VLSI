@@ -116,12 +116,12 @@ public class RedstoneWorkspace {
         let electrical = CellElectrical.Electrical(in this._codes, in this._powers, in this._ports, in this._watched);
         let before = CellElectrical.BeforeWire(in electrical, in this._neighbors, in this._slopes);
         let wireCount = this._wireRanks.Length;
-        for (let mut w = 0; w < wireCount; w += 1) { this._sources[w] = before[this._wireRanks[w] * 3 + 2]; }
+        for (let mut w = 0; w < wireCount; w += 1) { this._sources[w] = ElectricalLayout.WireSource(in before, this._wireRanks[w]); }
         if (!this._wires.Settle(in this._sources)) { return false; }
         for (let mut w = 0; w < wireCount; w += 1) { this._powers[this._wireRanks[w]] = this._wires.Level(w); }
-        let after = CellElectrical.AfterWire(in electrical, in this._neighbors, in before, in this._powers);
+        let after = PowerReception.Calculate(in electrical, in this._neighbors, in before, in this._powers);
         for (let mut i = 0; i < count; i += 1) {
-            this._points[i] = before[i * 3]; this._strong[i] = before[i * 3 + 1]; this._weak[i] = after[i * 2];
+            this._points[i] = ElectricalLayout.WirePoints(in before, i); this._strong[i] = ElectricalLayout.SolidStrong(in before, i); this._weak[i] = ElectricalLayout.SolidWeak(in after, i);
         }
         let outputs = ComponentTick.ReadOutputs(in this._codes, in this._powers, in after);
         this._powers = move outputs;

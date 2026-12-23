@@ -24,6 +24,14 @@ fn main() {
             include_str!("../../../src/Simulation/CellElectrical.ys"),
         ),
         (
+            "ElectricalLayout.ys",
+            include_str!("../../../src/Simulation/ElectricalLayout.ys"),
+        ),
+        (
+            "PowerReception.ys",
+            include_str!("../../../src/Simulation/PowerReception.ys"),
+        ),
+        (
             "ComponentTick.ys",
             include_str!("../../../src/Simulation/ComponentTick.ys"),
         ),

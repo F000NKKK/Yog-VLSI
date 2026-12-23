@@ -6,7 +6,7 @@ public class ComponentTick {
         let mut result = new i32[count];
         for (let mut i = 0; i < count; i += 1) {
             let kind = codes[i] % 256;
-            let received = after[i * 2 + 1];
+            let received = ElectricalLayout.Received(in after, i);
             if (kind == 7) { result[i] = received > 0 ? 15 : 0; }
             else if (kind == 23 && codes[i] / 256 % 3 != 0) { result[i] = received; }
             else { result[i] = powers[i]; }
@@ -18,11 +18,11 @@ public class ComponentTick {
                      in i32[] powers, i32 index, i32 direction) {
         let neighbor = near[index * 6 + direction];
         if (neighbor < 0) { return 0; }
-        let kind = electrical[neighbor * 4];
+        let kind = ElectricalLayout.Kind(in electrical, neighbor);
         let opposite = CellElectrical.Opposite(direction);
-        if (kind == 1) { return CellElectrical.Points(before[neighbor * 3], opposite) ? powers[neighbor] : 0; }
-        if (kind == 2) { return after[neighbor * 2]; }
-        return CellElectrical.Nibble(electrical[neighbor * 4 + 2], opposite);
+        if (kind == 1) { return CellElectrical.Points(ElectricalLayout.WirePoints(in before, neighbor), opposite) ? powers[neighbor] : 0; }
+        if (kind == 2) { return ElectricalLayout.SolidWeak(in after, neighbor); }
+        return CellElectrical.Nibble(ElectricalLayout.WeakEmission(in electrical, neighbor), opposite);
     }
 
     public static i32 Side(in i32[] codes, in i32[] powers, in i32[] electrical, in i32[] near, i32 index, i32 direction) {
@@ -31,7 +31,7 @@ public class ComponentTick {
         let kind = codes[neighbor] % 256;
         if (kind == 3) { return powers[neighbor]; }
         if (kind == 8) { return 15; }
-        if (kind == 5 || kind == 6) { return CellElectrical.Nibble(electrical[neighbor * 4 + 2], CellElectrical.Opposite(direction)); }
+        if (kind == 5 || kind == 6) { return CellElectrical.Nibble(ElectricalLayout.WeakEmission(in electrical, neighbor), CellElectrical.Opposite(direction)); }
         return 0;
     }
 
@@ -39,7 +39,7 @@ public class ComponentTick {
         let neighbor = near[index * 6 + direction];
         if (neighbor < 0) { return false; }
         let kind = codes[neighbor] % 256;
-        return (kind == 5 || kind == 6) && CellElectrical.Nibble(electrical[neighbor * 4 + 2], CellElectrical.Opposite(direction)) > 0;
+        return (kind == 5 || kind == 6) && CellElectrical.Nibble(ElectricalLayout.WeakEmission(in electrical, neighbor), CellElectrical.Opposite(direction)) > 0;
     }
 
     public static i32 Looks(i32 code, i32 power) {

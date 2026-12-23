@@ -66,15 +66,14 @@ public class CellElectrical {
         let count = codes.Length;
         if (powers.Length != count || ports.Length != count || watched.Length != count
             || count > 2147483647 / 4) { return new i32[0]; }
-        let mut result = new i32[count * 4];
+        let mut result = new i32[ElectricalLayout.ElectricalLength(count)];
         for (let mut i = 0; i < count; i += 1) {
             let code = codes[i];
             if (code < 0 || powers[i] < 0 || powers[i] > 15 || ports[i] < 0 || ports[i] > 15) {
                 return new i32[0];
             }
-            let offset = i * 4;
-            result[offset] = CellElectrical.CellKind(code);
-            result[offset + 1] = CellElectrical.ConnectionMask(code);
+            result[ElectricalLayout.KindIndex(i)] = CellElectrical.CellKind(code);
+            result[ElectricalLayout.ConnectionsIndex(i)] = CellElectrical.ConnectionMask(code);
             let mut factor = 1;
             let mut weak = 0;
             let mut strong = 0;
@@ -84,13 +83,13 @@ public class CellElectrical {
                 strong += (value / 16) * factor;
                 factor *= 16;
             }
-            result[offset + 2] = weak;
-            result[offset + 3] = strong;
+            result[ElectricalLayout.WeakEmissionIndex(i)] = weak;
+            result[ElectricalLayout.StrongEmissionIndex(i)] = strong;
         }
         return result;
     }
 
-    public static i32 KindAt(in i32[] electrical, i32 index) => index < 0 ? 0 : electrical[index * 4];
+    public static i32 KindAt(in i32[] electrical, i32 index) => ElectricalLayout.Kind(in electrical, index);
 
     public static bool Points(i32 mask, i32 face) => mask / CellElectrical.Bit(face) % 2 == 1;
 
@@ -101,7 +100,7 @@ public class CellElectrical {
         for (let mut direction = 0; direction < 4; direction += 1) {
             let side = near[index * 6 + direction];
             let kind = CellElectrical.KindAt(in electrical, side);
-            let mut turnsHere = kind == 1 || (side >= 0 && CellElectrical.Points(electrical[side * 4 + 1], direction));
+            let mut turnsHere = kind == 1 || (side >= 0 && CellElectrical.Points(ElectricalLayout.Connections(in electrical, side), direction));
             if (!turnsHere) {
                 if (kind == 2) {
                     turnsHere = openAbove && CellElectrical.KindAt(in electrical, slopes[index * 8 + direction]) == 1;
@@ -121,7 +120,7 @@ public class CellElectrical {
         for (let mut direction = 0; direction < 6; direction += 1) {
             let cell = near[index * 6 + direction];
             if (cell >= 0 && CellElectrical.KindAt(in electrical, cell) == 0) {
-                let power = CellElectrical.Nibble(electrical[cell * 4 + 3], CellElectrical.Opposite(direction));
+                let power = CellElectrical.Nibble(ElectricalLayout.StrongEmission(in electrical, cell), CellElectrical.Opposite(direction));
                 if (power > strongest) { strongest = power; }
             }
         }
@@ -136,11 +135,11 @@ public class CellElectrical {
         if (length % 4 != 0) { return new i32[0]; }
         let count = length / 4;
         if (count > 2147483647 / 8 || near.Length != count * 6 || slopes.Length != count * 8) { return new i32[0]; }
-        let mut result = new i32[count * 3];
+        let mut result = new i32[ElectricalLayout.BeforeWireLength(count)];
         for (let mut index = 0; index < count; index += 1) {
             let kind = CellElectrical.KindAt(in electrical, index);
-            if (kind == 1) { result[index * 3] = CellElectrical.Shape(in electrical, in near, in slopes, index); }
-            else if (kind == 2) { result[index * 3 + 1] = CellElectrical.SolidStrong(in electrical, in near, index); }
+            if (kind == 1) { result[ElectricalLayout.WirePointsIndex(index)] = CellElectrical.Shape(in electrical, in near, in slopes, index); }
+            else if (kind == 2) { result[ElectricalLayout.SolidStrongIndex(index)] = CellElectrical.SolidStrong(in electrical, in near, index); }
         }
         for (let mut index = 0; index < count; index += 1) {
             if (CellElectrical.KindAt(in electrical, index) != 1) { continue; }
@@ -149,47 +148,16 @@ public class CellElectrical {
                 let cell = near[index * 6 + direction];
                 if (cell < 0) { continue; }
                 let kind = CellElectrical.KindAt(in electrical, cell);
-                let value = kind == 1 ? 0 : (kind == 2 ? result[cell * 3 + 1] : CellElectrical.Nibble(electrical[cell * 4 + 2], CellElectrical.Opposite(direction)));
+                let value = kind == 1 ? 0 : (kind == 2 ? ElectricalLayout.SolidStrong(in result, cell) : CellElectrical.Nibble(ElectricalLayout.WeakEmission(in electrical, cell), CellElectrical.Opposite(direction)));
                 if (value > seed) { seed = value; }
             }
-            result[index * 3 + 2] = seed;
+            result[ElectricalLayout.WireSourceIndex(index)] = seed;
         }
         return result;
     }
 
-    // After attenuation: solid weak and received(true) for every active
-    // cell. Reader scheduling and component mutation are outside this pass.
+    // Existing phase entry point for the electrical pipeline.
     public static i32[] AfterWire(in i32[] electrical, in i32[] near, in i32[] before, in i32[] powers) {
-        let count = powers.Length;
-        if (count > 2147483647 / 6 || electrical.Length != count * 4
-            || near.Length != count * 6 || before.Length != count * 3) { return new i32[0]; }
-        let mut result = new i32[count * 2];
-        for (let mut index = 0; index < count; index += 1) {
-            if (CellElectrical.KindAt(in electrical, index) != 2) { continue; }
-            let mut weak = before[index * 3 + 1];
-            for (let mut direction = 0; direction < 6; direction += 1) {
-                let cell = near[index * 6 + direction];
-                if (cell >= 0 && CellElectrical.KindAt(in electrical, cell) == 1 && CellElectrical.Points(before[cell * 3], CellElectrical.Opposite(direction)) && powers[cell] > weak) {
-                    weak = powers[cell];
-                }
-            }
-            result[index * 2] = weak;
-        }
-        for (let mut index = 0; index < count; index += 1) {
-            let mut received = 0;
-            for (let mut direction = 0; direction < 6; direction += 1) {
-                let cell = near[index * 6 + direction];
-                if (cell < 0) { continue; }
-                let kind = CellElectrical.KindAt(in electrical, cell);
-                let mut value = 0;
-                if (kind == 1) { value = CellElectrical.Points(before[cell * 3], CellElectrical.Opposite(direction)) ? powers[cell] : 0; }
-                else if (kind == 2) { value = result[cell * 2]; }
-                else { value = CellElectrical.Nibble(electrical[cell * 4 + 2], CellElectrical.Opposite(direction)); }
-                if (value > received) { received = value; }
-            }
-            result[index * 2 + 1] = received;
-        }
-        return result;
+        return PowerReception.Calculate(in electrical, in near, in before, in powers);
     }
-
 }

@@ -14,7 +14,7 @@ mkdir -p "$work/generated/vlsi/parity" "$work/classes"
   rustc --version
   yog --version
   "$JAVA_HOME/bin/java" -version 2>&1
-  sha256sum src/Simulation/{CellElectrical,ComponentTick,WireTopology,WirePropagation,WireScratch,WireWorkspace,RedstoneWorkspace}.ys
+  sha256sum src/Simulation/*.ys
 } | tee "$work/environment.txt"
 yog check > "$work/yog-check.log" 2>&1
 VLSI_TICK_FIXTURES="$work/native-ticks.bin" cargo test --locked --manifest-path obj/Cargo.toml \
