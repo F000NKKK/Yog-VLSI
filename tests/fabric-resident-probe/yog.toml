@@ -1,0 +1,9 @@
+[mod]
+id = "vlsi-resident-probe"
+name = "VLSI Resident Service Probe"
+version = "0.0.0"
+license = "MIT"
+
+[dependencies]
+yog-api = "0.110.0"
+uuid = { version = "1", features = ["v4"] }
