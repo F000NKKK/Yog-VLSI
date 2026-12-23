@@ -349,3 +349,5 @@ mod wire_snapshots;
 mod electrical_snapshots;
 
 mod tick_snapshots;
+
+mod script_batch;

@@ -14,3 +14,13 @@ VLSI_BATCH_FIXTURES="$work/native-settle-batches.bin" cargo test --locked --mani
     -d "$work/classes" tools/script-parity/jvm/SettleBatchParity.java
 "$JAVA_HOME/bin/java" -cp "$work/classes:$SLF4J_JAR" vlsi.parity.SettleBatchParity \
     "$work/native-settle-batches.bin" | tee "$work/batch-jvm.log"
+export VLSI_BATCH_REQUEST="$work/batch-request.ydata"
+export VLSI_BATCH_REPLY="$work/batch-reply.ydata"
+cargo test --locked --manifest-path obj/Cargo.toml --lib \
+    vm::tests::script_batch::export_native_batch_request -- --ignored --exact
+"$JAVA_HOME/bin/javac" -encoding UTF-8 -cp "$work/classes:$SLF4J_JAR" \
+    -d "$work/classes" tools/script-parity/jvm/SettleBatchFrame.java
+"$JAVA_HOME/bin/java" -cp "$work/classes:$SLF4J_JAR" vlsi.parity.SettleBatchFrame \
+    "$VLSI_BATCH_REQUEST" "$VLSI_BATCH_REPLY" | tee "$work/frame-jvm.log"
+cargo test --locked --manifest-path obj/Cargo.toml --lib \
+    vm::tests::script_batch::read_generated_batch_reply -- --ignored --exact
