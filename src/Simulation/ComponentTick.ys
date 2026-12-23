@@ -17,7 +17,7 @@ public class ComponentTick {
     // Four next-state ints per cell: code, power, timer, watched. Decisions
     // see only the previous synchronous state, including updated readers.
     public static i32[] Decide(in i32[] codes, in i32[] powers, in i32[] timers, in i32[] watched,
-                        in i32[] electrical, in i32[] near, in PowerBeforeWire before, in PowerReception reception, i32 tick) {
+                        in CellElectrical electrical, in i32[] near, in PowerBeforeWire before, in PowerReception reception, i32 tick) {
         let count = codes.Length;
         let mut next = new i32[ComponentStateLayout.Length(count)];
         let mut repeater = new RepeaterRule();

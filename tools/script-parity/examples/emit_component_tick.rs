@@ -21,11 +21,7 @@ fn main() {
         ),
         (
             "CellElectrical.ys",
-            include_str!("../../../src/Simulation/CellElectrical.ys"),
-        ),
-        (
-            "ElectricalLayout.ys",
-            include_str!("../../../src/Simulation/ElectricalLayout.ys"),
+            include_str!("../../../src/Simulation/Systems/CellElectrical.ys"),
         ),
         (
             "PowerReception.ys",

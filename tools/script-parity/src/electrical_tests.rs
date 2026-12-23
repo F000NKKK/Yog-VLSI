@@ -3,7 +3,7 @@ use yog_script_analyze::{check, system};
 use yog_script_run::{Interp, Program, Value};
 
 const SCRIPT: &str = concat!(
-    include_str!("../../../src/Simulation/CellElectrical.ys"),
+    include_str!("../../../src/Simulation/Systems/CellElectrical.ys"),
     "\n",
     include_str!("../../../src/Simulation/BlockCode.ys"),
     "\n",
@@ -13,13 +13,30 @@ const SCRIPT: &str = concat!(
     "\n",
     include_str!("../../../src/Simulation/Systems/PowerBeforeWire.ys"),
     "\n",
-    include_str!("../../../src/Simulation/ElectricalLayout.ys"),
-    "\n",
     include_str!("../../../src/Simulation/Systems/PowerReception.ys"),
-    "\ni32[] Electrical(in i32[] codes, in i32[] powers, in i32[] ports, in i32[] watched) => CellElectrical.Electrical(in codes, in powers, in ports, in watched);",
     r#"
-i32[] BeforeWire(in i32[] electrical, in i32[] near, in i32[] slopes) {
-    let count = electrical.Length / 4;
+i32[] Electrical(in i32[] codes, in i32[] powers, in i32[] ports, in i32[] watched) {
+    let count = codes.Length;
+    let mut electrical = new CellElectrical(count);
+    if (!electrical.Calculate(in codes, in powers, in ports, in watched)) { return new i32[0]; }
+    // Only the native fixture format uses interleaved columns and masks.
+    let mut result = new i32[count * 4];
+    for (let mut i = 0; i < count; i += 1) {
+        result[i * 4] = electrical.Kind(i);
+        let mut factor = 1;
+        for (let mut face = 0; face < FaceDirection.Count; face += 1) {
+            if (electrical.Connects(i, face)) { result[i * 4 + 1] += FaceDirection.Bit(face); }
+            result[i * 4 + 2] += electrical.WeakAt(i, face) * factor;
+            result[i * 4 + 3] += electrical.StrongAt(i, face) * factor;
+            factor *= 16;
+        }
+    }
+    return result;
+}
+i32[] BeforeWire(in i32[] codes, in i32[] inputPowers, in i32[] ports, in i32[] watched, in i32[] near, in i32[] slopes) {
+    let count = codes.Length;
+    let mut electrical = new CellElectrical(count);
+    if (!electrical.Calculate(in codes, in inputPowers, in ports, in watched)) { return new i32[0]; }
     let mut phase = new PowerBeforeWire(count);
     if (!phase.Calculate(in electrical, in near, in slopes)) { return new i32[0]; }
     let mut result = new i32[count * 3];
@@ -30,7 +47,9 @@ i32[] BeforeWire(in i32[] electrical, in i32[] near, in i32[] slopes) {
     }
     return result;
 }
-i32[] ReceptionFixture(in i32[] electrical, in i32[] near, in i32[] slopes, in i32[] powers) {
+i32[] ReceptionFixture(in i32[] codes, in i32[] inputPowers, in i32[] ports, in i32[] watched, in i32[] near, in i32[] slopes, in i32[] powers) {
+    let mut electrical = new CellElectrical(codes.Length);
+    if (!electrical.Calculate(in codes, in inputPowers, in ports, in watched)) { return new i32[0]; }
     let mut before = new PowerBeforeWire(powers.Length);
     if (!before.Calculate(in electrical, in near, in slopes)) { return new i32[0]; }
     let mut phase = new PowerReception(powers.Length);
@@ -88,20 +107,29 @@ fn directional_emissions_and_cell_flags() {
 
 #[test]
 fn source_wire_solid_and_received_faces() {
-    let electrical = invoke(
-        "Electrical",
-        &[&[9 + 256 + 2 * 512, 3, 1], &[15, 0, 0], &[0; 3], &[0; 3]],
-    );
+    let codes = [9 + 256 + 2 * 512, 3, 1];
+    let input = [15, 0, 0];
     let near = [
         -1, -1, 1, -1, -1, -1, -1, -1, 2, 0, -1, -1, -1, -1, -1, 1, -1, -1,
     ];
     let slopes = [-1; 24];
-    let before = invoke("BeforeWire", &[&electrical, &near, &slopes]);
+    let before = invoke(
+        "BeforeWire",
+        &[&codes, &input, &[0; 3], &[0; 3], &near, &slopes],
+    );
     assert_eq!(before, [0, 0, 0, 44, 0, 15, 0, 0, 0]);
     assert_eq!(
         invoke(
             "ReceptionFixture",
-            &[&electrical, &near, &slopes, &[0, 15, 0]]
+            &[
+                &codes,
+                &input,
+                &[0; 3],
+                &[0; 3],
+                &near,
+                &slopes,
+                &[0, 15, 0]
+            ]
         ),
         [0, 15, 0, 15, 15, 15]
     );
@@ -111,8 +139,14 @@ fn source_wire_solid_and_received_faces() {
 fn malformed_arrays_are_rejected() {
     assert!(invoke("Electrical", &[&[1], &[], &[0], &[0]]).is_empty());
     assert!(invoke("Electrical", &[&[3], &[16], &[0], &[0]]).is_empty());
-    assert!(invoke("BeforeWire", &[&[0, 0, 0, 0], &[], &[]]).is_empty());
-    assert!(invoke("ReceptionFixture", &[&[0, 0, 0, 0], &[], &[], &[0]]).is_empty());
+    assert!(invoke("BeforeWire", &[&[1], &[0], &[0], &[0], &[], &[]]).is_empty());
+    assert!(
+        invoke(
+            "ReceptionFixture",
+            &[&[1], &[0], &[0], &[0], &[], &[], &[0]]
+        )
+        .is_empty()
+    );
 }
 
 #[test]
@@ -128,7 +162,7 @@ fn generated_electrical_java_has_no_native_or_ref_calls() {
 #[test]
 fn component_tick_codegen_has_no_native_or_ref_calls() {
     let source = concat!(
-        include_str!("../../../src/Simulation/CellElectrical.ys"),
+        include_str!("../../../src/Simulation/Systems/CellElectrical.ys"),
         "\n",
         include_str!("../../../src/Simulation/BlockCode.ys"),
         "\n",
@@ -137,8 +171,6 @@ fn component_tick_codegen_has_no_native_or_ref_calls() {
         include_str!("../../../src/Simulation/NeighborhoodLayout.ys"),
         "\n",
         include_str!("../../../src/Simulation/Systems/PowerBeforeWire.ys"),
-        "\n",
-        include_str!("../../../src/Simulation/ElectricalLayout.ys"),
         "\n",
         include_str!("../../../src/Simulation/Systems/PowerReception.ys"),
         "\n",

@@ -1,7 +1,29 @@
-// Internal state transport uses the native Cell::block.code() fingerprint and current
-// per-cell state. This is not a new binary format or production API.
-public class CellElectrical {
-    public static i32 CellKind(i32 code) {
+// Board-owned electrical classification and directional emission columns.
+// Encoded face masks and packed nibbles remain compact, but callers sample
+// meaningful values rather than transport offsets or raw arrays.
+public sealed class CellElectrical {
+    private i32[] _kinds;
+    private i32[] _connections;
+    private i32[] _weak;
+    private i32[] _strong;
+
+    public CellElectrical(i32 count) {
+        this._kinds = new i32[count];
+        this._connections = new i32[count];
+        this._weak = new i32[count];
+        this._strong = new i32[count];
+    }
+
+    public readonly i32 Count() => this._kinds.Length;
+    // Kind is the compact topology code: non-conductor, wire or solid.
+    public readonly i32 Kind(i32 rank) => rank < 0 ? 0 : this._kinds[rank];
+    public readonly bool IsWire(i32 rank) => this.Kind(rank) == 1;
+    public readonly bool IsSolid(i32 rank) => this.Kind(rank) == 2;
+    public readonly bool Connects(i32 rank, i32 face) => rank >= 0 && FaceDirection.Points(this._connections[rank], face);
+    public readonly i32 WeakAt(i32 rank, i32 face) => this.Nibble(this._weak[rank], face);
+    public readonly i32 StrongAt(i32 rank, i32 face) => this.Nibble(this._strong[rank], face);
+
+    private readonly i32 Classify(i32 code) {
         let kind = BlockCode.Kind(code);
         if (kind == BlockCode.Wire) {
             return 1;
@@ -12,7 +34,7 @@ public class CellElectrical {
         return 0;
     }
 
-    public static i32 ConnectionMask(i32 code) {
+    private readonly i32 ConnectionMask(i32 code) {
         let kind = BlockCode.Kind(code);
         if (kind == BlockCode.Repeater) {
             let facing = BlockCode.RepeaterFace(code);
@@ -28,7 +50,7 @@ public class CellElectrical {
         return 0;
     }
 
-    public static i32 Nibble(i32 packed, i32 face) {
+    private readonly i32 Nibble(i32 packed, i32 face) {
         let mut low = packed % 16777216;
         if (low < 0) {
             low += 16777216;
@@ -41,7 +63,7 @@ public class CellElectrical {
 
     // Low nibble = weak, high nibble = strong. Mirrors native directional
     // rules; no allocation or service call for each face.
-    public static i32 Emit(i32 code, i32 p, i32 port, i32 watched, i32 to) {
+    private readonly i32 Emit(i32 code, i32 p, i32 port, i32 watched, i32 to) {
         let kind = BlockCode.Kind(code);
         if (kind == BlockCode.RedstoneBlock
             || kind == BlockCode.Target
@@ -69,42 +91,39 @@ public class CellElectrical {
             return port;
         }
         if (kind == BlockCode.Alu) {
-            return CellElectrical.Nibble(watched, to) * 17;
+            return this.Nibble(watched, to) * 17;
         }
         return 0;
     }
 
-    // Four ints per cell: kind, directional wire mask, weak packed levels,
-    // strong packed levels. Codes are an internal fixture, valid native states.
-    public static i32[] Electrical(in i32[] codes, in i32[] powers, in i32[] ports, in i32[] watched) {
-        let count = codes.Length;
-        if (powers.Length != count || ports.Length != count || watched.Length != count
+    public bool Calculate(in i32[] codes, in i32[] powers, in i32[] ports, in i32[] watched) {
+        let count = this.Count();
+        if (codes.Length != count || powers.Length != count || ports.Length != count || watched.Length != count
             || count > 2147483647 / 4) {
-            return new i32[0];
+            return false;
         }
-        let mut result = new i32[ElectricalLayout.ElectricalLength(count)];
+        // Validate the entire input before updating any column.
+        for (let mut i = 0; i < count; i += 1) {
+            if (codes[i] < 0 || powers[i] < 0 || powers[i] > 15 || ports[i] < 0 || ports[i] > 15) {
+                return false;
+            }
+        }
         for (let mut i = 0; i < count; i += 1) {
             let code = codes[i];
-            if (code < 0 || powers[i] < 0 || powers[i] > 15 || ports[i] < 0 || ports[i] > 15) {
-                return new i32[0];
-            }
-            result[ElectricalLayout.KindIndex(i)] = CellElectrical.CellKind(code);
-            result[ElectricalLayout.ConnectionsIndex(i)] = CellElectrical.ConnectionMask(code);
+            this._kinds[i] = this.Classify(code);
+            this._connections[i] = this.ConnectionMask(code);
             let mut factor = 1;
             let mut weak = 0;
             let mut strong = 0;
             for (let mut face = 0; face < FaceDirection.Count; face += 1) {
-                let value = CellElectrical.Emit(code, powers[i], ports[i], watched[i], face);
+                let value = this.Emit(code, powers[i], ports[i], watched[i], face);
                 weak += (value % 16) * factor;
                 strong += (value / 16) * factor;
                 factor *= 16;
             }
-            result[ElectricalLayout.WeakEmissionIndex(i)] = weak;
-            result[ElectricalLayout.StrongEmissionIndex(i)] = strong;
+            this._weak[i] = weak;
+            this._strong[i] = strong;
         }
-        return result;
+        return true;
     }
-
-    public static i32 KindAt(in i32[] electrical, i32 index) => ElectricalLayout.Kind(in electrical, index);
-
 }
