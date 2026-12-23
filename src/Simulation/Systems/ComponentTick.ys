@@ -7,6 +7,8 @@ public sealed class ComponentTick {
     private i32[] _nextPower;
     private i32[] _nextTimer;
     private i32[] _nextWatched;
+    private i32[] _pistons = new i32[0];
+    private i32 _pistonCount = 0;
     private RepeaterRule _repeater = new RepeaterRule();
 
     public ComponentTick(i32 count) {
@@ -16,6 +18,10 @@ public sealed class ComponentTick {
         this._nextTimer = new i32[count];
         this._nextWatched = new i32[count];
     }
+
+    public void EnablePistons(i32 count) { this._pistons = new i32[count]; }
+    public readonly i32 PistonCount() => this._pistonCount;
+    public readonly i32 PistonIndex(i32 rank) => this._pistons[rank];
 
     public readonly i32 NextCode(i32 rank) => this._nextCode[rank];
     public readonly i32 NextPower(i32 rank) => this._nextPower[rank];
@@ -30,6 +36,7 @@ public sealed class ComponentTick {
             || geometry.Count() != count || before.Count() != count || reception.Count() != count) {
             return false;
         }
+        this._pistonCount = 0;
         // Every reader sees the same electrical result; only then begin
         // evaluating stateful components against the complete reader column.
         for (let mut i = 0; i < count; i += 1) {
@@ -68,6 +75,12 @@ public sealed class ComponentTick {
                 let first = this.SidePower(in codes, in electrical, in geometry, i, sideFace);
                 let second = this.SidePower(in codes, in electrical, in geometry, i, sideFace + 1);
                 power = this.ComparatorOutput(back, Math.Max(first, second), BlockCode.Flag(code));
+            } else if (kind == BlockCode.Piston && this._pistons.Length != 0) {
+                let extended = code / 8192 % 2 == 1;
+                if (this.PistonPowered(in electrical, in geometry, in before, in reception, i, BlockCode.Face(code)) != extended) {
+                    this._pistons[this._pistonCount] = geometry.Index(i);
+                    this._pistonCount += 1;
+                }
             } else if (kind == BlockCode.Observer) {
                 let neighbor = geometry.Neighbor(i, BlockCode.Face(code));
                 let looks = neighbor < 0 ? 0 : this.ObservedFingerprint(codes[neighbor], this._readerPower[neighbor]);
@@ -80,6 +93,23 @@ public sealed class ComponentTick {
             this._nextWatched[i] = seen;
         }
         return true;
+    }
+
+    private readonly bool PistonPowered(in CellElectrical electrical, in BoardGeometry geometry,
+        in PowerBeforeWire before, in PowerReception reception, i32 rank, i32 direction) {
+        for (let mut face = 0; face < FaceDirection.Count; face += 1) {
+            if (face != direction && reception.Input(in electrical, in geometry, in before, in this._readerPower, rank, face) > 0) {
+                return true;
+            }
+        }
+        let above = geometry.AdjacentCell(geometry.Index(rank), FaceDirection.Up);
+        if (above < 0) { return false; }
+        for (let mut face = 0; face < FaceDirection.Count; face += 1) {
+            if (face != FaceDirection.Down && reception.InputAtCell(in electrical, in geometry, in before, in this._readerPower, above, face) > 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private readonly i32 SidePower(in i32[] codes, in CellElectrical electrical, in BoardGeometry geometry, i32 index, i32 direction) {

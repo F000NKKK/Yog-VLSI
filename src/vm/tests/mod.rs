@@ -355,3 +355,5 @@ mod script_batch;
 mod piston_snapshots;
 
 mod piston_motion_snapshots;
+
+mod piston_tick_snapshots;

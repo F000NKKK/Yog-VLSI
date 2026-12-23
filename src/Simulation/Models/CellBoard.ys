@@ -1,8 +1,8 @@
 // Owns geometry, cell columns and one transaction. Edits are visible to
 // planning through the overlay, but sparse ranks change only at commit.
 public sealed class CellBoard {
-    private BoardGeometry _geometry = new BoardGeometry();
-    private CellColumns _columns = new CellColumns(0);
+    public BoardGeometry Geometry = new BoardGeometry();
+    public CellColumns Columns = new CellColumns(0);
     private CellChanges _changes = new CellChanges();
     private i32 _size = 0;
 
@@ -11,32 +11,32 @@ public sealed class CellBoard {
         if (!geometry.Replace(size, in indices)) { return false; }
         let mut columns = new CellColumns(indices.Length);
         if (!columns.Import(in state)) { return false; }
-        this._geometry = move geometry;
-        this._columns = move columns;
+        this.Geometry = move geometry;
+        this.Columns = move columns;
         this._size = size;
         this._changes.Clear();
         return true;
     }
 
-    public readonly i32 Count() => this._geometry.Count();
-    public readonly i32 Index(i32 rank) => this._geometry.Index(rank);
-    public readonly bool Contains(i32 index) => this._geometry.Contains(index);
-    public readonly i32 AdjacentCell(i32 index, i32 face) => this._geometry.AdjacentCell(index, face);
+    public readonly i32 Count() => this.Geometry.Count();
+    public readonly i32 Index(i32 rank) => this.Geometry.Index(rank);
+    public readonly bool Contains(i32 index) => this.Geometry.Contains(index);
+    public readonly i32 AdjacentCell(i32 index, i32 face) => this.Geometry.AdjacentCell(index, face);
     public readonly i32 CodeAt(i32 index) {
         let edit = this._changes.Find(index);
         if (edit < this._changes.Count() && this._changes.At(edit).Index == index) {
             return this._changes.At(edit).State.Code;
         }
-        let rank = this._geometry.Rank(index);
-        return rank < 0 ? BlockCode.Air : this._columns.Code(rank);
+        let rank = this.Geometry.Rank(index);
+        return rank < 0 ? BlockCode.Air : this.Columns.Code(rank);
     }
 
     public readonly CellState At(i32 index) {
         let edit = this._changes.Find(index);
         if (edit < this._changes.Count() && this._changes.At(edit).Index == index) { return this._changes.At(edit).State; }
-        let rank = this._geometry.Rank(index);
+        let rank = this.Geometry.Rank(index);
         if (rank < 0) { return new CellState(BlockCode.Air, 0, 0, 0, 0, 0, 0, 0); }
-        return this._columns.At(rank);
+        return this.Columns.At(rank);
     }
 
     public void Stage(i32 index, CellState state) { this._changes.Set(index, move state); }
@@ -49,7 +49,7 @@ public sealed class CellBoard {
         for (let mut e = 0; e < this._changes.Count(); e += 1) {
             let change = this._changes.At(e);
             if (!this.Contains(change.Index)) { this.Discard(); return false; }
-            let existed = this._geometry.Rank(change.Index) >= 0;
+            let existed = this.Geometry.Rank(change.Index) >= 0;
             let present = change.State.Code != BlockCode.Air;
             if (existed && !present) { count -= 1; }
             if (!existed && present) { count += 1; }
@@ -63,7 +63,7 @@ public sealed class CellBoard {
         while (old < this.Count() || edit < this._changes.Count()) {
             if (edit == this._changes.Count() || (old < this.Count() && this.Index(old) < this._changes.At(edit).Index)) {
                 indices[next] = this.Index(old);
-                columns.Copy(next, in this._columns, old);
+                columns.Copy(next, in this.Columns, old);
                 old += 1;
                 next += 1;
             } else {
@@ -79,8 +79,8 @@ public sealed class CellBoard {
         }
         let mut geometry = new BoardGeometry();
         if (next != count || !geometry.Replace(this._size, in indices)) { this.Discard(); return false; }
-        this._geometry = move geometry;
-        this._columns = move columns;
+        this.Geometry = move geometry;
+        this.Columns = move columns;
         this.Discard();
         return true;
     }

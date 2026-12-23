@@ -11,21 +11,23 @@ const SCRIPT: &str = concat!(
     "\n",
     include_str!("../../../src/Simulation/FaceDirection.ys"),
     "\n",
-    include_str!("../fixtures/Pistons/PushReaction.ys"),
+    include_str!("../../../src/Simulation/Models/PushReaction.ys"),
     "\n",
-    include_str!("../fixtures/Pistons/PistonMovementPlanner.ys"),
+    include_str!("../../../src/Simulation/Systems/PistonMovementPlanner.ys"),
     "\n",
     include_str!("../../../src/Simulation/Models/CellState.ys"),
     "\n",
-    include_str!("../fixtures/Pistons/Models/CellChange.ys"),
+    include_str!("../../../src/Simulation/Models/CellChange.ys"),
     "\n",
-    include_str!("../fixtures/Pistons/Models/CellChanges.ys"),
+    include_str!("../../../src/Simulation/Models/CellChanges.ys"),
     "\n",
     include_str!("../../../src/Simulation/Models/CellColumns.ys"),
     "\n",
-    include_str!("../fixtures/Pistons/Models/CellBoard.ys"),
+    include_str!("../../../src/Simulation/Models/CellBoard.ys"),
     "\n",
-    include_str!("../fixtures/Pistons/Systems/PistonMotionSystem.ys"),
+    include_str!("../../../src/Simulation/Systems/PistonMotionSystem.ys"),
+    "\n",
+    include_str!("../fixtures/Pistons/PistonMotionFixture.ys"),
     r#"
 bool Smoke() {
     let mut board = new CellBoard();
@@ -42,7 +44,7 @@ bool Smoke() {
     return planner.MoveCount() == 0 && planner.BreakCount() == 0 && planner.Source(0) == -1;
 }
 bool MotionSmoke() {
-    let mut motion = new PistonMotionSystem();
+    let mut motion = new PistonMotionFixture();
     let mut cells = new i32[2]; cells[1] = 1;
     let mut state = new i32[16]; state[0] = 18 + 2 * 256 + 4096; state[8] = 1;
     state[9] = 7; state[10] = 8; state[11] = 9; state[12] = 11;
@@ -89,5 +91,6 @@ fn piston_candidate_generates_no_native_services() {
         .unwrap_or_else(|problems| panic!("{problems:#?}"));
     assert!(generated.source.contains("PistonMovementPlanner"));
     assert!(!generated.source.contains("YogServices"));
-    assert!(!generated.source.contains("dev.yog.script.Ref<"));
+    // A single mutable board borrow per piston command is intentional.
+    assert!(generated.source.contains("PistonMotionFixture"));
 }

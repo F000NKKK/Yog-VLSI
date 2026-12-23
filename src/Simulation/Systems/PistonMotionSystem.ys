@@ -1,0 +1,59 @@
+
+// Apply one already-decided native-compatible piston motion. Power and tick
+// scheduling belong to the simulation phase, not this mutation system.
+public sealed class PistonMotionSystem {
+    private PistonMovementPlanner _planner = new PistonMovementPlanner();
+
+    // The board belongs to the workspace; the motion system borrows it for
+    // this command and retains only its reusable planner.
+    public bool Apply(ref CellBoard board, i32 piston) {
+        let code = board.CodeAt(piston);
+        if (BlockCode.Kind(code) != BlockCode.Piston) { return false; }
+        return this.Extended(code) ? this.Retract(ref board, piston) : this.Extend(ref board, piston);
+    }
+
+    public bool Extend(ref CellBoard board, i32 piston) {
+        let state = board.At(piston);
+        if (BlockCode.Kind(state.Code) != BlockCode.Piston || this.Extended(state.Code)) { return false; }
+        let direction = BlockCode.Face(state.Code);
+        let front = board.AdjacentCell(piston, direction);
+        if (front < 0 || !this._planner.Plan(in board, front, direction, piston)) { return false; }
+
+        this.ApplyMoves(ref board);
+        let headCode = BlockCode.PistonHead + direction * 256 + (this.Sticky(state.Code) ? 4096 : 0);
+        board.Stage(front, new CellState(headCode, 0, 0, 0, 0, 0, 0, 0));
+        board.Stage(piston, state.WithCode(state.Code + 8192));
+        return board.Commit();
+    }
+
+    public bool Retract(ref CellBoard board, i32 piston) {
+        let state = board.At(piston);
+        if (BlockCode.Kind(state.Code) != BlockCode.Piston || !this.Extended(state.Code)) { return false; }
+        let direction = BlockCode.Face(state.Code);
+        board.Stage(piston, state.WithCode(state.Code - 8192));
+        let head = board.AdjacentCell(piston, direction);
+        if (head >= 0) {
+            if (BlockCode.Kind(board.CodeAt(head)) == BlockCode.PistonHead) { board.Stage(head, new CellState(BlockCode.Air, 0, 0, 0, 0, 0, 0, 0)); }
+            if (this.Sticky(state.Code)) {
+                let pulled = board.AdjacentCell(head, direction);
+                if (pulled >= 0 && this._planner.Reaction(board.CodeAt(pulled)) == PushReaction.Move
+                    && this._planner.Plan(in board, pulled, FaceDirection.Opposite(direction), piston)) {
+                    this.ApplyMoves(ref board);
+                }
+            }
+        }
+        // A blocked pull still retracts the head and the piston body.
+        return board.Commit();
+    }
+
+    private void ApplyMoves(ref CellBoard board) {
+        for (let mut i = 0; i < this._planner.BreakCount(); i += 1) { board.Stage(this._planner.Broken(i), new CellState(BlockCode.Air, 0, 0, 0, 0, 0, 0, 0)); }
+        let mut moved = new CellState[this._planner.MoveCount()];
+        for (let mut i = 0; i < this._planner.MoveCount(); i += 1) { moved[i] = board.At(this._planner.Source(i)); }
+        for (let mut i = 0; i < this._planner.MoveCount(); i += 1) { board.Stage(this._planner.Source(i), new CellState(BlockCode.Air, 0, 0, 0, 0, 0, 0, 0)); }
+        for (let mut i = 0; i < this._planner.MoveCount(); i += 1) { board.Stage(this._planner.Destination(i), moved[i]); }
+    }
+
+    private readonly bool Sticky(i32 code) => code / 4096 % 2 == 1;
+    private readonly bool Extended(i32 code) => code / 8192 % 2 == 1;
+}

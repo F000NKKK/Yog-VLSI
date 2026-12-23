@@ -79,6 +79,30 @@ fn main() {
             "CellColumns.ys",
             include_str!("../../../src/Simulation/Models/CellColumns.ys"),
         ),
+        (
+            "CellBoard.ys",
+            include_str!("../../../src/Simulation/Models/CellBoard.ys"),
+        ),
+        (
+            "CellChange.ys",
+            include_str!("../../../src/Simulation/Models/CellChange.ys"),
+        ),
+        (
+            "CellChanges.ys",
+            include_str!("../../../src/Simulation/Models/CellChanges.ys"),
+        ),
+        (
+            "PushReaction.ys",
+            include_str!("../../../src/Simulation/Models/PushReaction.ys"),
+        ),
+        (
+            "PistonMotionSystem.ys",
+            include_str!("../../../src/Simulation/Systems/PistonMotionSystem.ys"),
+        ),
+        (
+            "PistonMovementPlanner.ys",
+            include_str!("../../../src/Simulation/Systems/PistonMovementPlanner.ys"),
+        ),
     ];
     // Match the loader's actual per-file project compilation. Never concatenate
     // files: cross-file declarations and generated imports must work too.

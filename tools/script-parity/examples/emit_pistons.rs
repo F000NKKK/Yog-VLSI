@@ -17,11 +17,11 @@ fn main() {
         ),
         (
             "PushReaction.ys",
-            include_str!("../fixtures/Pistons/PushReaction.ys"),
+            include_str!("../../../src/Simulation/Models/PushReaction.ys"),
         ),
         (
             "PistonMovementPlanner.ys",
-            include_str!("../fixtures/Pistons/PistonMovementPlanner.ys"),
+            include_str!("../../../src/Simulation/Systems/PistonMovementPlanner.ys"),
         ),
         (
             "CellState.ys",
@@ -29,11 +29,11 @@ fn main() {
         ),
         (
             "CellChange.ys",
-            include_str!("../fixtures/Pistons/Models/CellChange.ys"),
+            include_str!("../../../src/Simulation/Models/CellChange.ys"),
         ),
         (
             "CellChanges.ys",
-            include_str!("../fixtures/Pistons/Models/CellChanges.ys"),
+            include_str!("../../../src/Simulation/Models/CellChanges.ys"),
         ),
         (
             "CellColumns.ys",
@@ -41,11 +41,15 @@ fn main() {
         ),
         (
             "CellBoard.ys",
-            include_str!("../fixtures/Pistons/Models/CellBoard.ys"),
+            include_str!("../../../src/Simulation/Models/CellBoard.ys"),
         ),
         (
             "PistonMotionSystem.ys",
-            include_str!("../fixtures/Pistons/Systems/PistonMotionSystem.ys"),
+            include_str!("../../../src/Simulation/Systems/PistonMotionSystem.ys"),
+        ),
+        (
+            "PistonMotionFixture.ys",
+            include_str!("../fixtures/Pistons/PistonMotionFixture.ys"),
         ),
     ];
     // Match the loader's actual per-file project compiler rather than

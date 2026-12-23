@@ -63,7 +63,19 @@ public sealed class PowerReception {
     // by the workspace; no input arrays are retained or exposed.
     public readonly i32 Input(in CellElectrical electrical, in BoardGeometry geometry, in PowerBeforeWire before,
         in i32[] powers, i32 rank, i32 face) {
-        let neighbor = geometry.Neighbor(rank, face);
+        return this.NeighborPower(in electrical, in before, in powers, geometry.Neighbor(rank, face), face);
+    }
+
+    // Quasi-connectivity samples the position above a piston even if it is air.
+    public readonly i32 InputAtCell(in CellElectrical electrical, in BoardGeometry geometry, in PowerBeforeWire before,
+        in i32[] powers, i32 index, i32 face) {
+        let adjacent = geometry.AdjacentCell(index, face);
+        let neighbor = adjacent < 0 ? -1 : geometry.Rank(adjacent);
+        return this.NeighborPower(in electrical, in before, in powers, neighbor, face);
+    }
+
+    private readonly i32 NeighborPower(in CellElectrical electrical, in PowerBeforeWire before, in i32[] powers,
+        i32 neighbor, i32 face) {
         if (neighbor < 0) { return 0; }
         if (electrical.IsWire(neighbor)) {
             return this.WirePower(neighbor, face, in before, in powers);

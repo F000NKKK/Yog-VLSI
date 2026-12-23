@@ -1,0 +1,11 @@
+// Test entry owning a board independently of the production tick.
+public sealed class PistonMotionFixture {
+    private CellBoard _board = new CellBoard();
+    private PistonMotionSystem _motion = new PistonMotionSystem();
+    public bool Initialize(i32 size, in i32[] indices, in i32[] state) => this._board.Initialize(size, in indices, in state);
+    public readonly i32 Count() => this._board.Count();
+    public readonly i32 Index(i32 rank) => this._board.Index(rank);
+    public readonly CellState At(i32 index) => this._board.At(index);
+    public bool Extend(i32 piston) => this._motion.Extend(ref this._board, piston);
+    public bool Retract(i32 piston) => this._motion.Retract(ref this._board, piston);
+}

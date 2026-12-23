@@ -6,7 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import vlsi.parity.CellStateScript.CellState;
 import vlsi.parity.CellBoardScript.CellBoard;
-import vlsi.parity.PistonMotionSystemScript.PistonMotionSystem;
+import vlsi.parity.PistonMotionFixtureScript.PistonMotionFixture;
 
 /** Exact native cell-state comparison after each applied piston command. */
 public final class PistonMotionParity {
@@ -25,7 +25,7 @@ public final class PistonMotionParity {
             return new Board(indices, state);
         }
 
-        void verify(PistonMotionSystem motion, String label) {
+        void verify(PistonMotionFixture motion, String label) {
             equal(indices.length, motion.Count(), label + " cell count");
             for (int i = 0; i < indices.length; i++) {
                 equal(indices[i], motion.Index(i), label + " index " + i);
@@ -62,7 +62,7 @@ public final class PistonMotionParity {
         if (data.getInt() != 0x544f4d56 || data.getInt() != 1)
             throw new IllegalArgumentException("unexpected motion fixture");
         rollback();
-        var motion = new PistonMotionSystem();
+        var motion = new PistonMotionFixture();
         int cases = 0, extended = 0, blocked = 0, retracted = 0;
         long checked = 0;
         while (data.hasRemaining()) {
