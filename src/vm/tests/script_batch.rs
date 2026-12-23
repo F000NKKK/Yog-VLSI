@@ -188,6 +188,26 @@ fn read_generated_batch_reply() {
     assert_eq!(steps, expected_steps);
     assert_eq!(scripted.tick, native.tick);
     assert_eq!(scripted.quiet, native.quiet);
+    assert_same_state(&native, &scripted);
+    // A provider can disappear at any point, including between server ticks.
+    // Continue on the native path after the transferred state, with new inputs
+    // and a topology edit, rather than assuming the reply is a complete VM.
+    for (power, budget) in [(0, 1), (15, 2), (0, 32), (11, 8)] {
+        native.set_port_input(0, 0, 0, power);
+        scripted.set_port_input(0, 0, 0, power);
+        assert_eq!(native.settle(budget), scripted.settle(budget));
+        assert_same_state(&native, &scripted);
+    }
+    native.set_block(4, 0, 0, BlockType::Air);
+    scripted.set_block(4, 0, 0, BlockType::Air);
+    assert_eq!(native.settle(32), scripted.settle(32));
+    assert_same_state(&native, &scripted);
+}
+
+fn assert_same_state(native: &RedstoneVM, scripted: &RedstoneVM) {
+    assert_eq!(native.tick, scripted.tick);
+    assert_eq!(native.quiet, scripted.quiet);
+    assert_eq!(native.active, scripted.active);
     for &index in &native.active {
         let a = native.get(index);
         let b = scripted.get(index);

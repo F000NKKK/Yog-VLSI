@@ -334,3 +334,66 @@ fn benchmark_native_static_ticks() {
         }
     }
 }
+
+/// Identical pre-step snapshots to the framed JVM benchmark; cloning the
+/// snapshot is outside the measurement since a native VM is already resident.
+#[test]
+#[ignore = "local bounded settle benchmark, not a CI timing assertion"]
+fn benchmark_native_settle_batches() {
+    use std::time::{Duration, Instant};
+    for (scenario, mut vm) in [directed(), benchmark_board(16), benchmark_board(64)]
+        .into_iter()
+        .enumerate()
+    {
+        let ports: Vec<_> = vm
+            .active
+            .iter()
+            .copied()
+            .filter(|&i| {
+                matches!(
+                    vm.get(i).block,
+                    BlockType::Port(PortMode::Input | PortMode::Bidirectional)
+                )
+            })
+            .collect();
+        for iteration in 0..24 {
+            for (p, &index) in ports.iter().enumerate() {
+                let (x, y, z) = vm.pos(index);
+                vm.set_port_input(x, y, z, port_power(iteration, p, scenario));
+            }
+            if vm.quiet {
+                continue;
+            }
+            let budget = [1, 2, 4, 8, 32][iteration % 5];
+            if budget != 8 {
+                vm.settle(budget);
+                continue;
+            }
+            let expected = vm.clone().settle(budget);
+            for round in 0..4 {
+                let wall = Instant::now();
+                let mut elapsed = Duration::ZERO;
+                let mut count = 0u64;
+                while wall.elapsed() < Duration::from_millis(400) {
+                    let mut sample = vm.clone();
+                    let start = Instant::now();
+                    let steps = std::hint::black_box(&mut sample).settle(budget);
+                    elapsed += start.elapsed();
+                    assert_eq!(steps, expected);
+                    std::hint::black_box(sample);
+                    count += 1;
+                }
+                if round > 0 {
+                    println!(
+                        "native-batch,{},{},{budget},{expected},{},{:.3}",
+                        vm.size,
+                        vm.active.len(),
+                        round - 1,
+                        elapsed.as_nanos() as f64 / count as f64
+                    );
+                }
+            }
+            break;
+        }
+    }
+}
