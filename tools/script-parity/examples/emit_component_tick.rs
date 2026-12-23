@@ -29,7 +29,7 @@ fn main() {
         ),
         (
             "PowerReception.ys",
-            include_str!("../../../src/Simulation/PowerReception.ys"),
+            include_str!("../../../src/Simulation/Systems/PowerReception.ys"),
         ),
         (
             "BlockCode.ys",

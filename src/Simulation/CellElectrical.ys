@@ -111,8 +111,4 @@ public class CellElectrical {
         return PowerBeforeWire.Calculate(in electrical, in near, in slopes);
     }
 
-    // Existing phase entry point for the electrical pipeline.
-    public static i32[] AfterWire(in i32[] electrical, in i32[] near, in i32[] before, in i32[] powers) {
-        return PowerReception.Calculate(in electrical, in near, in before, in powers);
-    }
 }

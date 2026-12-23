@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import vlsi.parity.CellElectricalScript.CellElectrical;
+import vlsi.parity.CellElectricalScript.PowerReception;
 import vlsi.parity.WirePropagationScript.WirePropagation;
 import vlsi.parity.WirePropagationScript.WireWorkspace;
 import vlsi.parity.WireTopologyScript.WireTopology;
@@ -43,6 +44,7 @@ public final class ElectricalParity {
     private static void phases(String file) throws Exception {
         ByteBuffer data = read(file, 0x53485056);
         var workspace = new WireWorkspace();
+        PowerReception reception = null;
         int[] previous = null, previousCells = null, near = null, slopes = null;
         int previousSize = -1;
         int cases = 0;
@@ -68,6 +70,7 @@ public final class ElectricalParity {
                 slopes = Arrays.copyOfRange(geometry, count * 6, geometry.length);
                 previousSize = size;
                 previousCells = indices;
+                reception = new PowerReception(count);
                 geometryChanges++;
             }
             equal(expectedNear, near, "native direct neighbor ranks " + cases);
@@ -103,7 +106,13 @@ public final class ElectricalParity {
             seen = 0;
             for (int i = 0; i < count; i++) if (electrical[i * 4] == 1) actualPower[i] = workspace.Level(seen++);
             equal(expectedPower, actualPower, "wire levels " + cases);
-            equal(expectedAfter, CellElectrical.AfterWire(electrical, near, before, actualPower), "post-wire phases " + cases);
+            if (reception == null || !reception.Calculate(electrical, near, before, actualPower))
+                throw new AssertionError("rejected post-wire phase " + cases);
+            for (int i = 0; i < count; i++) {
+                if (reception.SolidWeak(i) != expectedAfter[i * 2]
+                    || reception.Received(i) != expectedAfter[i * 2 + 1])
+                    throw new AssertionError("post-wire phases " + cases + ": rank " + i);
+            }
             cases++;
             cells += count;
             wireCount += wires;
@@ -112,7 +121,30 @@ public final class ElectricalParity {
         System.out.printf("%d direct/slope ranks exact; %d JVM geometry rebuilds, reusing unchanged cell layouts%n", neighborRanks, geometryChanges);
     }
 
+    /** A resident phase owns its output columns and retains them on a malformed request. */
+    private static void receptionOwnership() {
+        int[] electrical = {0, 0, 0, 0, 2, 0, 0, 0};
+        int[] near = {-1, -1, 1, -1, -1, -1, -1, -1, -1, 0, -1, -1};
+        int[] before = {0, 0, 0, 0, 7, 0};
+        int[] powers = {0, 0};
+        var a = new PowerReception(2);
+        var b = new PowerReception(2);
+        if (!a.Calculate(electrical, near, before, powers) || a.SolidWeak(1) != 7 || a.Received(0) != 7)
+            throw new AssertionError("initial reception");
+        before[4] = 3;
+        if (!b.Calculate(electrical, near, before, powers) || b.SolidWeak(1) != 3 || b.Received(0) != 3
+            || a.SolidWeak(1) != 7 || a.Received(0) != 7)
+            throw new AssertionError("reception columns aliased");
+        if (a.Calculate(electrical, near, new int[0], powers) || a.SolidWeak(1) != 7 || a.Received(0) != 7)
+            throw new AssertionError("invalid input changed reception");
+        electrical[4] = 0;
+        if (!a.Calculate(electrical, near, before, powers) || a.SolidWeak(1) != 0 || a.Received(0) != 0
+            || b.SolidWeak(1) != 3 || b.Received(0) != 3)
+            throw new AssertionError("stale non-solid power or cross-board mutation");
+    }
+
     public static void main(String[] args) throws Exception {
+        receptionOwnership();
         System.out.printf("%d native cell-state cases: exact kind, connection and directional emissions%n", cells(args[0]));
         phases(args[1]);
     }

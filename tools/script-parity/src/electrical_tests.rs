@@ -17,10 +17,22 @@ const SCRIPT: &str = concat!(
     "\n",
     include_str!("../../../src/Simulation/ElectricalLayout.ys"),
     "\n",
-    include_str!("../../../src/Simulation/PowerReception.ys"),
+    include_str!("../../../src/Simulation/Systems/PowerReception.ys"),
     "\ni32[] Electrical(in i32[] codes, in i32[] powers, in i32[] ports, in i32[] watched) => CellElectrical.Electrical(in codes, in powers, in ports, in watched);",
     "\ni32[] BeforeWire(in i32[] electrical, in i32[] near, in i32[] slopes) => CellElectrical.BeforeWire(in electrical, in near, in slopes);",
-    "\ni32[] AfterWire(in i32[] electrical, in i32[] near, in i32[] before, in i32[] powers) => CellElectrical.AfterWire(in electrical, in near, in before, in powers);"
+    r#"
+i32[] ReceptionFixture(in i32[] electrical, in i32[] near, in i32[] before, in i32[] powers) {
+    let mut phase = new PowerReception(powers.Length);
+    if (!phase.Calculate(in electrical, in near, in before, in powers)) { return new i32[0]; }
+    // Only the test fixture flattens the typed columns for the old oracle.
+    let mut result = new i32[powers.Length * 2];
+    for (let mut i = 0; i < powers.Length; i += 1) {
+        result[i * 2] = phase.SolidWeak(i);
+        result[i * 2 + 1] = phase.Received(i);
+    }
+    return result;
+}
+"#
 );
 
 fn invoke(name: &str, arrays: &[&[i64]]) -> Vec<i64> {
@@ -76,7 +88,10 @@ fn source_wire_solid_and_received_faces() {
     let before = invoke("BeforeWire", &[&electrical, &near, &slopes]);
     assert_eq!(before, [0, 0, 0, 44, 0, 15, 0, 0, 0]);
     assert_eq!(
-        invoke("AfterWire", &[&electrical, &near, &before, &[0, 15, 0]]),
+        invoke(
+            "ReceptionFixture",
+            &[&electrical, &near, &before, &[0, 15, 0]]
+        ),
         [0, 15, 0, 15, 15, 15]
     );
 }
@@ -86,7 +101,7 @@ fn malformed_arrays_are_rejected() {
     assert!(invoke("Electrical", &[&[1], &[], &[0], &[0]]).is_empty());
     assert!(invoke("Electrical", &[&[3], &[16], &[0], &[0]]).is_empty());
     assert!(invoke("BeforeWire", &[&[0, 0, 0, 0], &[], &[]]).is_empty());
-    assert!(invoke("AfterWire", &[&[0, 0, 0, 0], &[], &[], &[0]]).is_empty());
+    assert!(invoke("ReceptionFixture", &[&[0, 0, 0, 0], &[], &[], &[0]]).is_empty());
 }
 
 #[test]
@@ -116,7 +131,7 @@ fn component_tick_codegen_has_no_native_or_ref_calls() {
         "\n",
         include_str!("../../../src/Simulation/ElectricalLayout.ys"),
         "\n",
-        include_str!("../../../src/Simulation/PowerReception.ys"),
+        include_str!("../../../src/Simulation/Systems/PowerReception.ys"),
         "\n",
         include_str!("../../../src/Simulation/ComponentTick.ys"),
         "\n",

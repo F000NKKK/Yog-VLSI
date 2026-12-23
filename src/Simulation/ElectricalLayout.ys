@@ -1,9 +1,8 @@
-// Named columns of the compact phase buffers. All indexing is kept here
-// so electrical algorithms do not depend on transport strides or offsets.
+// Named columns of the remaining electrical emission and pre-wire buffers.
+// Post-wire reception owns separate typed columns in its phase system.
 public class ElectricalLayout {
     public static i32 ElectricalLength(i32 count) => count * 4;
     public static i32 BeforeWireLength(i32 count) => count * 3;
-    public static i32 AfterWireLength(i32 count) => count * 2;
 
     public static i32 Kind(in i32[] state, i32 rank) => rank < 0 ? 0 : state[rank * 4];
     public static i32 Connections(in i32[] state, i32 rank) => state[rank * 4 + 1];
@@ -12,8 +11,6 @@ public class ElectricalLayout {
     public static i32 WirePoints(in i32[] before, i32 rank) => before[rank * 3];
     public static i32 SolidStrong(in i32[] before, i32 rank) => before[rank * 3 + 1];
     public static i32 WireSource(in i32[] before, i32 rank) => before[rank * 3 + 2];
-    public static i32 SolidWeak(in i32[] after, i32 rank) => after[rank * 2];
-    public static i32 Received(in i32[] after, i32 rank) => after[rank * 2 + 1];
 
     // Separate column indexes for writing the mutable, owned phase buffers.
     public static i32 KindIndex(i32 rank) => rank * 4;
@@ -23,8 +20,6 @@ public class ElectricalLayout {
     public static i32 WirePointsIndex(i32 rank) => rank * 3;
     public static i32 SolidStrongIndex(i32 rank) => rank * 3 + 1;
     public static i32 WireSourceIndex(i32 rank) => rank * 3 + 2;
-    public static i32 SolidWeakIndex(i32 rank) => rank * 2;
-    public static i32 ReceivedIndex(i32 rank) => rank * 2 + 1;
 
     public static bool IsWire(in i32[] state, i32 rank) => ElectricalLayout.Kind(in state, rank) == 1;
     public static bool IsSolid(in i32[] state, i32 rank) => ElectricalLayout.Kind(in state, rank) == 2;

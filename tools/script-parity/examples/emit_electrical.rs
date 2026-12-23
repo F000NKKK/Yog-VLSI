@@ -14,7 +14,7 @@ fn main() {
         "\n",
         include_str!("../../../src/Simulation/ElectricalLayout.ys"),
         "\n",
-        include_str!("../../../src/Simulation/PowerReception.ys")
+        include_str!("../../../src/Simulation/Systems/PowerReception.ys")
     );
     let checked = yog_script_analyze::check("CellElectrical.ys", source);
     assert!(checked.problems.is_empty(), "{:#?}", checked.problems);

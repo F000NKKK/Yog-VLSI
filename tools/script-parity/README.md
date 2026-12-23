@@ -198,6 +198,15 @@ neighbor and slope ranks; the candidate constructs the CSR in JVM and uses
 the already-validated resident wire workspace between the pre/post phases.
 The fingerprint is not a proposed public serialization or ABI. The native
 world still owns cell/timer mutation at this stage.
+The post-wire candidate now owns its solid-weak and received columns in
+the board's `Simulation/Systems/PowerReception.ys` instance. The phase
+oracle calls that concrete instance and checks each getter against the
+unchanged packed native fixture; the packed fixture is not its internal
+storage. Its extra ownership probe checks malformed input, independent
+instances and clearing stale non-solid power. Full tick tests also
+exercise topology replacement and independent boards. The previously
+reported measurements below are historical baselines; rerun parity and
+allocation/timing comparisons for this architecture change.
 
 To regenerate and compare the fixture against the actual JVM compilation
 (with the JDK/runtime variables used by the earlier commands):

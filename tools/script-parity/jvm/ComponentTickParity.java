@@ -76,6 +76,16 @@ public final class ComponentTickParity {
         int[] detached = vm.Snapshot();
         detached[1] = -1;
         if (vm.Snapshot()[1] == -1) throw new AssertionError("snapshot aliased");
+
+        var other = new RedstoneWorkspace();
+        if (!other.Initialize(4, new int[]{0, 1}, before) || !other.Step() || other.PortOutput(1) != 0)
+            throw new AssertionError("second workspace inherited input");
+        int[] otherState = other.Snapshot();
+        int[] resized = {23,0,0,0,0,0,0,0, 3,0,0,0,0,0,0,0, 279,0,0,0,0,0,0,0};
+        if (!vm.Initialize(4, new int[]{0, 1, 2}, resized) || !vm.Step()
+            || vm.Snapshot().length != resized.length || vm.PortOutput(2) != 0
+            || !Arrays.equals(otherState, other.Snapshot()))
+            throw new AssertionError("topology replacement did not establish independent phase columns");
     }
 
     public static void main(String[] args) throws Exception {

@@ -1,15 +1,5 @@
-// Read-only sampling from the completed electrical phases.
+// Directional side-power and locking rules specific to synchronous components.
 public class ComponentInputs {
-    public static i32 Input(in i32[] electrical, in i32[] near, in i32[] before, in i32[] after,
-                     in i32[] powers, i32 index, i32 direction) {
-        let neighbor = NeighborhoodLayout.Neighbor(in near, index, direction);
-        if (neighbor < 0) { return 0; }
-        let opposite = FaceDirection.Opposite(direction);
-        if (ElectricalLayout.IsWire(in electrical, neighbor)) { return FaceDirection.Points(ElectricalLayout.WirePoints(in before, neighbor), opposite) ? powers[neighbor] : 0; }
-        if (ElectricalLayout.IsSolid(in electrical, neighbor)) { return ElectricalLayout.SolidWeak(in after, neighbor); }
-        return CellElectrical.Nibble(ElectricalLayout.WeakEmission(in electrical, neighbor), opposite);
-    }
-
     public static i32 SidePower(in i32[] codes, in i32[] powers, in i32[] electrical, in i32[] near, i32 index, i32 direction) {
         let neighbor = NeighborhoodLayout.Neighbor(in near, index, direction);
         if (neighbor < 0) { return 0; }
