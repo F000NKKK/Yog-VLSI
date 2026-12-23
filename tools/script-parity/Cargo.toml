@@ -1,0 +1,13 @@
+[package]
+name = "vlsi-script-parity"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.0"
+publish = false
+
+[dev-dependencies]
+yog-api = "=0.109.0"
+yog-script-analyze = "=0.8.1"
+yog-script-run = "=0.7.0"
+substrate-data = "=0.4.0"
+yog-script-java = "=0.7.0"

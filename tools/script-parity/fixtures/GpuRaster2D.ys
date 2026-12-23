@@ -1,0 +1,72 @@
+// A frame of the display's existing RGB332 pixels. The caller has already
+// resolved the first CLEAR's dimensions and reduced the wire commands to a
+// batch; a Draw (3D mesh) is not part of this 2D kernel.
+mod GpuRaster2D {
+    static i32[] Render2D(i32 width, i32 height, i32[] commands) {
+        if (width < 1 || width > 1024 || height < 1 || height > 1024
+            || commands.Length % 6 != 0) {
+            return new i32[0];
+        }
+        let mut pixels = new i32[width * height];
+        for (let mut i = 0; i < commands.Length; i += 6) {
+            let kind = commands[i];
+            let x0 = commands[i + 1];
+            let y0 = commands[i + 2];
+            let x1 = commands[i + 3];
+            let y1 = commands[i + 4];
+            let color = commands[i + 5];
+            if (color < 0 || color > 255 || x0 < 0 || x0 > 65535
+                || y0 < 0 || y0 > 65535 || x1 < 0 || x1 > 65535
+                || y1 < 0 || y1 > 65535) {
+                return new i32[0];
+            }
+            // These are the display's existing command registers.
+            if (kind == 0) {
+                for (let mut j = 0; j < pixels.Length; j += 1) {
+                    pixels[j] = color;
+                }
+            } else if (kind == 3) {
+                Put(ref pixels, width, height, x0, y0, color);
+            } else if (kind == 4) {
+                Line(ref pixels, width, height, x0, y0, x1, y1, color);
+            } else {
+                return new i32[0];
+            }
+        }
+        return pixels;
+    }
+
+    static void Put(ref i32[] pixels, i32 width, i32 height, i32 x, i32 y, i32 color) {
+        if (x >= 0 && x < width && y >= 0 && y < height) {
+            pixels[y * width + x] = color;
+        }
+    }
+
+    static void Line(ref i32[] pixels, i32 width, i32 height, i32 fromX, i32 fromY,
+                     i32 toX, i32 toY, i32 color) {
+        let mut x = fromX;
+        let mut y = fromY;
+        let dx = Math.Abs(toX - x);
+        let dy = -Math.Abs(toY - y);
+        let sx = x < toX ? 1 : -1;
+        let sy = y < toY ? 1 : -1;
+        let mut error = dx + dy;
+        // Match the native raster's endpoint and existing traversal budget.
+        let limit = Math.Min(2 * (width + height) + dx - dy, 131072);
+        for (let mut i = 0; i < limit; i += 1) {
+            Put(ref pixels, width, height, x, y, color);
+            if (x == toX && y == toY) {
+                break;
+            }
+            let twice = 2 * error;
+            if (twice >= dy) {
+                error += dy;
+                x += sx;
+            }
+            if (twice <= dx) {
+                error += dx;
+                y += sy;
+            }
+        }
+    }
+}
