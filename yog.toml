@@ -16,7 +16,7 @@ base64     = "0.22"
 miniz_oxide = "0.8"
 uuid       = { version = "1", features = ["v4"] }
 yog-api    = "0.110.0"
-yog-kit    = "0.20.0"
+yog-kit    = "0.21.0"
 
 [dependencies.exports]
-yog-pipes = "0.14.0"
+yog-pipes = "0.15.0"
