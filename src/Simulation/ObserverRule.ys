@@ -1,0 +1,14 @@
+public class ObserverRule {
+    public static i32 Fingerprint(i32 code, i32 power) {
+        let kind = BlockCode.Kind(code);
+        let structural = kind == BlockCode.Air || kind == BlockCode.Solid
+            || kind == BlockCode.Transparent || kind == BlockCode.Immovable;
+        let shown = structural ? 0 : power;
+        // Exact wrapping native u32 fingerprint; JVM i32 preserves the bits.
+        return (code * (-1640531527)) ^ (shown * 16777216);
+    }
+
+    public static i32 Output(i32 previous, i32 current, i32 oldPower, bool hasAdvanced) {
+        return previous != current && hasAdvanced && oldPower == 0 ? 15 : 0;
+    }
+}

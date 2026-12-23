@@ -1,0 +1,8 @@
+// Compact next-state buffer. The propagation pass owns the storage.
+public class ComponentStateLayout {
+    public static i32 Length(i32 count) => count * 4;
+    public static i32 CodeIndex(i32 rank) => rank * 4;
+    public static i32 PowerIndex(i32 rank) => rank * 4 + 1;
+    public static i32 TimerIndex(i32 rank) => rank * 4 + 2;
+    public static i32 WatchedIndex(i32 rank) => rank * 4 + 3;
+}

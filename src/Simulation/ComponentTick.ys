@@ -14,47 +14,13 @@ public class ComponentTick {
         return result;
     }
 
-    public static i32 Input(in i32[] electrical, in i32[] near, in i32[] before, in i32[] after,
-                     in i32[] powers, i32 index, i32 direction) {
-        let neighbor = NeighborhoodLayout.Neighbor(in near, index, direction);
-        if (neighbor < 0) { return 0; }
-        let opposite = FaceDirection.Opposite(direction);
-        if (ElectricalLayout.IsWire(in electrical, neighbor)) { return FaceDirection.Points(ElectricalLayout.WirePoints(in before, neighbor), opposite) ? powers[neighbor] : 0; }
-        if (ElectricalLayout.IsSolid(in electrical, neighbor)) { return ElectricalLayout.SolidWeak(in after, neighbor); }
-        return CellElectrical.Nibble(ElectricalLayout.WeakEmission(in electrical, neighbor), opposite);
-    }
-
-    public static i32 Side(in i32[] codes, in i32[] powers, in i32[] electrical, in i32[] near, i32 index, i32 direction) {
-        let neighbor = NeighborhoodLayout.Neighbor(in near, index, direction);
-        if (neighbor < 0) { return 0; }
-        let kind = BlockCode.Kind(codes[neighbor]);
-        if (kind == BlockCode.Wire) { return powers[neighbor]; }
-        if (kind == BlockCode.RedstoneBlock) { return 15; }
-        if (kind == BlockCode.Repeater || kind == BlockCode.Comparator) { return CellElectrical.Nibble(ElectricalLayout.WeakEmission(in electrical, neighbor), FaceDirection.Opposite(direction)); }
-        return 0;
-    }
-
-    public static bool Locks(in i32[] codes, in i32[] electrical, in i32[] near, i32 index, i32 direction) {
-        let neighbor = NeighborhoodLayout.Neighbor(in near, index, direction);
-        if (neighbor < 0) { return false; }
-        let kind = BlockCode.Kind(codes[neighbor]);
-        return (kind == BlockCode.Repeater || kind == BlockCode.Comparator) && CellElectrical.Nibble(ElectricalLayout.WeakEmission(in electrical, neighbor), FaceDirection.Opposite(direction)) > 0;
-    }
-
-    public static i32 Looks(i32 code, i32 power) {
-        let kind = BlockCode.Kind(code);
-        let shown = kind == BlockCode.Air || kind == BlockCode.Solid || kind == BlockCode.Transparent || kind == BlockCode.Immovable ? 0 : power;
-        // Native fingerprint uses wrapping u32 multiplication and XOR. The
-        // generated Java int arithmetic preserves the exact 32-bit pattern.
-        return (code * (-1640531527)) ^ (shown * 16777216);
-    }
-
     // Four next-state ints per cell: code, power, timer, watched. Decisions
     // see only the previous synchronous state, including updated readers.
     public static i32[] Decide(in i32[] codes, in i32[] powers, in i32[] timers, in i32[] watched,
                         in i32[] electrical, in i32[] near, in i32[] before, in i32[] after, i32 tick) {
         let count = codes.Length;
-        let mut next = new i32[count * 4];
+        let mut next = new i32[ComponentStateLayout.Length(count)];
+        let mut repeater = new RepeaterRule();
         for (let mut i = 0; i < count; i += 1) {
             let mut code = codes[i];
             let kind = BlockCode.Kind(code);
@@ -63,47 +29,36 @@ public class ComponentTick {
             let mut seen = watched[i];
             if (kind == BlockCode.Torch) {
                 let attach = BlockCode.AttachedFace(code);
-                let lit = ComponentTick.Input(in electrical, in near, in before, in after, in powers, i, attach) == 0;
+                let supportPower = ComponentInputs.Input(in electrical, in near, in before, in after, in powers, i, attach);
+                let lit = TorchRule.IsLit(supportPower);
                 code = BlockCode.TorchState(attach, lit);
-                power = lit ? 15 : 0;
+                power = TorchRule.Output(lit);
             } else if (kind == BlockCode.Repeater) {
                 let facing = BlockCode.RepeaterFace(code);
-                let side = facing == 0 || facing == 1 ? 2 : 0;
-                let locked = ComponentTick.Locks(in codes, in electrical, in near, i, side) || ComponentTick.Locks(in codes, in electrical, in near, i, side + 1);
-                if (locked) { timer = 0; }
-                else {
-                    let input = ComponentTick.Input(in electrical, in near, in before, in after, in powers, i, facing) > 0;
-                    let on = power > 0;
-                    let delay = Math.Max(1, BlockCode.RepeaterDelay(code));
-                    if (timer == 0 && input != on) { timer = delay; }
-                    if (timer > 0) {
-                        timer -= 1;
-                        if (timer == 0) {
-                            if (on && !input) { power = 0; }
-                            else if (!on) { power = 15; if (!input) { timer = delay; } }
-                        }
-                    }
-                }
+                let sideFace = FaceDirection.FirstSide(facing);
+                let locked = ComponentInputs.IsLocking(in codes, in electrical, in near, i, sideFace)
+                    || ComponentInputs.IsLocking(in codes, in electrical, in near, i, sideFace + 1);
+                let input = !locked && ComponentInputs.Input(in electrical, in near, in before, in after, in powers, i, facing) > 0;
+                repeater.Evaluate(power, timer, BlockCode.RepeaterDelay(code), input, locked);
+                power = repeater.Power;
+                timer = repeater.Timer;
             } else if (kind == BlockCode.Comparator) {
                 let facing = BlockCode.AttachedFace(code);
-                let sideDirection = facing == 0 || facing == 1 ? 2 : 0;
-                let back = ComponentTick.Input(in electrical, in near, in before, in after, in powers, i, facing);
-                let side = Math.Max(ComponentTick.Side(in codes, in powers, in electrical, in near, i, sideDirection), ComponentTick.Side(in codes, in powers, in electrical, in near, i, sideDirection + 1));
-                // Inventory-backed comparators require a separate item-state pass.
-                power = code / 256 % 2 == 0 ? (back >= side ? back : 0) : Math.Max(0, back - side);
+                let sideFace = FaceDirection.FirstSide(facing);
+                let back = ComponentInputs.Input(in electrical, in near, in before, in after, in powers, i, facing);
+                let first = ComponentInputs.SidePower(in codes, in powers, in electrical, in near, i, sideFace);
+                let second = ComponentInputs.SidePower(in codes, in powers, in electrical, in near, i, sideFace + 1);
+                power = ComparatorRule.Output(back, Math.Max(first, second), BlockCode.Flag(code));
             } else if (kind == BlockCode.Observer) {
-                let neighbor = near[i * 6 + BlockCode.Face(code)];
-                let looks = neighbor < 0 ? 0 : ComponentTick.Looks(codes[neighbor], powers[neighbor]);
-                let changed = looks != seen && tick > 1;
-                let pulse = changed && power == 0;
-                power = pulse ? 15 : 0;
+                let neighbor = NeighborhoodLayout.Neighbor(in near, i, BlockCode.Face(code));
+                let looks = neighbor < 0 ? 0 : ObserverRule.Fingerprint(codes[neighbor], powers[neighbor]);
+                power = ObserverRule.Output(seen, looks, power, tick > 1);
                 seen = looks;
             }
-            let offset = i * 4;
-            next[offset] = code;
-            next[offset + 1] = power;
-            next[offset + 2] = timer;
-            next[offset + 3] = seen;
+            next[ComponentStateLayout.CodeIndex(i)] = code;
+            next[ComponentStateLayout.PowerIndex(i)] = power;
+            next[ComponentStateLayout.TimerIndex(i)] = timer;
+            next[ComponentStateLayout.WatchedIndex(i)] = seen;
         }
         return next;
     }

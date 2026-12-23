@@ -118,7 +118,19 @@ fn component_tick_codegen_has_no_native_or_ref_calls() {
         "\n",
         include_str!("../../../src/Simulation/PowerReception.ys"),
         "\n",
-        include_str!("../../../src/Simulation/ComponentTick.ys")
+        include_str!("../../../src/Simulation/ComponentTick.ys"),
+        "\n",
+        include_str!("../../../src/Simulation/ComponentInputs.ys"),
+        "\n",
+        include_str!("../../../src/Simulation/ComponentStateLayout.ys"),
+        "\n",
+        include_str!("../../../src/Simulation/TorchRule.ys"),
+        "\n",
+        include_str!("../../../src/Simulation/RepeaterRule.ys"),
+        "\n",
+        include_str!("../../../src/Simulation/ComparatorRule.ys"),
+        "\n",
+        include_str!("../../../src/Simulation/ObserverRule.ys"),
     );
     let checked = check("ComponentTick.ys", source);
     assert!(checked.problems.is_empty(), "{:#?}", checked.problems);

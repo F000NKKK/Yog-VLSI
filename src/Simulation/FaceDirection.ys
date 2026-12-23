@@ -11,6 +11,7 @@ public class FaceDirection {
     public const i32 All = 63;
     public const i32 Horizontal = 15;
 
+    public static i32 FirstSide(i32 face) => face == FaceDirection.North || face == FaceDirection.South ? FaceDirection.East : FaceDirection.North;
     public static i32 Opposite(i32 face) => face % 2 == 0 ? face + 1 : face - 1;
     public static i32 Bit(i32 face) {
         let mut bit = 1;

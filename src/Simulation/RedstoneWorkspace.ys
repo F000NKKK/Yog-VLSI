@@ -128,7 +128,7 @@ public class RedstoneWorkspace {
         let next = ComponentTick.Decide(in this._codes, in this._powers, in this._timers, in this._watched,
             in electrical, in this._neighbors, in before, in after, this._tick > 1 ? 2 : 1);
         for (let mut i = 0; i < count; i += 1) {
-            this._codes[i] = next[i * 4]; this._powers[i] = next[i * 4 + 1]; this._timers[i] = next[i * 4 + 2]; this._watched[i] = next[i * 4 + 3];
+            this._codes[i] = next[ComponentStateLayout.CodeIndex(i)]; this._powers[i] = next[ComponentStateLayout.PowerIndex(i)]; this._timers[i] = next[ComponentStateLayout.TimerIndex(i)]; this._watched[i] = next[ComponentStateLayout.WatchedIndex(i)];
         }
         return true;
     }
