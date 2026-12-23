@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.TreeMap;
 import vlsi.parity.WirePropagationScript.WirePropagation;
+import vlsi.parity.WirePropagationScript.WireWorkspace;
 
 /** Compare equivalent JVM entry points and measure thread allocation, not estimates. */
 public final class WireResidentBench {
@@ -15,7 +16,7 @@ public final class WireResidentBench {
     private static final long SAMPLE_NS = 2_000_000_000L;
     private record Sample(double nanos, double bytes) {}
 
-    private static Sample measure(WireParity.Graph graph, WirePropagation.WireWorkspace workspace, ThreadMXBean thread) {
+    private static Sample measure(WireParity.Graph graph, WireWorkspace workspace, ThreadMXBean thread) {
         long threadId = Thread.currentThread().threadId();
         long allocated = thread.getThreadAllocatedBytes(threadId);
         long start = System.nanoTime(), count = 0;
@@ -49,7 +50,7 @@ public final class WireResidentBench {
         if (grids.size() != 3) throw new AssertionError("expected three grid fixtures");
         for (var record : grids.entrySet()) {
             var graph = record.getValue();
-            var workspace = new WirePropagation.WireWorkspace();
+            var workspace = new WireWorkspace();
             if (!workspace.ReplaceTopology(graph.offsets(), graph.links()) || !workspace.Settle(graph.sources())
                 || !Arrays.equals(workspace.Snapshot(), graph.expected())) throw new AssertionError("resident mismatch");
             measure(graph, null, thread);

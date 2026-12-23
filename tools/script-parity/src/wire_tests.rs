@@ -4,7 +4,14 @@
 use yog_script_analyze::{check, system};
 use yog_script_run::{Interp, Program, Value};
 
-const SCRIPT: &str = include_str!("../fixtures/WirePropagation.ys");
+const SCRIPT: &str = concat!(
+    include_str!("../../../src/Simulation/WirePropagation.ys"),
+    "\n",
+    include_str!("../../../src/Simulation/WireScratch.ys"),
+    "\n",
+    include_str!("../../../src/Simulation/WireWorkspace.ys"),
+    "\ni32[] SettleWire(in i32[] sources, in i32[] offsets, in i32[] links) => WirePropagation.SettleWire(in sources, in offsets, in links);"
+);
 
 fn settle(sources: &[i64], offsets: &[i64], links: &[i64]) -> Vec<i64> {
     let checked = check("WirePropagation.ys", SCRIPT);

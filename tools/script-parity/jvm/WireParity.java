@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import vlsi.parity.WirePropagationScript.WirePropagation;
+import vlsi.parity.WirePropagationScript.WireWorkspace;
 
 /** Validate every wire using inputs and expected levels from the actual Rust VM. */
 public final class WireParity {
@@ -40,8 +41,8 @@ public final class WireParity {
     }
 
     private static void checkOwnership() {
-        var first = new WirePropagation.WireWorkspace();
-        var second = new WirePropagation.WireWorkspace();
+        var first = new WireWorkspace();
+        var second = new WireWorkspace();
         int[] offsets = {0, 1, 2, 2}, links = {1, 2};
         require(first.ReplaceTopology(offsets, links), "valid topology");
         require(second.ReplaceTopology(offsets, links), "independent topology");
@@ -72,7 +73,7 @@ public final class WireParity {
 
     private static void checkRepeatedSources() {
         var random = new java.util.Random(0x49a8c231L);
-        var workspace = new WirePropagation.WireWorkspace();
+        var workspace = new WireWorkspace();
         for (int graph = 0; graph < 16; graph++) {
             int count = 1 + random.nextInt(80);
             int[] offsets = new int[count + 1];
@@ -97,7 +98,7 @@ public final class WireParity {
         checkRepeatedSources();
         int cases = 0, replacements = 0;
         long wires = 0;
-        var workspace = new WirePropagation.WireWorkspace();
+        var workspace = new WireWorkspace();
         Graph previous = null;
         for (Graph graph : read(Path.of(args[0]))) {
             levels(graph.expected, WirePropagation.SettleWire(graph.sources, graph.offsets, graph.links), "allocating snapshot " + cases);

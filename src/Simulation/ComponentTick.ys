@@ -1,7 +1,7 @@
-// Test-only synchronous next-state logic. Inventory, pistons, nested ALUs,
+// Synchronous next-state logic. Inventory, pistons, nested ALUs,
 // cable/bus mutation and world effects are deliberately outside this stage.
-mod ComponentTick {
-    static i32[] ReadOutputs(in i32[] codes, in i32[] powers, in i32[] after) {
+public class ComponentTick {
+    public static i32[] ReadOutputs(in i32[] codes, in i32[] powers, in i32[] after) {
         let count = codes.Length;
         let mut result = new i32[count];
         for (let mut i = 0; i < count; i += 1) {
@@ -14,7 +14,7 @@ mod ComponentTick {
         return result;
     }
 
-    static i32 Input(in i32[] electrical, in i32[] near, in i32[] before, in i32[] after,
+    public static i32 Input(in i32[] electrical, in i32[] near, in i32[] before, in i32[] after,
                      in i32[] powers, i32 index, i32 direction) {
         let neighbor = near[index * 6 + direction];
         if (neighbor < 0) { return 0; }
@@ -25,7 +25,7 @@ mod ComponentTick {
         return CellElectrical.Nibble(electrical[neighbor * 4 + 2], opposite);
     }
 
-    static i32 Side(in i32[] codes, in i32[] powers, in i32[] electrical, in i32[] near, i32 index, i32 direction) {
+    public static i32 Side(in i32[] codes, in i32[] powers, in i32[] electrical, in i32[] near, i32 index, i32 direction) {
         let neighbor = near[index * 6 + direction];
         if (neighbor < 0) { return 0; }
         let kind = codes[neighbor] % 256;
@@ -35,14 +35,14 @@ mod ComponentTick {
         return 0;
     }
 
-    static bool Locks(in i32[] codes, in i32[] electrical, in i32[] near, i32 index, i32 direction) {
+    public static bool Locks(in i32[] codes, in i32[] electrical, in i32[] near, i32 index, i32 direction) {
         let neighbor = near[index * 6 + direction];
         if (neighbor < 0) { return false; }
         let kind = codes[neighbor] % 256;
         return (kind == 5 || kind == 6) && CellElectrical.Nibble(electrical[neighbor * 4 + 2], CellElectrical.Opposite(direction)) > 0;
     }
 
-    static i32 Looks(i32 code, i32 power) {
+    public static i32 Looks(i32 code, i32 power) {
         let kind = code % 256;
         let shown = kind == 0 || kind == 1 || kind == 2 || kind == 17 ? 0 : power;
         // Native fingerprint uses wrapping u32 multiplication and XOR. The
@@ -52,7 +52,7 @@ mod ComponentTick {
 
     // Four next-state ints per cell: code, power, timer, watched. Decisions
     // see only the previous synchronous state, including updated readers.
-    static i32[] Decide(in i32[] codes, in i32[] powers, in i32[] timers, in i32[] watched,
+    public static i32[] Decide(in i32[] codes, in i32[] powers, in i32[] timers, in i32[] watched,
                         in i32[] electrical, in i32[] near, in i32[] before, in i32[] after, i32 tick) {
         let count = codes.Length;
         let mut next = new i32[count * 4];
@@ -64,16 +64,16 @@ mod ComponentTick {
             let mut seen = watched[i];
             if (kind == 4) {
                 let attach = code / 512 % 8;
-                let lit = Input(in electrical, in near, in before, in after, in powers, i, attach) == 0;
+                let lit = ComponentTick.Input(in electrical, in near, in before, in after, in powers, i, attach) == 0;
                 code = 4 + attach * 512 + (lit ? 256 : 0);
                 power = lit ? 15 : 0;
             } else if (kind == 5) {
                 let facing = code / 65536 % 8;
                 let side = facing == 0 || facing == 1 ? 2 : 0;
-                let locked = Locks(in codes, in electrical, in near, i, side) || Locks(in codes, in electrical, in near, i, side + 1);
+                let locked = ComponentTick.Locks(in codes, in electrical, in near, i, side) || ComponentTick.Locks(in codes, in electrical, in near, i, side + 1);
                 if (locked) { timer = 0; }
                 else {
-                    let input = Input(in electrical, in near, in before, in after, in powers, i, facing) > 0;
+                    let input = ComponentTick.Input(in electrical, in near, in before, in after, in powers, i, facing) > 0;
                     let on = power > 0;
                     let delay = Math.Max(1, code / 256 % 256);
                     if (timer == 0 && input != on) { timer = delay; }
@@ -88,13 +88,13 @@ mod ComponentTick {
             } else if (kind == 6) {
                 let facing = code / 512 % 8;
                 let sideDirection = facing == 0 || facing == 1 ? 2 : 0;
-                let back = Input(in electrical, in near, in before, in after, in powers, i, facing);
-                let side = Math.Max(Side(in codes, in powers, in electrical, in near, i, sideDirection), Side(in codes, in powers, in electrical, in near, i, sideDirection + 1));
+                let back = ComponentTick.Input(in electrical, in near, in before, in after, in powers, i, facing);
+                let side = Math.Max(ComponentTick.Side(in codes, in powers, in electrical, in near, i, sideDirection), ComponentTick.Side(in codes, in powers, in electrical, in near, i, sideDirection + 1));
                 // Inventory-backed comparators require a separate item-state pass.
                 power = code / 256 % 2 == 0 ? (back >= side ? back : 0) : Math.Max(0, back - side);
             } else if (kind == 12) {
                 let neighbor = near[i * 6 + code / 256 % 8];
-                let looks = neighbor < 0 ? 0 : Looks(codes[neighbor], powers[neighbor]);
+                let looks = neighbor < 0 ? 0 : ComponentTick.Looks(codes[neighbor], powers[neighbor]);
                 let changed = looks != seen && tick > 1;
                 let pulse = changed && power == 0;
                 power = pulse ? 15 : 0;

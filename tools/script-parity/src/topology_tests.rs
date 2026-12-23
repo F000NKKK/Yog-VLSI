@@ -2,7 +2,11 @@
 use yog_script_analyze::{check, system};
 use yog_script_run::{Interp, Program, Value};
 
-const SCRIPT: &str = include_str!("../fixtures/WireTopology.ys");
+const SCRIPT: &str = concat!(
+    include_str!("../../../src/Simulation/WireTopology.ys"),
+    "\ni32[] BuildTopology(i32 size, in i32[] cells, in i32[] kinds) => WireTopology.BuildTopology(size, in cells, in kinds);",
+    "\ni32[] BuildNeighborhood(i32 size, in i32[] cells) => WireTopology.BuildNeighborhood(size, in cells);"
+);
 
 fn run(name: &str, size: i64, cells: &[i64], kinds: Option<&[i64]>) -> Vec<i64> {
     let checked = check("WireTopology.ys", SCRIPT);

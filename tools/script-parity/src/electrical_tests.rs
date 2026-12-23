@@ -2,7 +2,12 @@
 use yog_script_analyze::{check, system};
 use yog_script_run::{Interp, Program, Value};
 
-const SCRIPT: &str = include_str!("../fixtures/CellElectrical.ys");
+const SCRIPT: &str = concat!(
+    include_str!("../../../src/Simulation/CellElectrical.ys"),
+    "\ni32[] Electrical(in i32[] codes, in i32[] powers, in i32[] ports, in i32[] watched) => CellElectrical.Electrical(in codes, in powers, in ports, in watched);",
+    "\ni32[] BeforeWire(in i32[] electrical, in i32[] near, in i32[] slopes) => CellElectrical.BeforeWire(in electrical, in near, in slopes);",
+    "\ni32[] AfterWire(in i32[] electrical, in i32[] near, in i32[] before, in i32[] powers) => CellElectrical.AfterWire(in electrical, in near, in before, in powers);"
+);
 
 fn invoke(name: &str, arrays: &[&[i64]]) -> Vec<i64> {
     let checked = check("CellElectrical.ys", SCRIPT);
@@ -83,9 +88,9 @@ fn generated_electrical_java_has_no_native_or_ref_calls() {
 #[test]
 fn component_tick_codegen_has_no_native_or_ref_calls() {
     let source = concat!(
-        include_str!("../fixtures/CellElectrical.ys"),
+        include_str!("../../../src/Simulation/CellElectrical.ys"),
         "\n",
-        include_str!("../fixtures/ComponentTick.ys")
+        include_str!("../../../src/Simulation/ComponentTick.ys")
     );
     let checked = check("ComponentTick.ys", source);
     assert!(checked.problems.is_empty(), "{:#?}", checked.problems);

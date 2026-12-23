@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import vlsi.parity.WirePropagationScript.WirePropagation;
+import vlsi.parity.WirePropagationScript.WireWorkspace;
 import vlsi.parity.WireTopologyScript.WireTopology;
 
 /** Compare native and JVM topology, then run the same source levels through the JVM workspace. */
@@ -25,7 +26,7 @@ public final class WireTopologyParity {
         if (data.getInt() != 0x4c505456 || data.getInt() != 1)
             throw new IllegalArgumentException("unexpected topology fixture");
         var power = WireParity.read(Path.of(args[1]));
-        var workspace = new WirePropagation.WireWorkspace();
+        var workspace = new WireWorkspace();
         int[] oldGraph = null;
         int cases = 0, joined = 0;
         long wireCount = 0, edgeCount = 0, levels = 0;

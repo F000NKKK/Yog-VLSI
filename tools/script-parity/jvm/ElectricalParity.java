@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import vlsi.parity.CellElectricalScript.CellElectrical;
 import vlsi.parity.WirePropagationScript.WirePropagation;
+import vlsi.parity.WirePropagationScript.WireWorkspace;
 import vlsi.parity.WireTopologyScript.WireTopology;
 
 /** Compare the actual native cell semantics and composed JVM electrical passes. */
@@ -41,7 +42,7 @@ public final class ElectricalParity {
 
     private static void phases(String file) throws Exception {
         ByteBuffer data = read(file, 0x53485056);
-        var workspace = new WirePropagation.WireWorkspace();
+        var workspace = new WireWorkspace();
         int[] previous = null, previousCells = null, near = null, slopes = null;
         int previousSize = -1;
         int cases = 0;

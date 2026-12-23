@@ -1,0 +1,55 @@
+// Only the attenuation pass: dense active-wire indices, no spatial or
+// native services. The graph is immutable for a workspace's lifetime.
+public class WirePropagation {
+    public static bool ValidTopology(in i32[] offsets, in i32[] links) {
+        let offsetCount = offsets.Length;
+        let edgeCount = links.Length;
+        if (offsetCount == 0 || offsets[0] != 0 || offsets[offsetCount - 1] != edgeCount) {
+            return false;
+        }
+        let count = offsetCount - 1;
+        for (let mut i = 0; i < count; i += 1) {
+            if (offsets[i] > offsets[i + 1] || offsets[i + 1] > edgeCount) {
+                return false;
+            }
+        }
+        for (let mut i = 0; i < edgeCount; i += 1) {
+            if (links[i] < 0 || links[i] >= count) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static bool ValidSources(in i32[] sources, i32 count) {
+        if (sources.Length != count) { return false; }
+        for (let mut i = 0; i < count; i += 1) {
+            if (sources[i] < 0 || sources[i] > 15) { return false; }
+        }
+        return true;
+    }
+
+    // The allocating entry point remains available for independent callers.
+    public static i32[] SettleWire(in i32[] sources, in i32[] offsets, in i32[] links) {
+        let count = sources.Length;
+        if (offsets.Length == 0 || offsets.Length - 1 != count
+            || !WirePropagation.ValidTopology(in offsets, in links) || !WirePropagation.ValidSources(in sources, count)) {
+            return new i32[0];
+        }
+        let mut scratch = new WireScratch(count);
+        scratch.Propagate(in sources, in offsets, in links);
+        return scratch.TakePower();
+    }
+
+    // Owned mutable arrays: no ref adapters or per-pass allocation.
+    // A single owner per VM: copy only on topology replacement, never expose
+    // the mutable levels or scratch arrays, reuse all storage between ticks.
+    public static i32[] CopyArray(in i32[] input) {
+        let count = input.Length;
+        let mut result = new i32[count];
+        for (let mut i = 0; i < count; i += 1) { result[i] = input[i]; }
+        return result;
+    }
+
+
+}

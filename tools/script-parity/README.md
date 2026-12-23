@@ -37,9 +37,9 @@ benchmark includes JNI or Minecraft. Do not select the runtime path from
 these microbenchmarks alone: the native service bridge and actual game
 integration must be measured independently.
 
-## Wire attenuation candidate
+## Wire attenuation
 
-`fixtures/WirePropagation.ys` isolates the strongest-first wire attenuation
+`src/Simulation/WirePropagation.ys` isolates the strongest-first wire attenuation
 pass of `src/vm/wire.rs`. The graph is compressed sparse-row adjacency over
 active wires; the caller provides existing non-wire source levels. Its
 16 intrusive buckets use one entry per wire, contiguous integer arrays and
@@ -238,7 +238,7 @@ of changing block/timer state or measured rebuild latency.
 
 `ComponentTick.ys` adds the reader outputs, torch inversion, repeater delay
 and lock, comparator comparison/subtraction (no container input), and
-observer pulse/32-bit observed fingerprint. The Java runner initializes
+observer pulse/32-bit observed fingerprint. The authored `src/Simulation/RedstoneWorkspace.ys` initializes
 its own state only once per circuit, applies explicit input-port changes,
 then computes all subsequent steps from its own preceding state. The JVM
 owns the geometry, cached wire graph, emissions, electrical passes and
@@ -255,10 +255,11 @@ port changes and 16 deterministic heterogeneous boards. Fixture SHA-256:
 These are static-geometry circuits without inventory-backed comparators,
 item movement, pistons, nested ALUs, cable/bus mutation or runtime events.
 They establish synchronous state evolution for this subset, not an entire
-VM or a game integration. The orchestration currently allocates phase
-arrays; no complete-tick performance or SIMD claim is made. Keep the
-native implementation as the production path until the remaining semantics
-and state ownership are verified.
+VM or a game integration. The workspace is part of the actual mod source tree and the parity runner
+compiles the seven files separately using the project-aware Java compiler.
+The orchestration still allocates phase arrays. The native game route remains
+active until the JVM workspace is integrated into the game runtime and the
+remaining semantics are verified.
 
 ## Full static-tick timing checkpoint
 

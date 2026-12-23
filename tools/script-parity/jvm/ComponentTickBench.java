@@ -27,8 +27,9 @@ public final class ComponentTickBench {
         long allocated = bean.getThreadAllocatedBytes(id);
         long start = System.nanoTime(), count = 0;
         while (System.nanoTime() - start < 2_000_000_000L) {
-            for (int port = 0; port < ports.length; port++) vm.ports[ports[port]] = portPower(tick[0], port);
-            vm.tick((int) (++tick[0]));
+            for (int port = 0; port < ports.length; port++) vm.setPortInput(ports[port], portPower(tick[0], port));
+            vm.tick();
+            tick[0]++;
             sink = vm;
             count++;
         }

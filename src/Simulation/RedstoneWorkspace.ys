@@ -1,0 +1,148 @@
+// Resident JVM simulation of the supported static redstone subset. No
+// world calls or JNI within a step. Unsupported block kinds are rejected
+// on initialization; the native VM remains the route for those circuits.
+public class RedstoneWorkspace {
+    private i32[] _indices = new i32[0];
+    private i32[] _codes = new i32[0];
+    private i32[] _powers = new i32[0];
+    private i32[] _strong = new i32[0];
+    private i32[] _weak = new i32[0];
+    private i32[] _timers = new i32[0];
+    private i32[] _ports = new i32[0];
+    private i32[] _watched = new i32[0];
+    private i32[] _points = new i32[0];
+    private i32[] _neighbors = new i32[0];
+    private i32[] _slopes = new i32[0];
+    private i32[] _wireRanks = new i32[0];
+    private i32[] _sources = new i32[0];
+    private WireWorkspace _wires = new WireWorkspace();
+    private i64 _tick = 0;
+    private bool _ready = false;
+
+    public static bool Supports(i32 code) {
+        if (code < 0) { return false; }
+        let kind = code % 256;
+        if (kind < 1 || (kind > 17 && kind != 23)) { return false; }
+        if (kind == 4 || kind == 6 || kind == 9 || kind == 10) { return code / 512 <= 5; }
+        if (kind == 5) { return code / 65536 <= 5; }
+        if (kind == 12) { return code / 256 <= 5; }
+        if (kind == 23) { return code / 256 <= 2; }
+        if (kind == 11 || kind == 13 || kind == 14) { return code / 256 <= 15; }
+        return code == kind;
+    }
+
+    // Internal state transport, not a save format: sorted packed cell IDs,
+    // then eight ints per cell (code, power, strong, weak, timer, port,
+    // watched, wire points). No native data is borrowed after this call.
+    public bool Initialize(i32 size, in i32[] indices, in i32[] state) {
+        let count = indices.Length;
+        if (count > 2147483647 / 14 || state.Length != count * 8) { return false; }
+        if (WireTopology.LayerLength(size) == 0) { return false; }
+        let geometry = WireTopology.BuildNeighborhood(size, in indices);
+        if (geometry.Length != count * 14) { return false; }
+        let mut codes = new i32[count];
+        let mut powers = new i32[count];
+        let mut strong = new i32[count];
+        let mut weak = new i32[count];
+        let mut timers = new i32[count];
+        let mut ports = new i32[count];
+        let mut watched = new i32[count];
+        let mut points = new i32[count];
+        let mut relevantCount = 0;
+        let mut wireCount = 0;
+        for (let mut i = 0; i < count; i += 1) {
+            let start = i * 8;
+            if (!Supports(state[start]) || state[start + 1] < 0 || state[start + 1] > 15
+                || state[start + 2] < 0 || state[start + 2] > 15 || state[start + 3] < 0 || state[start + 3] > 15
+                || state[start + 4] < 0 || state[start + 4] > 255 || state[start + 5] < 0 || state[start + 5] > 15
+                || state[start + 7] < 0 || state[start + 7] > 63) { return false; }
+            codes[i] = state[start]; powers[i] = state[start + 1]; strong[i] = state[start + 2]; weak[i] = state[start + 3];
+            timers[i] = state[start + 4]; ports[i] = state[start + 5]; watched[i] = state[start + 6]; points[i] = state[start + 7];
+            let kind = CellElectrical.CellKind(codes[i]);
+            if (kind != 0) { relevantCount += 1; }
+            if (kind == 1) { wireCount += 1; }
+        }
+        let mut relevant = new i32[relevantCount];
+        let mut kinds = new i32[relevantCount];
+        let mut wireRanks = new i32[wireCount];
+        let mut r = 0;
+        let mut w = 0;
+        for (let mut i = 0; i < count; i += 1) {
+            let kind = CellElectrical.CellKind(codes[i]);
+            if (kind != 0) { relevant[r] = indices[i]; kinds[r] = kind; r += 1; }
+            if (kind == 1) { wireRanks[w] = i; w += 1; }
+        }
+        let graph = WireTopology.BuildTopology(size, in relevant, in kinds);
+        if (graph.Length < 3 || graph[0] != wireCount) { return false; }
+        let edgeCount = graph[1];
+        let mut offsets = new i32[wireCount + 1];
+        let mut links = new i32[edgeCount];
+        for (let mut i = 0; i <= wireCount; i += 1) { offsets[i] = graph[wireCount + 2 + i]; }
+        for (let mut i = 0; i < edgeCount; i += 1) { links[i] = graph[wireCount * 2 + 3 + i]; }
+        let mut wires = new WireWorkspace();
+        if (!wires.ReplaceTopology(in offsets, in links)) { return false; }
+        let mut neighbors = new i32[count * 6];
+        let mut slopes = new i32[count * 8];
+        for (let mut i = 0; i < neighbors.Length; i += 1) { neighbors[i] = geometry[i]; }
+        for (let mut i = 0; i < slopes.Length; i += 1) { slopes[i] = geometry[neighbors.Length + i]; }
+        let ownedIndices = WirePropagation.CopyArray(in indices);
+        this._indices = move ownedIndices;
+        this._codes = move codes; this._powers = move powers; this._strong = move strong; this._weak = move weak;
+        this._timers = move timers; this._ports = move ports; this._watched = move watched; this._points = move points;
+        this._neighbors = move neighbors; this._slopes = move slopes; this._wireRanks = move wireRanks;
+        this._sources = new i32[wireCount]; this._wires = move wires;
+        this._tick = 0; this._ready = true;
+        return true;
+    }
+
+    public bool SetPortInput(i32 cellIndex, i32 power) {
+        if (!this._ready || power < 0 || power > 15) { return false; }
+        let rank = WireTopology.Find(in this._indices, cellIndex);
+        if (rank < 0 || this._codes[rank] % 256 != 23 || this._codes[rank] / 256 == 1) { return false; }
+        this._ports[rank] = power;
+        return true;
+    }
+
+    public i32 PortOutput(i32 cellIndex) {
+        let rank = WireTopology.Find(in this._indices, cellIndex);
+        if (rank < 0 || this._codes[rank] % 256 != 23 || this._codes[rank] / 256 == 0) { return 0; }
+        return this._powers[rank];
+    }
+
+    public bool Step() {
+        if (!this._ready) { return false; }
+        this._tick += 1;
+        let count = this._codes.Length;
+        let electrical = CellElectrical.Electrical(in this._codes, in this._powers, in this._ports, in this._watched);
+        let before = CellElectrical.BeforeWire(in electrical, in this._neighbors, in this._slopes);
+        let wireCount = this._wireRanks.Length;
+        for (let mut w = 0; w < wireCount; w += 1) { this._sources[w] = before[this._wireRanks[w] * 3 + 2]; }
+        if (!this._wires.Settle(in this._sources)) { return false; }
+        for (let mut w = 0; w < wireCount; w += 1) { this._powers[this._wireRanks[w]] = this._wires.Level(w); }
+        let after = CellElectrical.AfterWire(in electrical, in this._neighbors, in before, in this._powers);
+        for (let mut i = 0; i < count; i += 1) {
+            this._points[i] = before[i * 3]; this._strong[i] = before[i * 3 + 1]; this._weak[i] = after[i * 2];
+        }
+        let outputs = ComponentTick.ReadOutputs(in this._codes, in this._powers, in after);
+        this._powers = move outputs;
+        let next = ComponentTick.Decide(in this._codes, in this._powers, in this._timers, in this._watched,
+            in electrical, in this._neighbors, in before, in after, this._tick > 1 ? 2 : 1);
+        for (let mut i = 0; i < count; i += 1) {
+            this._codes[i] = next[i * 4]; this._powers[i] = next[i * 4 + 1]; this._timers[i] = next[i * 4 + 2]; this._watched[i] = next[i * 4 + 3];
+        }
+        return true;
+    }
+
+    // Expensive detached inspection for tests/debugging, never required for
+    // normal ticks or direct reader output. No array alias escapes the VM.
+    public i32[] Snapshot() {
+        let count = this._codes.Length;
+        let mut state = new i32[count * 8];
+        for (let mut i = 0; i < count; i += 1) {
+            let start = i * 8;
+            state[start] = this._codes[i]; state[start + 1] = this._powers[i]; state[start + 2] = this._strong[i]; state[start + 3] = this._weak[i];
+            state[start + 4] = this._timers[i]; state[start + 5] = this._ports[i]; state[start + 6] = this._watched[i]; state[start + 7] = this._points[i];
+        }
+        return state;
+    }
+}
