@@ -1,0 +1,10 @@
+using Yog.Native;
+
+// Loader beta.8 registers providers on static entry points. This is solely
+// a transport boundary; the presentation computation belongs to an instance.
+[Provide("yog-vlsi:workbench_presentation")]
+static WorkbenchPresentation Project(i64[] stored, i64[] cost, i64[] units,
+                                     bool hasDesign, bool chipFree, f32 vialHeight, f32 fullLog10) {
+    let model = new WorkbenchViewModel();
+    return model.Project(in stored, in cost, in units, hasDesign, chipFree, vialHeight, fullLog10);
+}

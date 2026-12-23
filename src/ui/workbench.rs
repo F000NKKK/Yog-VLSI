@@ -14,6 +14,9 @@
 
 yog_api::ui_include!("ui/workbench");
 
+mod presentation;
+use presentation::Presentation;
+
 use std::collections::HashMap;
 use yog_api::sync::{LazyLock, Mutex};
 
@@ -118,6 +121,7 @@ pub struct CostRow {
 pub struct WorkbenchVm {
     /// The open workbench, as the server last described it.
     state: Option<BenchState>,
+    presentation: Option<Presentation>,
     /// A new design's name, tier and what it starts as (an index into
     /// [`designs::all`], past the empty one).
     name: String,
@@ -130,6 +134,7 @@ impl ViewModel for WorkbenchVm {}
 impl WorkbenchVm {
     /// The server's latest word on the open workbench.
     pub fn apply(&mut self, state: BenchState) {
+        self.presentation = Presentation::project(&state);
         self.state = Some(state);
     }
 
@@ -150,10 +155,15 @@ impl WorkbenchVm {
     }
 
     pub fn amount(&self, r: Resource) -> String {
-        r.shown(self.stored(r))
+        self.presentation
+            .as_ref()
+            .map_or_else(|| r.shown(self.stored(r)), |p| p.material(r).stored.clone())
     }
     /// Fill height of `r`'s vial — log scale, full at a million.
     pub fn vial(&self, r: Resource) -> f32 {
+        if let Some(p) = &self.presentation {
+            return p.material(r).vial;
+        }
         let n = (self.stored(r) / r.unit().max(1)) as f32;
         VIAL_HEIGHT * ((n + 1.0).log10() / VIAL_FULL_LOG10).min(1.0)
     }
@@ -208,13 +218,16 @@ impl WorkbenchVm {
             .filter(|r| cost[r.index()] > 0)
             .map(|r| {
                 let (need, have) = (cost[r.index()], self.stored(r));
+                let (required, stored, met) = self.presentation.as_ref().map_or_else(
+                    || (r.shown(need), r.shown(have), have >= need),
+                    |p| {
+                        let row = p.material(r);
+                        (row.required.clone(), row.stored.clone(), row.cost_met)
+                    },
+                );
                 CostRow {
-                    text: Strings::screen_workbench_cost_row(
-                        r.name(),
-                        r.shown(need),
-                        r.shown(have),
-                    ),
-                    color: if have >= need {
+                    text: Strings::screen_workbench_cost_row(r.name(), required, stored),
+                    color: if met {
                         Colors::WORKBENCH_COST_MET
                     } else {
                         Colors::WORKBENCH_COST_SHORT
@@ -263,6 +276,9 @@ impl WorkbenchVm {
         self.blank() && (!self.name.trim().is_empty() || self.template > 0)
     }
     pub fn can_fabricate(&self) -> bool {
+        if let Some(p) = &self.presentation {
+            return p.can_fabricate;
+        }
         let Some(state) = &self.state else {
             return false;
         };

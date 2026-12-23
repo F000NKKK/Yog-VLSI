@@ -1,0 +1,38 @@
+// One resource balance. Exact decimal arithmetic preserves all u64 values
+// across the signed native/JVM transport boundary.
+public sealed class MaterialBalance(decimal stored, decimal cost, decimal basis) {
+    private decimal _stored = stored;
+    private decimal _required = cost;
+    private decimal _unit = basis;
+
+    public bool CostMet => this._stored >= this._required;
+    public string Stored => this.Format(this._stored);
+    public string Required => this.Format(this._required);
+
+    public readonly f32 Vial(f32 height, f32 fullLog10) {
+        let whole = decimal.Truncate(this._stored / this._unit);
+        let n = (f32) f64.Parse(whole.ToString());
+        let fraction = (f32) Math.Log10((f64)(n + 1.0f32)) / fullLog10;
+        return height * (fraction > 1.0f32 ? 1.0f32 : fraction);
+    }
+
+    private readonly string Format(decimal amount) {
+        let whole = decimal.Truncate(amount / this._unit);
+        let tenth = decimal.Truncate((amount % this._unit) * 10 / this._unit);
+        if (whole < 10 && tenth > 0) {
+            return whole.ToString() + "." + tenth.ToString();
+        }
+        if (whole >= 1000000000000) { return this.Compact(whole, 1000000000000, "t"); }
+        if (whole >= 1000000000) { return this.Compact(whole, 1000000000, "b"); }
+        if (whole >= 1000000) { return this.Compact(whole, 1000000, "m"); }
+        if (whole >= 1000) { return this.Compact(whole, 1000, "k"); }
+        return whole.ToString();
+    }
+
+    private readonly string Compact(decimal amount, decimal scale, string suffix) {
+        let whole = decimal.Truncate(amount / scale);
+        let tenth = decimal.Truncate((amount % scale) * 10 / scale);
+        let digits = whole.ToString();
+        return whole < 10 && tenth > 0 ? digits + "." + tenth.ToString() + suffix : digits + suffix;
+    }
+}

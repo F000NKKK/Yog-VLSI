@@ -1,0 +1,2 @@
+// A single row of the native workbench's immutable presentation snapshot.
+public record WorkbenchMaterialView(string Stored, string Required, f32 Vial, bool CostMet);

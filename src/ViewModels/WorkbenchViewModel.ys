@@ -1,0 +1,31 @@
+using System.Collections.Generic;
+
+// A fresh instance projects a single authoritative native snapshot. No
+// mutable inventory or world target crosses the script view-model boundary.
+public sealed class WorkbenchViewModel {
+    // Java service records carry i64 bit patterns, not unsigned primitives.
+    private decimal _unsignedOffset = decimal.Parse("18446744073709551616");
+
+    private readonly decimal Unsigned(i64 bits) {
+        return bits < 0 ? (decimal) bits + this._unsignedOffset : (decimal) bits;
+    }
+
+    public readonly WorkbenchPresentation Project(in i64[] stored, in i64[] cost, in i64[] units,
+                                             bool hasDesign, bool chipFree, f32 vialHeight, f32 fullLog10) {
+        let mut rows = new List<WorkbenchMaterialView>();
+        if (stored.Length == 0 || stored.Length != cost.Length || units.Length != stored.Length
+            || vialHeight <= 0.0f32 || fullLog10 <= 0.0f32) {
+            return new WorkbenchPresentation(false, move rows, false);
+        }
+        let mut canFabricate = hasDesign && chipFree;
+        for (let mut i = 0; i < stored.Length; i += 1) {
+            if (units[i] <= 0) {
+                return new WorkbenchPresentation(false, new List<WorkbenchMaterialView>(), false);
+            }
+            let balance = new MaterialBalance(this.Unsigned(stored[i]), this.Unsigned(cost[i]), (decimal) units[i]);
+            canFabricate = canFabricate && balance.CostMet;
+            rows.Add(new WorkbenchMaterialView(balance.Stored, balance.Required, balance.Vial(vialHeight, fullLog10), balance.CostMet));
+        }
+        return new WorkbenchPresentation(true, move rows, canFabricate);
+    }
+}

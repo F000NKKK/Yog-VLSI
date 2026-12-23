@@ -2,6 +2,7 @@
 mod display;
 mod port;
 mod service;
+mod workbench;
 
 use service::Session;
 use std::sync::{Arc, Mutex};
@@ -69,7 +70,10 @@ impl Mod for Probe {
         let lease = Arc::new(Mutex::new(None));
         let started = lease.clone();
         registry.on::<yog_api::event::server::life::Started, _>(move |_, _| {
-            let session = if port::verify("START") && display::verify("START") {
+            let session = if port::verify("START")
+                && display::verify("START")
+                && workbench::verify("START")
+            {
                 startup()
             } else {
                 None
@@ -102,7 +106,11 @@ impl Mod for Probe {
             let Some(ok) = after_reload(stale) else {
                 return;
             };
-            if ok && port::verify("RELOAD") && display::verify("RELOAD") {
+            if ok
+                && port::verify("RELOAD")
+                && display::verify("RELOAD")
+                && workbench::verify("RELOAD")
+            {
                 yog_api::info!("VLSI-RESIDENT RELOAD PASS: old epoch rejected, fresh lease works");
             } else {
                 yog_api::error!("VLSI-RESIDENT RELOAD FAIL");
