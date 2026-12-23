@@ -13,12 +13,12 @@ public sealed class PowerReception {
     public readonly i32 SolidWeak(i32 rank) => this._solidWeak[rank];
     public readonly i32 Received(i32 rank) => this._received[rank];
 
-    public bool Calculate(in i32[] electrical, in i32[] neighbors, in i32[] before, in i32[] powers) {
+    public bool Calculate(in i32[] electrical, in i32[] neighbors, in PowerBeforeWire before, in i32[] powers) {
         let count = this._received.Length;
         if (powers.Length != count || count > 2147483647 / 6
             || electrical.Length != ElectricalLayout.ElectricalLength(count)
             || neighbors.Length != NeighborhoodLayout.DirectLength(count)
-            || before.Length != ElectricalLayout.BeforeWireLength(count)) {
+            || before.Count() != count) {
             return false;
         }
         // Every solid is complete before any neighbor reads its weak power.
@@ -36,8 +36,8 @@ public sealed class PowerReception {
     }
 
     private readonly i32 SolidPower(i32 rank, in i32[] electrical, in i32[] neighbors,
-        in i32[] before, in i32[] powers) {
-        let mut strongest = ElectricalLayout.SolidStrong(in before, rank);
+        in PowerBeforeWire before, in i32[] powers) {
+        let mut strongest = before.SolidStrong(rank);
         for (let mut face = 0; face < FaceDirection.Count; face += 1) {
             let neighbor = NeighborhoodLayout.Neighbor(in neighbors, rank, face);
             if (!ElectricalLayout.IsWire(in electrical, neighbor)) { continue; }
@@ -48,7 +48,7 @@ public sealed class PowerReception {
     }
 
     private readonly i32 ReceivedPower(i32 rank, in i32[] electrical, in i32[] neighbors,
-        in i32[] before, in i32[] powers) {
+        in PowerBeforeWire before, in i32[] powers) {
         let mut strongest = 0;
         for (let mut face = 0; face < FaceDirection.Count; face += 1) {
             let power = this.Input(in electrical, in neighbors, in before, in powers, rank, face);
@@ -60,7 +60,7 @@ public sealed class PowerReception {
     // Directional input of a reader, shared by the reception phase and
     // synchronous component rules. The current wire levels are supplied
     // by the workspace; no input arrays are retained or exposed.
-    public readonly i32 Input(in i32[] electrical, in i32[] neighbors, in i32[] before,
+    public readonly i32 Input(in i32[] electrical, in i32[] neighbors, in PowerBeforeWire before,
         in i32[] powers, i32 rank, i32 face) {
         let neighbor = NeighborhoodLayout.Neighbor(in neighbors, rank, face);
         if (neighbor < 0) { return 0; }
@@ -73,8 +73,8 @@ public sealed class PowerReception {
         return CellElectrical.Nibble(ElectricalLayout.WeakEmission(in electrical, neighbor), FaceDirection.Opposite(face));
     }
 
-    private readonly i32 WirePower(i32 rank, i32 receivingFace, in i32[] before, in i32[] powers) {
-        let points = ElectricalLayout.WirePoints(in before, rank);
+    private readonly i32 WirePower(i32 rank, i32 receivingFace, in PowerBeforeWire before, in i32[] powers) {
+        let points = before.WirePoints(rank);
         return FaceDirection.Points(points, FaceDirection.Opposite(receivingFace)) ? powers[rank] : 0;
     }
 }

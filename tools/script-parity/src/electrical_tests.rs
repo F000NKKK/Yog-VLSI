@@ -11,17 +11,28 @@ const SCRIPT: &str = concat!(
     "\n",
     include_str!("../../../src/Simulation/NeighborhoodLayout.ys"),
     "\n",
-    include_str!("../../../src/Simulation/WireShape.ys"),
-    "\n",
-    include_str!("../../../src/Simulation/PowerBeforeWire.ys"),
+    include_str!("../../../src/Simulation/Systems/PowerBeforeWire.ys"),
     "\n",
     include_str!("../../../src/Simulation/ElectricalLayout.ys"),
     "\n",
     include_str!("../../../src/Simulation/Systems/PowerReception.ys"),
     "\ni32[] Electrical(in i32[] codes, in i32[] powers, in i32[] ports, in i32[] watched) => CellElectrical.Electrical(in codes, in powers, in ports, in watched);",
-    "\ni32[] BeforeWire(in i32[] electrical, in i32[] near, in i32[] slopes) => CellElectrical.BeforeWire(in electrical, in near, in slopes);",
     r#"
-i32[] ReceptionFixture(in i32[] electrical, in i32[] near, in i32[] before, in i32[] powers) {
+i32[] BeforeWire(in i32[] electrical, in i32[] near, in i32[] slopes) {
+    let count = electrical.Length / 4;
+    let mut phase = new PowerBeforeWire(count);
+    if (!phase.Calculate(in electrical, in near, in slopes)) { return new i32[0]; }
+    let mut result = new i32[count * 3];
+    for (let mut i = 0; i < count; i += 1) {
+        result[i * 3] = phase.WirePoints(i);
+        result[i * 3 + 1] = phase.SolidStrong(i);
+        result[i * 3 + 2] = phase.WireSource(i);
+    }
+    return result;
+}
+i32[] ReceptionFixture(in i32[] electrical, in i32[] near, in i32[] slopes, in i32[] powers) {
+    let mut before = new PowerBeforeWire(powers.Length);
+    if (!before.Calculate(in electrical, in near, in slopes)) { return new i32[0]; }
     let mut phase = new PowerReception(powers.Length);
     if (!phase.Calculate(in electrical, in near, in before, in powers)) { return new i32[0]; }
     // Only the test fixture flattens the typed columns for the old oracle.
@@ -90,7 +101,7 @@ fn source_wire_solid_and_received_faces() {
     assert_eq!(
         invoke(
             "ReceptionFixture",
-            &[&electrical, &near, &before, &[0, 15, 0]]
+            &[&electrical, &near, &slopes, &[0, 15, 0]]
         ),
         [0, 15, 0, 15, 15, 15]
     );
@@ -125,9 +136,7 @@ fn component_tick_codegen_has_no_native_or_ref_calls() {
         "\n",
         include_str!("../../../src/Simulation/NeighborhoodLayout.ys"),
         "\n",
-        include_str!("../../../src/Simulation/WireShape.ys"),
-        "\n",
-        include_str!("../../../src/Simulation/PowerBeforeWire.ys"),
+        include_str!("../../../src/Simulation/Systems/PowerBeforeWire.ys"),
         "\n",
         include_str!("../../../src/Simulation/ElectricalLayout.ys"),
         "\n",

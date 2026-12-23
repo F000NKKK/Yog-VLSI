@@ -107,8 +107,4 @@ public class CellElectrical {
 
     public static i32 KindAt(in i32[] electrical, i32 index) => ElectricalLayout.Kind(in electrical, index);
 
-    public static i32[] BeforeWire(in i32[] electrical, in i32[] near, in i32[] slopes) {
-        return PowerBeforeWire.Calculate(in electrical, in near, in slopes);
-    }
-
 }

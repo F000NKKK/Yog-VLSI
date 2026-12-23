@@ -44,12 +44,8 @@ fn main() {
             include_str!("../../../src/Simulation/NeighborhoodLayout.ys"),
         ),
         (
-            "WireShape.ys",
-            include_str!("../../../src/Simulation/WireShape.ys"),
-        ),
-        (
             "PowerBeforeWire.ys",
-            include_str!("../../../src/Simulation/PowerBeforeWire.ys"),
+            include_str!("../../../src/Simulation/Systems/PowerBeforeWire.ys"),
         ),
         (
             "ComponentInputs.ys",

@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import vlsi.parity.CellElectricalScript.CellElectrical;
 import vlsi.parity.CellElectricalScript.PowerReception;
+import vlsi.parity.CellElectricalScript.PowerBeforeWire;
 import vlsi.parity.WirePropagationScript.WirePropagation;
 import vlsi.parity.WirePropagationScript.WireWorkspace;
 import vlsi.parity.WireTopologyScript.WireTopology;
@@ -45,6 +46,7 @@ public final class ElectricalParity {
         ByteBuffer data = read(file, 0x53485056);
         var workspace = new WireWorkspace();
         PowerReception reception = null;
+        PowerBeforeWire before = null;
         int[] previous = null, previousCells = null, near = null, slopes = null;
         int previousSize = -1;
         int cases = 0;
@@ -71,13 +73,20 @@ public final class ElectricalParity {
                 previousSize = size;
                 previousCells = indices;
                 reception = new PowerReception(count);
+                before = new PowerBeforeWire(count);
                 geometryChanges++;
             }
             equal(expectedNear, near, "native direct neighbor ranks " + cases);
             equal(expectedSlopes, slopes, "native slope ranks " + cases);
             neighborRanks += (long) count * 14;
-            int[] before = CellElectrical.BeforeWire(electrical, near, slopes);
-            equal(expectedBefore, before, "pre-wire phases " + cases);
+            if (before == null || !before.Calculate(electrical, near, slopes))
+                throw new AssertionError("rejected pre-wire phase " + cases);
+            for (int i = 0; i < count; i++) {
+                if (before.WirePoints(i) != expectedBefore[i * 3]
+                    || before.SolidStrong(i) != expectedBefore[i * 3 + 1]
+                    || before.WireSource(i) != expectedBefore[i * 3 + 2])
+                    throw new AssertionError("pre-wire phases " + cases + ": rank " + i);
+            }
             int[] relevant = new int[count], kinds = new int[count];
             int included = 0;
             for (int i = 0; i < count; i++) {
@@ -98,7 +107,7 @@ public final class ElectricalParity {
             for (int i = 0; i < count; i++) {
                 if (electrical[i * 4] == 1) {
                     if (indices[i] != graph[seen + 2]) throw new AssertionError("wire source order");
-                    sources[seen++] = before[i * 3 + 2];
+                    sources[seen++] = before.WireSource(i);
                 }
             }
             if (seen != wires || !workspace.Settle(sources)) throw new AssertionError("rejected sources");
@@ -121,26 +130,42 @@ public final class ElectricalParity {
         System.out.printf("%d direct/slope ranks exact; %d JVM geometry rebuilds, reusing unchanged cell layouts%n", neighborRanks, geometryChanges);
     }
 
-    /** A resident phase owns its output columns and retains them on a malformed request. */
+    /** Both resident phases keep independent columns; malformed input cannot mutate either. */
     private static void receptionOwnership() {
-        int[] electrical = {0, 0, 0, 0, 2, 0, 0, 0};
+        int[] electrical = {0, 0, 0, 7 << 8, 2, 0, 0, 0};
         int[] near = {-1, -1, 1, -1, -1, -1, -1, -1, -1, 0, -1, -1};
-        int[] before = {0, 0, 0, 0, 7, 0};
+        int[] slopes = new int[16];
+        Arrays.fill(slopes, -1);
         int[] powers = {0, 0};
+        var preA = new PowerBeforeWire(2);
+        var preB = new PowerBeforeWire(2);
         var a = new PowerReception(2);
         var b = new PowerReception(2);
-        if (!a.Calculate(electrical, near, before, powers) || a.SolidWeak(1) != 7 || a.Received(0) != 7)
-            throw new AssertionError("initial reception");
-        before[4] = 3;
-        if (!b.Calculate(electrical, near, before, powers) || b.SolidWeak(1) != 3 || b.Received(0) != 3
+        if (!preA.Calculate(electrical, near, slopes) || preA.SolidStrong(1) != 7
+            || !a.Calculate(electrical, near, preA, powers) || a.SolidWeak(1) != 7 || a.Received(0) != 7)
+            throw new AssertionError("initial power phases");
+        electrical[3] = 3 << 8;
+        if (!preB.Calculate(electrical, near, slopes) || preB.SolidStrong(1) != 3 || preA.SolidStrong(1) != 7
+            || !b.Calculate(electrical, near, preB, powers) || b.SolidWeak(1) != 3 || b.Received(0) != 3
             || a.SolidWeak(1) != 7 || a.Received(0) != 7)
-            throw new AssertionError("reception columns aliased");
-        if (a.Calculate(electrical, near, new int[0], powers) || a.SolidWeak(1) != 7 || a.Received(0) != 7)
-            throw new AssertionError("invalid input changed reception");
+            throw new AssertionError("power phase columns aliased");
+        if (preA.Calculate(electrical, near, new int[0]) || preA.SolidStrong(1) != 7
+            || a.Calculate(electrical, near, new PowerBeforeWire(0), powers) || a.SolidWeak(1) != 7 || a.Received(0) != 7)
+            throw new AssertionError("invalid input changed power phases");
         electrical[4] = 0;
-        if (!a.Calculate(electrical, near, before, powers) || a.SolidWeak(1) != 0 || a.Received(0) != 0
+        if (!preA.Calculate(electrical, near, slopes) || preA.SolidStrong(1) != 0
+            || !a.Calculate(electrical, near, preA, powers) || a.SolidWeak(1) != 0 || a.Received(0) != 0
             || b.SolidWeak(1) != 3 || b.Received(0) != 3)
             throw new AssertionError("stale non-solid power or cross-board mutation");
+
+        // A wire's geometry and source must clear on kind replacement.
+        electrical[4] = 1;
+        electrical[2] = 5 << 8;
+        if (!preA.Calculate(electrical, near, slopes) || preA.WirePoints(1) == 0 || preA.WireSource(1) != 5)
+            throw new AssertionError("wire shape and external seed");
+        electrical[4] = 0;
+        if (!preA.Calculate(electrical, near, slopes) || preA.WirePoints(1) != 0 || preA.WireSource(1) != 0)
+            throw new AssertionError("stale wire columns");
     }
 
     public static void main(String[] args) throws Exception {

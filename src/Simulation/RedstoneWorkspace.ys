@@ -17,6 +17,7 @@ public class RedstoneWorkspace {
     private i32[] _sources = new i32[0];
     private i32[] _outputRanks = new i32[0];
     private WireWorkspace _wires = new WireWorkspace();
+    private PowerBeforeWire _preparation = new PowerBeforeWire(0);
     private PowerReception _reception = new PowerReception(0);
     private SettleHistory _history = new SettleHistory(0);
     private i64 _tick = 0;
@@ -102,6 +103,7 @@ public class RedstoneWorkspace {
         this._sources = new i32[wireCount]; this._wires = move wires;
         this._outputRanks = move outputRanks;
         this._history = new SettleHistory(count);
+        this._preparation = new PowerBeforeWire(count);
         this._reception = new PowerReception(count);
         this._tick = 0; this._ready = true; this._quiet = false;
         return true;
@@ -168,19 +170,19 @@ public class RedstoneWorkspace {
         this._tick += 1;
         let count = this._codes.Length;
         let electrical = CellElectrical.Electrical(in this._codes, in this._powers, in this._ports, in this._watched);
-        let before = PowerBeforeWire.Calculate(in electrical, in this._neighbors, in this._slopes);
+        if (!this._preparation.Calculate(in electrical, in this._neighbors, in this._slopes)) { return false; }
         let wireCount = this._wireRanks.Length;
-        for (let mut w = 0; w < wireCount; w += 1) { this._sources[w] = ElectricalLayout.WireSource(in before, this._wireRanks[w]); }
+        for (let mut w = 0; w < wireCount; w += 1) { this._sources[w] = this._preparation.WireSource(this._wireRanks[w]); }
         if (!this._wires.Settle(in this._sources)) { return false; }
         for (let mut w = 0; w < wireCount; w += 1) { this._powers[this._wireRanks[w]] = this._wires.Level(w); }
-        if (!this._reception.Calculate(in electrical, in this._neighbors, in before, in this._powers)) { return false; }
+        if (!this._reception.Calculate(in electrical, in this._neighbors, in this._preparation, in this._powers)) { return false; }
         for (let mut i = 0; i < count; i += 1) {
-            this._points[i] = ElectricalLayout.WirePoints(in before, i); this._strong[i] = ElectricalLayout.SolidStrong(in before, i); this._weak[i] = this._reception.SolidWeak(i);
+            this._points[i] = this._preparation.WirePoints(i); this._strong[i] = this._preparation.SolidStrong(i); this._weak[i] = this._reception.SolidWeak(i);
         }
         let outputs = ComponentTick.ReadOutputs(in this._codes, in this._powers, in this._reception);
         this._powers = move outputs;
         let next = ComponentTick.Decide(in this._codes, in this._powers, in this._timers, in this._watched,
-            in electrical, in this._neighbors, in before, in this._reception, this._tick > 1 ? 2 : 1);
+            in electrical, in this._neighbors, in this._preparation, in this._reception, this._tick > 1 ? 2 : 1);
         for (let mut i = 0; i < count; i += 1) {
             this._codes[i] = next[ComponentStateLayout.CodeIndex(i)]; this._powers[i] = next[ComponentStateLayout.PowerIndex(i)]; this._timers[i] = next[ComponentStateLayout.TimerIndex(i)]; this._watched[i] = next[ComponentStateLayout.WatchedIndex(i)];
         }
