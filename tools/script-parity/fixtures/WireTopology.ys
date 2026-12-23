@@ -1,0 +1,97 @@
+// Build actual-wire CSR from a sparse, sorted set of active cell indices.
+// Kind 1 = wire, kind 2 = solid. All other cells act as non-solid space.
+// This pass runs on topology changes, not for each propagation tick.
+mod WireTopology {
+    static i32 Find(in i32[] cells, i32 index) {
+        let mut low = 0;
+        let mut high = cells.Length;
+        while (low < high) {
+            let mid = low + (high - low) / 2;
+            if (cells[mid] < index) { low = mid + 1; }
+            else { high = mid; }
+        }
+        return low < cells.Length && cells[low] == index ? low : -1;
+    }
+
+    static i32 Kind(in i32[] cells, in i32[] kinds, i32 index) {
+        let found = Find(in cells, index);
+        return found < 0 ? 0 : kinds[found];
+    }
+
+    // Dense index of the actual linked wire, or -1. The native direction
+    // order is north, south, east, west; bounds are checked before adding.
+    static i32 Link(in i32[] cells, in i32[] kinds, in i32[] ranks,
+                    i32 side, i32 y, i32 size, i32 layer, bool openAbove) {
+        let found = Find(in cells, side);
+        let kind = found < 0 ? 0 : kinds[found];
+        if (kind == 1) { return ranks[found]; }
+        if (kind == 2) {
+            if (!openAbove || y + 1 == size) { return -1; }
+            let up = Find(in cells, side + layer);
+            return up >= 0 ? ranks[up] : -1;
+        }
+        if (y == 0) { return -1; }
+        let down = Find(in cells, side - layer);
+        return down >= 0 ? ranks[down] : -1;
+    }
+
+    // Packed result for comparison: number of wires, number of edges,
+    // sorted wire indices, offsets (n+1), then dense neighbor ranks.
+    // Empty valid graph is [0,0,0]; malformed inputs return [].
+    static i32[] BuildTopology(i32 size, in i32[] cells, in i32[] kinds) {
+        if (size <= 0 || cells.Length != kinds.Length) { return new i32[0]; }
+        let mut dimension = size;
+        while (dimension > 1 && dimension % 2 == 0) { dimension /= 2; }
+        if (dimension != 1 || size > 2147483647 / size / size) { return new i32[0]; }
+        let volume = size * size * size;
+        let count = cells.Length;
+        let layer = size * size;
+        let mut wireCount = 0;
+        let mut ranks = new i32[count];
+        for (let mut i = 0; i < count; i += 1) {
+            if (cells[i] < 0 || cells[i] >= volume || (i > 0 && cells[i] <= cells[i - 1])
+                || (kinds[i] != 1 && kinds[i] != 2)) { return new i32[0]; }
+            ranks[i] = -1;
+            if (kinds[i] == 1) { ranks[i] = wireCount; wireCount += 1; }
+        }
+        // Each wire can have at most four edges. Reject only a length
+        // which cannot fit the JVM array index type, not a board-size cap.
+        if (wireCount > (2147483647 - 3) / 6) { return new i32[0]; }
+        let mut wireIds = new i32[wireCount];
+        let mut offsets = new i32[wireCount + 1];
+        let mut links = new i32[wireCount * 4];
+        let mut edgeCount = 0;
+        for (let mut i = 0; i < count; i += 1) {
+            if (ranks[i] < 0) { continue; }
+            let rank = ranks[i];
+            let index = cells[i];
+            wireIds[rank] = index;
+            let x = index % size;
+            let z = (index / size) % size;
+            let y = index / layer;
+            let openAbove = y + 1 == size || Kind(in cells, in kinds, index + layer) != 2;
+            for (let mut d = 0; d < 4; d += 1) {
+                let mut side = -1;
+                if (d == 0 && z > 0) { side = index - size; }
+                else if (d == 1 && z + 1 < size) { side = index + size; }
+                else if (d == 2 && x + 1 < size) { side = index + 1; }
+                else if (d == 3 && x > 0) { side = index - 1; }
+                if (side >= 0) {
+                    let linked = Link(in cells, in kinds, in ranks, side, y, size, layer, openAbove);
+                    if (linked >= 0) {
+                        links[edgeCount] = linked;
+                        edgeCount += 1;
+                    }
+                }
+            }
+            offsets[rank + 1] = edgeCount;
+        }
+        let mut packed = new i32[wireCount * 2 + edgeCount + 3];
+        packed[0] = wireCount;
+        packed[1] = edgeCount;
+        for (let mut i = 0; i < wireCount; i += 1) { packed[i + 2] = wireIds[i]; }
+        for (let mut i = 0; i <= wireCount; i += 1) { packed[i + wireCount + 2] = offsets[i]; }
+        for (let mut i = 0; i < edgeCount; i += 1) { packed[i + wireCount * 2 + 3] = links[i]; }
+        return packed;
+    }
+}

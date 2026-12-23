@@ -152,3 +152,37 @@ savings and speedup concern this JVM propagation pass only, not topology
 edits, renderer, full VM state, GC pauses or Minecraft performance. There
 is no measured SIMD claim. The generated source and raw CSV are retained
 in the local evidence directory for this run.
+
+## Sparse JVM topology candidate
+
+`WireTopology.ys` builds the existing native directional wire topology
+from a sorted sparse set of relevant cells. The input flags derive from
+native `Cell::is_wire` and `is_solid`, not a duplicate block-kind catalog.
+It ranks only active wires, checks board edges, climbs only an unobstructed
+solid step, and descends only beside a non-solid cell. It never allocates a
+`size³` world. The packed result enumerates wire indices, CSR offsets and
+neighbor ranks in native direction order. This version constructs the
+CSR on topology edits; it is not called by the propagation pass.
+
+After the resident parity run, generate and compare native topology:
+
+```sh
+bash tools/script-parity/run-wire-topology-local.sh /tmp/vlsi-wire-evidence
+```
+
+The native exporter uses the same initial 28 attenuation snapshots, plus
+64 seeded sparse boards with solid, immovable, lamp, wire and air cells,
+including upper boundary layers. The original attenuation fixture is
+unchanged byte-for-byte. The Java runner compares every index, offset and
+edge, then joins the first 28 graphs with the native-sampled source levels
+and executes the resident JVM workspace. The 2026-12-23 local run returned
+92 exact graphs (265,406 wire indices, 484,724 directed edges), and all
+259,729 joined output levels matched native. SHA-256 of the native topology
+fixture: `bdcd684c7b0a013d4cde2fe6118bef091e839a38672c80ae96aabf0945590301`.
+
+Four additional interpreter/backend tests verify boundaries, non-wrapping
+indices, slope and obstruction, a sparse high layer, and invalid inputs.
+The topology builder is not yet a production VM; there are no per-tick
+JNI calls in the candidate, but native cell-state sampling is still the
+source for the joined fixture. The time to rebuild topology and the
+component/solid power passes must be tested separately before switching.
