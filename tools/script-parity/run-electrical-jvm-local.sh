@@ -14,7 +14,7 @@ mkdir -p "$work/generated/vlsi/parity" "$work/classes"
   rustc --version
   yog --version
   "$JAVA_HOME/bin/java" -version 2>&1
-  sha256sum src/Simulation/*.ys src/Simulation/Systems/*.ys
+  sha256sum src/Simulation/*.ys src/Simulation/Systems/*.ys src/Simulation/Components/*.ys
 } | tee "$work/environment.txt"
 yog check > "$work/yog-check.log" 2>&1
 VLSI_ELECTRICAL_FIXTURES="$work/native-cells.bin" VLSI_PHASE_FIXTURES="$work/native-phases.bin" \

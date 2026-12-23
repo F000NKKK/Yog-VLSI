@@ -44,32 +44,12 @@ fn main() {
             include_str!("../../../src/Simulation/Systems/PowerBeforeWire.ys"),
         ),
         (
-            "ComponentInputs.ys",
-            include_str!("../../../src/Simulation/ComponentInputs.ys"),
-        ),
-        (
-            "ComponentStateLayout.ys",
-            include_str!("../../../src/Simulation/ComponentStateLayout.ys"),
-        ),
-        (
-            "TorchRule.ys",
-            include_str!("../../../src/Simulation/TorchRule.ys"),
-        ),
-        (
             "RepeaterRule.ys",
-            include_str!("../../../src/Simulation/RepeaterRule.ys"),
-        ),
-        (
-            "ComparatorRule.ys",
-            include_str!("../../../src/Simulation/ComparatorRule.ys"),
-        ),
-        (
-            "ObserverRule.ys",
-            include_str!("../../../src/Simulation/ObserverRule.ys"),
+            include_str!("../../../src/Simulation/Components/RepeaterRule.ys"),
         ),
         (
             "ComponentTick.ys",
-            include_str!("../../../src/Simulation/ComponentTick.ys"),
+            include_str!("../../../src/Simulation/Systems/ComponentTick.ys"),
         ),
         (
             "SettleHistory.ys",

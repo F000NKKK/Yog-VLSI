@@ -10,6 +10,7 @@ public sealed class PowerReception {
         this._received = new i32[count];
     }
 
+    public readonly i32 Count() => this._received.Length;
     public readonly i32 SolidWeak(i32 rank) => this._solidWeak[rank];
     public readonly i32 Received(i32 rank) => this._received[rank];
 

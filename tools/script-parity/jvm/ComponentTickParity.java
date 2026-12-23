@@ -6,6 +6,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import vlsi.parity.RedstoneWorkspaceScript.RedstoneWorkspace;
+import vlsi.parity.ComponentTickScript.ComponentTick;
+import vlsi.parity.CellElectricalScript.CellElectrical;
+import vlsi.parity.PowerBeforeWireScript.PowerBeforeWire;
+import vlsi.parity.PowerReceptionScript.PowerReception;
 
 /** Evolves independent JVM state across all ticks, never replacing it with native output. */
 public final class ComponentTickParity {
@@ -88,8 +92,46 @@ public final class ComponentTickParity {
             throw new AssertionError("topology replacement did not establish independent phase columns");
     }
 
+    private static void validateSynchronousStaging() {
+        // Observer rank zero sees a lamp whose reader result is staged later
+        // in rank order, fed by the source at rank two.
+        int[] codes = {12 + 2 * 256, 7, 9 + 256 + 3 * 512};
+        int[] powers = {0, 0, 15}, zero = new int[3];
+        int[] near = {-1,-1,1,-1,-1,-1, -1,-1,2,0,-1,-1, -1,-1,-1,1,-1,-1};
+        int[] slopes = new int[24];
+        Arrays.fill(slopes, -1);
+        var electrical = new CellElectrical(3);
+        var before = new PowerBeforeWire(3);
+        var reception = new PowerReception(3);
+        var phase = new ComponentTick(3);
+        if (!electrical.Calculate(codes, powers, zero, zero)
+            || !before.Calculate(electrical, near, slopes)
+            || !reception.Calculate(electrical, near, before, powers)
+            || !phase.Calculate(codes, powers, zero, zero, electrical, near, before, reception, 2))
+            throw new AssertionError("synchronous phase rejected input");
+        int fingerprint = (7 * -1640531527) ^ (15 * 16777216);
+        if (phase.NextPower(0) != 15 || phase.NextPower(1) != 15 || phase.NextWatched(0) != fingerprint
+            || !Arrays.equals(powers, new int[] {0, 0, 15}))
+            throw new AssertionError("observer must see all reader results without mutating input");
+
+        var other = new ComponentTick(3);
+        if (!electrical.Calculate(codes, zero, zero, zero) || !before.Calculate(electrical, near, slopes)
+            || !reception.Calculate(electrical, near, before, zero)
+            || !other.Calculate(codes, zero, zero, zero, electrical, near, before, reception, 1)
+            || other.NextPower(0) != 0 || other.NextPower(1) != 0
+            || phase.NextPower(0) != 15 || phase.NextPower(1) != 15)
+            throw new AssertionError("staging shared across boards");
+        if (phase.Calculate(codes, zero, zero, new int[0], electrical, near, before, reception, 2)
+            || phase.NextPower(0) != 15 || phase.NextWatched(0) != fingerprint)
+            throw new AssertionError("malformed input modified staged state");
+        if (!phase.Calculate(codes, zero, zero, zero, electrical, near, before, reception, 1)
+            || phase.NextPower(0) != 0 || phase.NextPower(1) != 0)
+            throw new AssertionError("stale staged state survived next tick");
+    }
+
     public static void main(String[] args) throws Exception {
         validateWorkspaceOwnership();
+        validateSynchronousStaging();
         ByteBuffer data = ByteBuffer.wrap(Files.readAllBytes(Path.of(args[0]))).order(ByteOrder.LITTLE_ENDIAN);
         if (data.getInt() != 0x4b495456 || data.getInt() != 1) throw new IllegalArgumentException("unexpected tick fixture");
         int scenarios = 0, ticks = 0;

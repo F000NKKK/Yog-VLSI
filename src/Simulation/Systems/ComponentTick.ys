@@ -1,0 +1,115 @@
+// Board-owned synchronous next-state phase. All reader results are staged
+// before component decisions; no decision observes another cell's next state.
+// The workspace publishes these detached primitive columns after Calculate.
+public sealed class ComponentTick {
+    private i32[] _readerPower;
+    private i32[] _nextCode;
+    private i32[] _nextPower;
+    private i32[] _nextTimer;
+    private i32[] _nextWatched;
+    private RepeaterRule _repeater = new RepeaterRule();
+
+    public ComponentTick(i32 count) {
+        this._readerPower = new i32[count];
+        this._nextCode = new i32[count];
+        this._nextPower = new i32[count];
+        this._nextTimer = new i32[count];
+        this._nextWatched = new i32[count];
+    }
+
+    public readonly i32 NextCode(i32 rank) => this._nextCode[rank];
+    public readonly i32 NextPower(i32 rank) => this._nextPower[rank];
+    public readonly i32 NextTimer(i32 rank) => this._nextTimer[rank];
+    public readonly i32 NextWatched(i32 rank) => this._nextWatched[rank];
+
+    public bool Calculate(in i32[] codes, in i32[] powers, in i32[] timers, in i32[] watched,
+        in CellElectrical electrical, in i32[] near, in PowerBeforeWire before, in PowerReception reception, i32 tick) {
+        let count = this._readerPower.Length;
+        if (count > 2147483647 / 6 || codes.Length != count || powers.Length != count
+            || timers.Length != count || watched.Length != count || electrical.Count() != count
+            || near.Length != NeighborhoodLayout.DirectLength(count) || before.Count() != count || reception.Count() != count) {
+            return false;
+        }
+        // Every reader sees the same electrical result; only then begin
+        // evaluating stateful components against the complete reader column.
+        for (let mut i = 0; i < count; i += 1) {
+            let kind = BlockCode.Kind(codes[i]);
+            let received = reception.Received(i);
+            let mut power = powers[i];
+            if (kind == BlockCode.Lamp) { power = received > 0 ? 15 : 0; }
+            else if (kind == BlockCode.Port && BlockCode.PortMode(codes[i]) != BlockCode.InputPort) { power = received; }
+            this._readerPower[i] = power;
+        }
+        for (let mut i = 0; i < count; i += 1) {
+            let mut code = codes[i];
+            let kind = BlockCode.Kind(code);
+            let mut power = this._readerPower[i];
+            let mut timer = timers[i];
+            let mut seen = watched[i];
+            if (kind == BlockCode.Torch) {
+                let attach = BlockCode.AttachedFace(code);
+                let supportPower = reception.Input(in electrical, in near, in before, in this._readerPower, i, attach);
+                let lit = supportPower == 0;
+                code = BlockCode.TorchState(attach, lit);
+                power = lit ? 15 : 0;
+            } else if (kind == BlockCode.Repeater) {
+                let facing = BlockCode.RepeaterFace(code);
+                let sideFace = FaceDirection.FirstSide(facing);
+                let locked = this.IsLocking(in codes, in electrical, in near, i, sideFace)
+                    || this.IsLocking(in codes, in electrical, in near, i, sideFace + 1);
+                let input = !locked && reception.Input(in electrical, in near, in before, in this._readerPower, i, facing) > 0;
+                this._repeater.Evaluate(power, timer, BlockCode.RepeaterDelay(code), input, locked);
+                power = this._repeater.Power;
+                timer = this._repeater.Timer;
+            } else if (kind == BlockCode.Comparator) {
+                let facing = BlockCode.AttachedFace(code);
+                let sideFace = FaceDirection.FirstSide(facing);
+                let back = reception.Input(in electrical, in near, in before, in this._readerPower, i, facing);
+                let first = this.SidePower(in codes, in electrical, in near, i, sideFace);
+                let second = this.SidePower(in codes, in electrical, in near, i, sideFace + 1);
+                power = this.ComparatorOutput(back, Math.Max(first, second), BlockCode.Flag(code));
+            } else if (kind == BlockCode.Observer) {
+                let neighbor = NeighborhoodLayout.Neighbor(in near, i, BlockCode.Face(code));
+                let looks = neighbor < 0 ? 0 : this.ObservedFingerprint(codes[neighbor], this._readerPower[neighbor]);
+                power = seen != looks && tick > 1 && power == 0 ? 15 : 0;
+                seen = looks;
+            }
+            this._nextCode[i] = code;
+            this._nextPower[i] = power;
+            this._nextTimer[i] = timer;
+            this._nextWatched[i] = seen;
+        }
+        return true;
+    }
+
+    private readonly i32 SidePower(in i32[] codes, in CellElectrical electrical, in i32[] near, i32 index, i32 direction) {
+        let neighbor = NeighborhoodLayout.Neighbor(in near, index, direction);
+        if (neighbor < 0) { return 0; }
+        let kind = BlockCode.Kind(codes[neighbor]);
+        if (kind == BlockCode.Wire) { return this._readerPower[neighbor]; }
+        if (kind == BlockCode.RedstoneBlock) { return 15; }
+        if (kind == BlockCode.Repeater || kind == BlockCode.Comparator) { return electrical.WeakAt(neighbor, FaceDirection.Opposite(direction)); }
+        return 0;
+    }
+
+    private readonly bool IsLocking(in i32[] codes, in CellElectrical electrical, in i32[] near, i32 index, i32 direction) {
+        let neighbor = NeighborhoodLayout.Neighbor(in near, index, direction);
+        if (neighbor < 0) { return false; }
+        let kind = BlockCode.Kind(codes[neighbor]);
+        return (kind == BlockCode.Repeater || kind == BlockCode.Comparator) && electrical.WeakAt(neighbor, FaceDirection.Opposite(direction)) > 0;
+    }
+
+    private readonly i32 ComparatorOutput(i32 back, i32 side, bool subtractMode) {
+        if (subtractMode) { return Math.Max(0, back - side); }
+        return back >= side ? back : 0;
+    }
+
+    private readonly i32 ObservedFingerprint(i32 code, i32 power) {
+        let kind = BlockCode.Kind(code);
+        let structural = kind == BlockCode.Air || kind == BlockCode.Solid
+            || kind == BlockCode.Transparent || kind == BlockCode.Immovable;
+        let shown = structural ? 0 : power;
+        // Exact wrapping native u32 fingerprint; JVM i32 preserves the bits.
+        return (code * (-1640531527)) ^ (shown * 16777216);
+    }
+}

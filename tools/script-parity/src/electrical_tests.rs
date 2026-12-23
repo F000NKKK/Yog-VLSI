@@ -174,25 +174,16 @@ fn component_tick_codegen_has_no_native_or_ref_calls() {
         "\n",
         include_str!("../../../src/Simulation/Systems/PowerReception.ys"),
         "\n",
-        include_str!("../../../src/Simulation/ComponentTick.ys"),
+        include_str!("../../../src/Simulation/Systems/ComponentTick.ys"),
         "\n",
-        include_str!("../../../src/Simulation/ComponentInputs.ys"),
+        include_str!("../../../src/Simulation/Components/RepeaterRule.ys"),
         "\n",
-        include_str!("../../../src/Simulation/ComponentStateLayout.ys"),
-        "\n",
-        include_str!("../../../src/Simulation/TorchRule.ys"),
-        "\n",
-        include_str!("../../../src/Simulation/RepeaterRule.ys"),
-        "\n",
-        include_str!("../../../src/Simulation/ComparatorRule.ys"),
-        "\n",
-        include_str!("../../../src/Simulation/ObserverRule.ys"),
     );
     let checked = check("ComponentTick.ys", source);
     assert!(checked.problems.is_empty(), "{:#?}", checked.problems);
     let java = yog_script_java::compile("ComponentTick.ys", source, &checked, "vlsi.parity")
         .unwrap_or_else(|problems| panic!("{problems:#?}"));
-    assert!(java.source.contains("Decide"));
+    assert!(java.source.contains("Calculate"));
     assert!(!java.source.contains("dev.yog.script.Ref<"));
     assert!(!java.source.contains("YogServices"));
 }

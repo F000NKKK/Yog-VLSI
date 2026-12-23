@@ -20,6 +20,7 @@ public class RedstoneWorkspace {
     private CellElectrical _electrical = new CellElectrical(0);
     private PowerBeforeWire _preparation = new PowerBeforeWire(0);
     private PowerReception _reception = new PowerReception(0);
+    private ComponentTick _components = new ComponentTick(0);
     private SettleHistory _history = new SettleHistory(0);
     private i64 _tick = 0;
     private bool _ready = false;
@@ -110,6 +111,7 @@ public class RedstoneWorkspace {
         this._electrical = move electrical;
         this._preparation = new PowerBeforeWire(count);
         this._reception = new PowerReception(count);
+        this._components = new ComponentTick(count);
         this._tick = 0; this._ready = true; this._quiet = false;
         return true;
     }
@@ -184,12 +186,11 @@ public class RedstoneWorkspace {
         for (let mut i = 0; i < count; i += 1) {
             this._points[i] = this._preparation.WirePoints(i); this._strong[i] = this._preparation.SolidStrong(i); this._weak[i] = this._reception.SolidWeak(i);
         }
-        let outputs = ComponentTick.ReadOutputs(in this._codes, in this._powers, in this._reception);
-        this._powers = move outputs;
-        let next = ComponentTick.Decide(in this._codes, in this._powers, in this._timers, in this._watched,
-            in this._electrical, in this._neighbors, in this._preparation, in this._reception, this._tick > 1 ? 2 : 1);
+        if (!this._components.Calculate(in this._codes, in this._powers, in this._timers, in this._watched,
+            in this._electrical, in this._neighbors, in this._preparation, in this._reception, this._tick > 1 ? 2 : 1)) { return false; }
         for (let mut i = 0; i < count; i += 1) {
-            this._codes[i] = next[ComponentStateLayout.CodeIndex(i)]; this._powers[i] = next[ComponentStateLayout.PowerIndex(i)]; this._timers[i] = next[ComponentStateLayout.TimerIndex(i)]; this._watched[i] = next[ComponentStateLayout.WatchedIndex(i)];
+            this._codes[i] = this._components.NextCode(i); this._powers[i] = this._components.NextPower(i);
+            this._timers[i] = this._components.NextTimer(i); this._watched[i] = this._components.NextWatched(i);
         }
         return true;
     }

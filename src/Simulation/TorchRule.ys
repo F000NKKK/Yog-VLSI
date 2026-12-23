@@ -1,4 +1,0 @@
-public class TorchRule {
-    public static bool IsLit(i32 supportPower) => supportPower == 0;
-    public static i32 Output(bool lit) => lit ? 15 : 0;
-}

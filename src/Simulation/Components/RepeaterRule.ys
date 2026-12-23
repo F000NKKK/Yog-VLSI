@@ -1,5 +1,5 @@
-// Reused, typed decision scratch for a tick. No allocation per repeater.
-public class RepeaterRule {
+// Board-owned typed repeater decision scratch. No allocation per cell or tick.
+public sealed class RepeaterRule {
     private i32 _power = 0;
     private i32 _timer = 0;
 

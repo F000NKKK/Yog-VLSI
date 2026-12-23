@@ -1,7 +1,0 @@
-// Inventory-backed comparators require a separate item-state pass.
-public class ComparatorRule {
-    public static i32 Output(i32 back, i32 side, bool subtractMode) {
-        if (subtractMode) { return Math.Max(0, back - side); }
-        return back >= side ? back : 0;
-    }
-}
