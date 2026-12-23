@@ -10,7 +10,8 @@ import vlsi.parity.CellElectricalScript.PowerReception;
 import vlsi.parity.CellElectricalScript.PowerBeforeWire;
 import vlsi.parity.WirePropagationScript.WirePropagation;
 import vlsi.parity.WirePropagationScript.WireWorkspace;
-import vlsi.parity.WireTopologyScript.WireTopology;
+import vlsi.parity.CellElectricalScript.WireTopology;
+import vlsi.parity.CellElectricalScript.BoardGeometry;
 
 /** Compare the actual native cell semantics and composed JVM electrical passes. */
 public final class ElectricalParity {
@@ -65,7 +66,8 @@ public final class ElectricalParity {
         PowerReception reception = null;
         PowerBeforeWire before = null;
         CellElectrical electrical = null;
-        int[] previous = null, previousCells = null, near = null, slopes = null;
+        var geometry = new BoardGeometry();
+        int[] previous = null, previousCells = null;
         int previousSize = -1;
         int cases = 0;
         long cells = 0, wireCount = 0, graphChanges = 0, geometryChanges = 0, neighborRanks = 0;
@@ -82,10 +84,7 @@ public final class ElectricalParity {
             int[] expectedPower = array(data, count);
             int[] expectedAfter = array(data, count * 2);
             if (size != previousSize || !Arrays.equals(previousCells, indices)) {
-                int[] geometry = WireTopology.BuildNeighborhood(size, indices);
-                if (geometry.length != count * 14) throw new AssertionError("rejected geometry");
-                near = Arrays.copyOfRange(geometry, 0, count * 6);
-                slopes = Arrays.copyOfRange(geometry, count * 6, geometry.length);
+                if (!geometry.Replace(size, indices) || geometry.Count() != count) throw new AssertionError("rejected geometry");
                 previousSize = size;
                 previousCells = indices;
                 reception = new PowerReception(count);
@@ -96,10 +95,21 @@ public final class ElectricalParity {
             if (electrical == null || !electrical.Calculate(codes, powers, ports, watched))
                 throw new AssertionError("rejected electrical phase");
             equalElectrical(expectedElectrical, electrical, "electrical cells " + cases);
-            equal(expectedNear, near, "native direct neighbor ranks " + cases);
-            equal(expectedSlopes, slopes, "native slope ranks " + cases);
+            for (int i = 0; i < count; i++) {
+                if (geometry.Index(i) != indices[i] || geometry.Rank(indices[i]) != i)
+                    throw new AssertionError("native sorted cell rank " + cases);
+                for (int d = 0; d < 6; d++) {
+                    if (geometry.Neighbor(i, d) != expectedNear[i * 6 + d])
+                        throw new AssertionError("native direct neighbor ranks " + cases + ": " + i);
+                }
+                for (int d = 0; d < 4; d++) {
+                    if (geometry.Above(i, d) != expectedSlopes[i * 8 + d]
+                        || geometry.Below(i, d) != expectedSlopes[i * 8 + 4 + d])
+                        throw new AssertionError("native slope ranks " + cases + ": " + i);
+                }
+            }
             neighborRanks += (long) count * 14;
-            if (before == null || !before.Calculate(electrical, near, slopes))
+            if (before == null || !before.Calculate(electrical, geometry))
                 throw new AssertionError("rejected pre-wire phase " + cases);
             for (int i = 0; i < count; i++) {
                 if (before.WirePoints(i) != expectedBefore[i * 3]
@@ -107,13 +117,7 @@ public final class ElectricalParity {
                     || before.WireSource(i) != expectedBefore[i * 3 + 2])
                     throw new AssertionError("pre-wire phases " + cases + ": rank " + i);
             }
-            int[] relevant = new int[count], kinds = new int[count];
-            int included = 0;
-            for (int i = 0; i < count; i++) {
-                int kind = electrical.Kind(i);
-                if (kind != 0) { relevant[included] = indices[i]; kinds[included++] = kind; }
-            }
-            int[] graph = WireTopology.BuildTopology(size, Arrays.copyOf(relevant, included), Arrays.copyOf(kinds, included));
+            int[] graph = WireTopology.BuildTopology(geometry, electrical);
             int wires = graph[0];
             int[] offsets = Arrays.copyOfRange(graph, wires + 2, wires * 2 + 3);
             int[] links = Arrays.copyOfRange(graph, wires * 2 + 3, graph.length);
@@ -135,7 +139,7 @@ public final class ElectricalParity {
             seen = 0;
             for (int i = 0; i < count; i++) if (electrical.Kind(i) == 1) actualPower[i] = workspace.Level(seen++);
             equal(expectedPower, actualPower, "wire levels " + cases);
-            if (reception == null || !reception.Calculate(electrical, near, before, actualPower))
+            if (reception == null || !reception.Calculate(electrical, geometry, before, actualPower))
                 throw new AssertionError("rejected post-wire phase " + cases);
             for (int i = 0; i < count; i++) {
                 if (reception.SolidWeak(i) != expectedAfter[i * 2]
@@ -153,9 +157,9 @@ public final class ElectricalParity {
     /** All resident phases retain independent columns and reject malformed input atomically. */
     private static void receptionOwnership() {
         int[] codes = {9 + 256 + 2 * 512, 1};
-        int[] near = {-1, -1, 1, -1, -1, -1, -1, -1, -1, 0, -1, -1};
-        int[] slopes = new int[16], zero = new int[2];
-        Arrays.fill(slopes, -1);
+        int[] zero = new int[2];
+        var geometry = new BoardGeometry();
+        if (!geometry.Replace(4, new int[] {0, 1})) throw new AssertionError("fixture geometry");
         int[] input = {7, 0};
         var electricalA = new CellElectrical(2);
         var electricalB = new CellElectrical(2);
@@ -164,40 +168,59 @@ public final class ElectricalParity {
         var a = new PowerReception(2);
         var b = new PowerReception(2);
         if (!electricalA.Calculate(codes, input, zero, zero) || electricalA.StrongAt(0, 2) != 7
-            || !preA.Calculate(electricalA, near, slopes) || preA.SolidStrong(1) != 7
-            || !a.Calculate(electricalA, near, preA, zero) || a.SolidWeak(1) != 7 || a.Received(0) != 7)
+            || !preA.Calculate(electricalA, geometry) || preA.SolidStrong(1) != 7
+            || !a.Calculate(electricalA, geometry, preA, zero) || a.SolidWeak(1) != 7 || a.Received(0) != 7)
             throw new AssertionError("initial power phases");
         input[0] = 3;
         if (!electricalB.Calculate(codes, input, zero, zero) || electricalB.StrongAt(0, 2) != 3 || electricalA.StrongAt(0, 2) != 7
-            || !preB.Calculate(electricalB, near, slopes) || preB.SolidStrong(1) != 3 || preA.SolidStrong(1) != 7
-            || !b.Calculate(electricalB, near, preB, zero) || b.SolidWeak(1) != 3 || b.Received(0) != 3
+            || !preB.Calculate(electricalB, geometry) || preB.SolidStrong(1) != 3 || preA.SolidStrong(1) != 7
+            || !b.Calculate(electricalB, geometry, preB, zero) || b.SolidWeak(1) != 3 || b.Received(0) != 3
             || a.SolidWeak(1) != 7 || a.Received(0) != 7)
             throw new AssertionError("power phase columns aliased");
         // The last invalid cell must not update the earlier changed source.
         if (electricalA.Calculate(codes, new int[] {1, 16}, zero, zero) || electricalA.StrongAt(0, 2) != 7
             || electricalA.Calculate(codes, new int[0], zero, zero)
-            || preA.Calculate(electricalA, near, new int[0]) || preA.SolidStrong(1) != 7
-            || a.Calculate(electricalA, near, new PowerBeforeWire(0), zero) || a.SolidWeak(1) != 7 || a.Received(0) != 7)
+            || preA.Calculate(electricalA, new BoardGeometry()) || preA.SolidStrong(1) != 7
+            || a.Calculate(electricalA, geometry, new PowerBeforeWire(0), zero) || a.SolidWeak(1) != 7 || a.Received(0) != 7)
             throw new AssertionError("invalid input changed power phases");
         codes[1] = 0;
         if (!electricalA.Calculate(codes, input, zero, zero) || electricalA.IsSolid(1)
-            || !preA.Calculate(electricalA, near, slopes) || preA.SolidStrong(1) != 0
-            || !a.Calculate(electricalA, near, preA, zero) || a.SolidWeak(1) != 0 || a.Received(0) != 0
+            || !preA.Calculate(electricalA, geometry) || preA.SolidStrong(1) != 0
+            || !a.Calculate(electricalA, geometry, preA, zero) || a.SolidWeak(1) != 0 || a.Received(0) != 0
             || b.SolidWeak(1) != 3 || b.Received(0) != 3)
             throw new AssertionError("stale non-solid power or cross-board mutation");
 
         codes[1] = 3; input[0] = 5;
         if (!electricalA.Calculate(codes, input, zero, zero) || !electricalA.IsWire(1)
-            || !preA.Calculate(electricalA, near, slopes) || preA.WirePoints(1) == 0 || preA.WireSource(1) != 5)
+            || !preA.Calculate(electricalA, geometry) || preA.WirePoints(1) == 0 || preA.WireSource(1) != 5)
             throw new AssertionError("wire shape and external seed");
         codes[0] = 0; codes[1] = 0;
         if (!electricalA.Calculate(codes, input, zero, zero) || electricalA.Connects(0, 2)
             || electricalA.WeakAt(0, 2) != 0 || electricalA.StrongAt(0, 2) != 0
-            || !preA.Calculate(electricalA, near, slopes) || preA.WirePoints(1) != 0 || preA.WireSource(1) != 0)
+            || !preA.Calculate(electricalA, geometry) || preA.WirePoints(1) != 0 || preA.WireSource(1) != 0)
             throw new AssertionError("stale electrical or wire columns");
     }
 
+    private static void geometryOwnership() {
+        var a = new BoardGeometry();
+        var b = new BoardGeometry();
+        int[] indices = {1, 3, 18};
+        if (!a.Replace(4, indices) || a.Count() != 3 || a.Above(0, 2) != 2 || a.Below(2, 3) != 0
+            || a.Rank(18) != 2 || a.Rank(2) != -1)
+            throw new AssertionError("sparse slope through air");
+        indices[0] = 0;
+        if (a.Index(0) != 1 || a.Rank(1) != 0) throw new AssertionError("borrowed geometry aliased");
+        if (a.Replace(3, new int[] {1}) || a.Replace(4, new int[] {1, 1})
+            || a.Replace(4, new int[] {2, 64}) || a.Count() != 3 || a.Index(0) != 1 || a.Above(0, 2) != 2)
+            throw new AssertionError("invalid replacement changed geometry");
+        if (!b.Replace(4, new int[] {0, 1}) || b.Neighbor(0, 2) != 1
+            || !a.Replace(4, new int[] {3, 4}) || a.Neighbor(0, 2) != -1 || b.Neighbor(0, 2) != 1
+            || a.Count() != 2 || a.Rank(18) != -1 || a.Above(0, 2) != -1)
+            throw new AssertionError("geometry independence, resize or wrap failure");
+    }
+
     public static void main(String[] args) throws Exception {
+        geometryOwnership();
         receptionOwnership();
         System.out.printf("%d native cell-state cases: exact kind, connection and directional emissions%n", cells(args[0]));
         phases(args[1]);

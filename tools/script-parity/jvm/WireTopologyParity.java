@@ -8,6 +8,8 @@ import java.util.Arrays;
 import vlsi.parity.WirePropagationScript.WirePropagation;
 import vlsi.parity.WirePropagationScript.WireWorkspace;
 import vlsi.parity.WireTopologyScript.WireTopology;
+import vlsi.parity.WireTopologyScript.BoardGeometry;
+import vlsi.parity.WireTopologyScript.CellElectrical;
 
 /** Compare native and JVM topology, then run the same source levels through the JVM workspace. */
 public final class WireTopologyParity {
@@ -34,7 +36,16 @@ public final class WireTopologyParity {
             int size = data.getInt(), cellCount = data.getInt(), expectedLength = data.getInt();
             int[] cells = array(data, cellCount), kinds = array(data, cellCount);
             int[] expected = array(data, expectedLength);
-            int[] actual = WireTopology.BuildTopology(size, cells, kinds);
+            var geometry = new BoardGeometry();
+            if (!geometry.Replace(size, cells)) throw new AssertionError("rejected native geometry");
+            var electrical = new CellElectrical(cellCount);
+            int[] codes = new int[cellCount], zero = new int[cellCount];
+            for (int i = 0; i < cellCount; i++) {
+                if (kinds[i] != 1 && kinds[i] != 2) throw new AssertionError("bad native kind");
+                codes[i] = kinds[i] == 1 ? 3 : 1;
+            }
+            if (!electrical.Calculate(codes, zero, zero, zero)) throw new AssertionError("rejected native cells");
+            int[] actual = WireTopology.BuildTopology(geometry, electrical);
             equal(expected, actual, "native topology " + cases);
             int wires = actual[0], edges = actual[1];
             wireCount += wires;

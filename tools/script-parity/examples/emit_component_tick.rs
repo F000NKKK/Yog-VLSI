@@ -36,8 +36,8 @@ fn main() {
             include_str!("../../../src/Simulation/FaceDirection.ys"),
         ),
         (
-            "NeighborhoodLayout.ys",
-            include_str!("../../../src/Simulation/NeighborhoodLayout.ys"),
+            "BoardGeometry.ys",
+            include_str!("../../../src/Simulation/Models/BoardGeometry.ys"),
         ),
         (
             "PowerBeforeWire.ys",

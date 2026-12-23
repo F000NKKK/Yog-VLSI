@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import vlsi.parity.RedstoneWorkspaceScript.RedstoneWorkspace;
 import vlsi.parity.ComponentTickScript.ComponentTick;
+import vlsi.parity.BoardGeometryScript.BoardGeometry;
 import vlsi.parity.CellElectricalScript.CellElectrical;
 import vlsi.parity.PowerBeforeWireScript.PowerBeforeWire;
 import vlsi.parity.PowerReceptionScript.PowerReception;
@@ -97,17 +98,16 @@ public final class ComponentTickParity {
         // in rank order, fed by the source at rank two.
         int[] codes = {12 + 2 * 256, 7, 9 + 256 + 3 * 512};
         int[] powers = {0, 0, 15}, zero = new int[3];
-        int[] near = {-1,-1,1,-1,-1,-1, -1,-1,2,0,-1,-1, -1,-1,-1,1,-1,-1};
-        int[] slopes = new int[24];
-        Arrays.fill(slopes, -1);
+        var geometry = new BoardGeometry();
+        if (!geometry.Replace(4, new int[] {0, 1, 2})) throw new AssertionError("fixture geometry");
         var electrical = new CellElectrical(3);
         var before = new PowerBeforeWire(3);
         var reception = new PowerReception(3);
         var phase = new ComponentTick(3);
         if (!electrical.Calculate(codes, powers, zero, zero)
-            || !before.Calculate(electrical, near, slopes)
-            || !reception.Calculate(electrical, near, before, powers)
-            || !phase.Calculate(codes, powers, zero, zero, electrical, near, before, reception, 2))
+            || !before.Calculate(electrical, geometry)
+            || !reception.Calculate(electrical, geometry, before, powers)
+            || !phase.Calculate(codes, powers, zero, zero, electrical, geometry, before, reception, 2))
             throw new AssertionError("synchronous phase rejected input");
         int fingerprint = (7 * -1640531527) ^ (15 * 16777216);
         if (phase.NextPower(0) != 15 || phase.NextPower(1) != 15 || phase.NextWatched(0) != fingerprint
@@ -115,16 +115,16 @@ public final class ComponentTickParity {
             throw new AssertionError("observer must see all reader results without mutating input");
 
         var other = new ComponentTick(3);
-        if (!electrical.Calculate(codes, zero, zero, zero) || !before.Calculate(electrical, near, slopes)
-            || !reception.Calculate(electrical, near, before, zero)
-            || !other.Calculate(codes, zero, zero, zero, electrical, near, before, reception, 1)
+        if (!electrical.Calculate(codes, zero, zero, zero) || !before.Calculate(electrical, geometry)
+            || !reception.Calculate(electrical, geometry, before, zero)
+            || !other.Calculate(codes, zero, zero, zero, electrical, geometry, before, reception, 1)
             || other.NextPower(0) != 0 || other.NextPower(1) != 0
             || phase.NextPower(0) != 15 || phase.NextPower(1) != 15)
             throw new AssertionError("staging shared across boards");
-        if (phase.Calculate(codes, zero, zero, new int[0], electrical, near, before, reception, 2)
+        if (phase.Calculate(codes, zero, zero, new int[0], electrical, geometry, before, reception, 2)
             || phase.NextPower(0) != 15 || phase.NextWatched(0) != fingerprint)
             throw new AssertionError("malformed input modified staged state");
-        if (!phase.Calculate(codes, zero, zero, zero, electrical, near, before, reception, 1)
+        if (!phase.Calculate(codes, zero, zero, zero, electrical, geometry, before, reception, 1)
             || phase.NextPower(0) != 0 || phase.NextPower(1) != 0)
             throw new AssertionError("stale staged state survived next tick");
     }

@@ -1,5 +1,15 @@
 fn main() {
-    let source = include_str!("../../../src/Simulation/WireTopology.ys");
+    let source = concat!(
+        include_str!("../../../src/Simulation/WireTopology.ys"),
+        "\n",
+        include_str!("../../../src/Simulation/Models/BoardGeometry.ys"),
+        "\n",
+        include_str!("../../../src/Simulation/Systems/CellElectrical.ys"),
+        "\n",
+        include_str!("../../../src/Simulation/BlockCode.ys"),
+        "\n",
+        include_str!("../../../src/Simulation/FaceDirection.ys")
+    );
     let checked = yog_script_analyze::check("WireTopology.ys", source);
     assert!(checked.problems.is_empty(), "{:#?}", checked.problems);
     let java = yog_script_java::compile("WireTopology.ys", source, &checked, "vlsi.parity")

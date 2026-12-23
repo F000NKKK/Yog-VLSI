@@ -1,116 +1,17 @@
-// Build actual-wire CSR from a sparse, sorted set of active cell indices.
-// Kind 1 = wire, kind 2 = solid. All other cells act as non-solid space.
-// This pass runs on topology changes, not for each propagation tick.
+// Build actual-wire CSR from the board's existing sparse geometry.
+// This pass runs only on topology replacement, not on each propagation tick.
 public class WireTopology {
-    public static i32 Find(in i32[] cells, i32 index) {
-        let count = cells.Length;
-        let mut low = 0;
-        let mut high = count;
-        while (low < high) {
-            let mid = low + (high - low) / 2;
-            if (cells[mid] < index) { low = mid + 1; }
-            else { high = mid; }
-        }
-        return low < count && cells[low] == index ? low : -1;
-    }
-
-    public static i32 LayerLength(i32 size) {
-        if (size <= 0) { return 0; }
-        let mut dimension = size;
-        while (dimension > 1 && dimension % 2 == 0) { dimension /= 2; }
-        if (dimension != 1 || size > 2147483647 / size / size) { return 0; }
-        return size * size;
-    }
-
-    public static bool ValidIndices(in i32[] cells, i32 volume) {
-        let count = cells.Length;
-        for (let mut i = 0; i < count; i += 1) {
-            if (cells[i] < 0 || cells[i] >= volume || (i > 0 && cells[i] <= cells[i - 1])) { return false; }
-        }
-        return true;
-    }
-
-    // Canonical packed coordinates shared by CSR and the six-face geometry.
-    // -1 means outside the board, not an absent cell inside the board.
-    public static i32 AdjacentIndex(i32 index, i32 direction, i32 size, i32 layer) {
-        if (index < 0) { return -1; }
-        let x = index % size;
-        let z = (index / size) % size;
-        let y = index / layer;
-        if (direction == 0 && z > 0) { return index - size; }
-        if (direction == 1 && z + 1 < size) { return index + size; }
-        if (direction == 2 && x + 1 < size) { return index + 1; }
-        if (direction == 3 && x > 0) { return index - 1; }
-        if (direction == 4 && y + 1 < size) { return index + layer; }
-        if (direction == 5 && y > 0) { return index - layer; }
-        return -1;
-    }
-
-    // All active cells, not only wires/solids. First n*6 direct neighbor
-    // ranks; then n*8 step ranks (north/south/east/west up, then down).
-    // A slope may traverse air beside the wire; geometric indices are
-    // kept until both offsets have been applied. No size-cubed allocation.
-    public static i32[] BuildNeighborhood(i32 size, in i32[] cells) {
-        let layer = WireTopology.LayerLength(size);
-        let count = cells.Length;
-        if (layer == 0 || count > 2147483647 / 14 || !WireTopology.ValidIndices(in cells, layer * size)) {
-            return new i32[0];
-        }
-        let mut result = new i32[count * 14];
-        for (let mut i = 0; i < count; i += 1) {
-            let index = cells[i];
-            for (let mut direction = 0; direction < 6; direction += 1) {
-                let neighbor = WireTopology.AdjacentIndex(index, direction, size, layer);
-                result[i * 6 + direction] = neighbor < 0 ? -1 : WireTopology.Find(in cells, neighbor);
-                if (direction < 4) {
-                    let up = WireTopology.AdjacentIndex(neighbor, 4, size, layer);
-                    let down = WireTopology.AdjacentIndex(neighbor, 5, size, layer);
-                    result[count * 6 + i * 8 + direction] = up < 0 ? -1 : WireTopology.Find(in cells, up);
-                    result[count * 6 + i * 8 + 4 + direction] = down < 0 ? -1 : WireTopology.Find(in cells, down);
-                }
-            }
-        }
-        return result;
-    }
-
-    public static i32 Kind(in i32[] cells, in i32[] kinds, i32 index) {
-        let found = WireTopology.Find(in cells, index);
-        return found < 0 ? 0 : kinds[found];
-    }
-
-    // Dense index of the actual linked wire, or -1. The native direction
-    // order is north, south, east, west; bounds are checked before adding.
-    public static i32 Link(in i32[] cells, in i32[] kinds, in i32[] ranks,
-                    i32 side, i32 y, i32 size, i32 layer, bool openAbove) {
-        let found = WireTopology.Find(in cells, side);
-        let kind = found < 0 ? 0 : kinds[found];
-        if (kind == 1) { return ranks[found]; }
-        if (kind == 2) {
-            if (!openAbove || y + 1 == size) { return -1; }
-            let up = WireTopology.Find(in cells, side + layer);
-            return up >= 0 ? ranks[up] : -1;
-        }
-        if (y == 0) { return -1; }
-        let down = WireTopology.Find(in cells, side - layer);
-        return down >= 0 ? ranks[down] : -1;
-    }
-
-    // Packed result for comparison: number of wires, number of edges,
-    // sorted wire indices, offsets (n+1), then dense neighbor ranks.
-    // Empty valid graph is [0,0,0]; malformed inputs return [].
-    public static i32[] BuildTopology(i32 size, in i32[] cells, in i32[] kinds) {
-        let layer = WireTopology.LayerLength(size);
-        if (layer == 0 || cells.Length != kinds.Length || !WireTopology.ValidIndices(in cells, layer * size)) { return new i32[0]; }
-        let count = cells.Length;
+    // Packed graph remains the boundary consumed by WireWorkspace until
+    // the CSR ownership migration; native fixtures use the same format.
+    public static i32[] BuildTopology(in BoardGeometry geometry, in CellElectrical electrical) {
+        let count = geometry.Count();
+        if (electrical.Count() != count) { return new i32[0]; }
         let mut wireCount = 0;
         let mut ranks = new i32[count];
         for (let mut i = 0; i < count; i += 1) {
-            if (kinds[i] != 1 && kinds[i] != 2) { return new i32[0]; }
             ranks[i] = -1;
-            if (kinds[i] == 1) { ranks[i] = wireCount; wireCount += 1; }
+            if (electrical.IsWire(i)) { ranks[i] = wireCount; wireCount += 1; }
         }
-        // Each wire can have at most four edges. Reject only a length
-        // which cannot fit the JVM array index type, not a board-size cap.
         if (wireCount > (2147483647 - 3) / 6) { return new i32[0]; }
         let mut wireIds = new i32[wireCount];
         let mut offsets = new i32[wireCount + 1];
@@ -119,18 +20,24 @@ public class WireTopology {
         for (let mut i = 0; i < count; i += 1) {
             if (ranks[i] < 0) { continue; }
             let rank = ranks[i];
-            let index = cells[i];
-            wireIds[rank] = index;
-            let y = index / layer;
-            let openAbove = y + 1 == size || WireTopology.Kind(in cells, in kinds, index + layer) != 2;
-            for (let mut d = 0; d < 4; d += 1) {
-                let side = WireTopology.AdjacentIndex(index, d, size, layer);
-                if (side >= 0) {
-                    let linked = WireTopology.Link(in cells, in kinds, in ranks, side, y, size, layer, openAbove);
-                    if (linked >= 0) {
-                        links[edgeCount] = linked;
-                        edgeCount += 1;
+            wireIds[rank] = geometry.Index(i);
+            let openAbove = !electrical.IsSolid(geometry.Neighbor(i, FaceDirection.Up));
+            for (let mut d = 0; d < FaceDirection.HorizontalCount; d += 1) {
+                let side = geometry.Neighbor(i, d);
+                let mut linked = -1;
+                if (electrical.IsWire(side)) { linked = ranks[side]; }
+                else if (electrical.IsSolid(side)) {
+                    if (openAbove) {
+                        let up = geometry.Above(i, d);
+                        if (up >= 0) { linked = ranks[up]; }
                     }
+                } else {
+                    let down = geometry.Below(i, d);
+                    if (down >= 0) { linked = ranks[down]; }
+                }
+                if (linked >= 0) {
+                    links[edgeCount] = linked;
+                    edgeCount += 1;
                 }
             }
             offsets[rank + 1] = edgeCount;

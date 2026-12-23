@@ -9,7 +9,7 @@ const SCRIPT: &str = concat!(
     "\n",
     include_str!("../../../src/Simulation/FaceDirection.ys"),
     "\n",
-    include_str!("../../../src/Simulation/NeighborhoodLayout.ys"),
+    include_str!("../../../src/Simulation/Models/BoardGeometry.ys"),
     "\n",
     include_str!("../../../src/Simulation/Systems/PowerBeforeWire.ys"),
     "\n",
@@ -33,12 +33,14 @@ i32[] Electrical(in i32[] codes, in i32[] powers, in i32[] ports, in i32[] watch
     }
     return result;
 }
-i32[] BeforeWire(in i32[] codes, in i32[] inputPowers, in i32[] ports, in i32[] watched, in i32[] near, in i32[] slopes) {
+i32[] BeforeWire(in i32[] codes, in i32[] inputPowers, in i32[] ports, in i32[] watched, in i32[] indices) {
     let count = codes.Length;
     let mut electrical = new CellElectrical(count);
     if (!electrical.Calculate(in codes, in inputPowers, in ports, in watched)) { return new i32[0]; }
+    let mut geometry = new BoardGeometry();
+    if (!geometry.Replace(4, in indices)) { return new i32[0]; }
     let mut phase = new PowerBeforeWire(count);
-    if (!phase.Calculate(in electrical, in near, in slopes)) { return new i32[0]; }
+    if (!phase.Calculate(in electrical, in geometry)) { return new i32[0]; }
     let mut result = new i32[count * 3];
     for (let mut i = 0; i < count; i += 1) {
         result[i * 3] = phase.WirePoints(i);
@@ -47,13 +49,15 @@ i32[] BeforeWire(in i32[] codes, in i32[] inputPowers, in i32[] ports, in i32[] 
     }
     return result;
 }
-i32[] ReceptionFixture(in i32[] codes, in i32[] inputPowers, in i32[] ports, in i32[] watched, in i32[] near, in i32[] slopes, in i32[] powers) {
+i32[] ReceptionFixture(in i32[] codes, in i32[] inputPowers, in i32[] ports, in i32[] watched, in i32[] indices, in i32[] powers) {
     let mut electrical = new CellElectrical(codes.Length);
     if (!electrical.Calculate(in codes, in inputPowers, in ports, in watched)) { return new i32[0]; }
+    let mut geometry = new BoardGeometry();
+    if (!geometry.Replace(4, in indices)) { return new i32[0]; }
     let mut before = new PowerBeforeWire(powers.Length);
-    if (!before.Calculate(in electrical, in near, in slopes)) { return new i32[0]; }
+    if (!before.Calculate(in electrical, in geometry)) { return new i32[0]; }
     let mut phase = new PowerReception(powers.Length);
-    if (!phase.Calculate(in electrical, in near, in before, in powers)) { return new i32[0]; }
+    if (!phase.Calculate(in electrical, in geometry, in before, in powers)) { return new i32[0]; }
     // Only the test fixture flattens the typed columns for the old oracle.
     let mut result = new i32[powers.Length * 2];
     for (let mut i = 0; i < powers.Length; i += 1) {
@@ -109,27 +113,13 @@ fn directional_emissions_and_cell_flags() {
 fn source_wire_solid_and_received_faces() {
     let codes = [9 + 256 + 2 * 512, 3, 1];
     let input = [15, 0, 0];
-    let near = [
-        -1, -1, 1, -1, -1, -1, -1, -1, 2, 0, -1, -1, -1, -1, -1, 1, -1, -1,
-    ];
-    let slopes = [-1; 24];
-    let before = invoke(
-        "BeforeWire",
-        &[&codes, &input, &[0; 3], &[0; 3], &near, &slopes],
-    );
+    let indices = [0, 1, 2];
+    let before = invoke("BeforeWire", &[&codes, &input, &[0; 3], &[0; 3], &indices]);
     assert_eq!(before, [0, 0, 0, 44, 0, 15, 0, 0, 0]);
     assert_eq!(
         invoke(
             "ReceptionFixture",
-            &[
-                &codes,
-                &input,
-                &[0; 3],
-                &[0; 3],
-                &near,
-                &slopes,
-                &[0, 15, 0]
-            ]
+            &[&codes, &input, &[0; 3], &[0; 3], &indices, &[0, 15, 0]]
         ),
         [0, 15, 0, 15, 15, 15]
     );
@@ -139,12 +129,8 @@ fn source_wire_solid_and_received_faces() {
 fn malformed_arrays_are_rejected() {
     assert!(invoke("Electrical", &[&[1], &[], &[0], &[0]]).is_empty());
     assert!(invoke("Electrical", &[&[3], &[16], &[0], &[0]]).is_empty());
-    assert!(invoke("BeforeWire", &[&[1], &[0], &[0], &[0], &[], &[]]).is_empty());
-    assert!(invoke(
-        "ReceptionFixture",
-        &[&[1], &[0], &[0], &[0], &[], &[], &[0]]
-    )
-    .is_empty());
+    assert!(invoke("BeforeWire", &[&[1], &[0], &[0], &[0], &[]]).is_empty());
+    assert!(invoke("ReceptionFixture", &[&[1], &[0], &[0], &[0], &[], &[0]]).is_empty());
 }
 
 #[test]
@@ -166,7 +152,7 @@ fn component_tick_codegen_has_no_native_or_ref_calls() {
         "\n",
         include_str!("../../../src/Simulation/FaceDirection.ys"),
         "\n",
-        include_str!("../../../src/Simulation/NeighborhoodLayout.ys"),
+        include_str!("../../../src/Simulation/Models/BoardGeometry.ys"),
         "\n",
         include_str!("../../../src/Simulation/Systems/PowerBeforeWire.ys"),
         "\n",

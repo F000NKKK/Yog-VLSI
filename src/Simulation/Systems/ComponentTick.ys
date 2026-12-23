@@ -23,11 +23,11 @@ public sealed class ComponentTick {
     public readonly i32 NextWatched(i32 rank) => this._nextWatched[rank];
 
     public bool Calculate(in i32[] codes, in i32[] powers, in i32[] timers, in i32[] watched,
-        in CellElectrical electrical, in i32[] near, in PowerBeforeWire before, in PowerReception reception, i32 tick) {
+        in CellElectrical electrical, in BoardGeometry geometry, in PowerBeforeWire before, in PowerReception reception, i32 tick) {
         let count = this._readerPower.Length;
         if (count > 2147483647 / 6 || codes.Length != count || powers.Length != count
             || timers.Length != count || watched.Length != count || electrical.Count() != count
-            || near.Length != NeighborhoodLayout.DirectLength(count) || before.Count() != count || reception.Count() != count) {
+            || geometry.Count() != count || before.Count() != count || reception.Count() != count) {
             return false;
         }
         // Every reader sees the same electrical result; only then begin
@@ -48,28 +48,28 @@ public sealed class ComponentTick {
             let mut seen = watched[i];
             if (kind == BlockCode.Torch) {
                 let attach = BlockCode.AttachedFace(code);
-                let supportPower = reception.Input(in electrical, in near, in before, in this._readerPower, i, attach);
+                let supportPower = reception.Input(in electrical, in geometry, in before, in this._readerPower, i, attach);
                 let lit = supportPower == 0;
                 code = BlockCode.TorchState(attach, lit);
                 power = lit ? 15 : 0;
             } else if (kind == BlockCode.Repeater) {
                 let facing = BlockCode.RepeaterFace(code);
                 let sideFace = FaceDirection.FirstSide(facing);
-                let locked = this.IsLocking(in codes, in electrical, in near, i, sideFace)
-                    || this.IsLocking(in codes, in electrical, in near, i, sideFace + 1);
-                let input = !locked && reception.Input(in electrical, in near, in before, in this._readerPower, i, facing) > 0;
+                let locked = this.IsLocking(in codes, in electrical, in geometry, i, sideFace)
+                    || this.IsLocking(in codes, in electrical, in geometry, i, sideFace + 1);
+                let input = !locked && reception.Input(in electrical, in geometry, in before, in this._readerPower, i, facing) > 0;
                 this._repeater.Evaluate(power, timer, BlockCode.RepeaterDelay(code), input, locked);
                 power = this._repeater.Power;
                 timer = this._repeater.Timer;
             } else if (kind == BlockCode.Comparator) {
                 let facing = BlockCode.AttachedFace(code);
                 let sideFace = FaceDirection.FirstSide(facing);
-                let back = reception.Input(in electrical, in near, in before, in this._readerPower, i, facing);
-                let first = this.SidePower(in codes, in electrical, in near, i, sideFace);
-                let second = this.SidePower(in codes, in electrical, in near, i, sideFace + 1);
+                let back = reception.Input(in electrical, in geometry, in before, in this._readerPower, i, facing);
+                let first = this.SidePower(in codes, in electrical, in geometry, i, sideFace);
+                let second = this.SidePower(in codes, in electrical, in geometry, i, sideFace + 1);
                 power = this.ComparatorOutput(back, Math.Max(first, second), BlockCode.Flag(code));
             } else if (kind == BlockCode.Observer) {
-                let neighbor = NeighborhoodLayout.Neighbor(in near, i, BlockCode.Face(code));
+                let neighbor = geometry.Neighbor(i, BlockCode.Face(code));
                 let looks = neighbor < 0 ? 0 : this.ObservedFingerprint(codes[neighbor], this._readerPower[neighbor]);
                 power = seen != looks && tick > 1 && power == 0 ? 15 : 0;
                 seen = looks;
@@ -82,8 +82,8 @@ public sealed class ComponentTick {
         return true;
     }
 
-    private readonly i32 SidePower(in i32[] codes, in CellElectrical electrical, in i32[] near, i32 index, i32 direction) {
-        let neighbor = NeighborhoodLayout.Neighbor(in near, index, direction);
+    private readonly i32 SidePower(in i32[] codes, in CellElectrical electrical, in BoardGeometry geometry, i32 index, i32 direction) {
+        let neighbor = geometry.Neighbor(index, direction);
         if (neighbor < 0) { return 0; }
         let kind = BlockCode.Kind(codes[neighbor]);
         if (kind == BlockCode.Wire) { return this._readerPower[neighbor]; }
@@ -92,8 +92,8 @@ public sealed class ComponentTick {
         return 0;
     }
 
-    private readonly bool IsLocking(in i32[] codes, in CellElectrical electrical, in i32[] near, i32 index, i32 direction) {
-        let neighbor = NeighborhoodLayout.Neighbor(in near, index, direction);
+    private readonly bool IsLocking(in i32[] codes, in CellElectrical electrical, in BoardGeometry geometry, i32 index, i32 direction) {
+        let neighbor = geometry.Neighbor(index, direction);
         if (neighbor < 0) { return false; }
         let kind = BlockCode.Kind(codes[neighbor]);
         return (kind == BlockCode.Repeater || kind == BlockCode.Comparator) && electrical.WeakAt(neighbor, FaceDirection.Opposite(direction)) > 0;

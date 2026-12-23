@@ -14,11 +14,11 @@ public sealed class PowerReception {
     public readonly i32 SolidWeak(i32 rank) => this._solidWeak[rank];
     public readonly i32 Received(i32 rank) => this._received[rank];
 
-    public bool Calculate(in CellElectrical electrical, in i32[] neighbors, in PowerBeforeWire before, in i32[] powers) {
+    public bool Calculate(in CellElectrical electrical, in BoardGeometry geometry, in PowerBeforeWire before, in i32[] powers) {
         let count = this._received.Length;
         if (powers.Length != count || count > 2147483647 / 6
             || electrical.Count() != count
-            || neighbors.Length != NeighborhoodLayout.DirectLength(count)
+            || geometry.Count() != count
             || before.Count() != count) {
             return false;
         }
@@ -26,21 +26,21 @@ public sealed class PowerReception {
         // Overwrite non-solids too: the previous tick's data never survives.
         for (let mut rank = 0; rank < count; rank += 1) {
             let power = electrical.IsSolid(rank)
-                ? this.SolidPower(rank, in electrical, in neighbors, in before, in powers) : 0;
+                ? this.SolidPower(rank, in electrical, in geometry, in before, in powers) : 0;
             this._solidWeak[rank] = power;
         }
         for (let mut rank = 0; rank < count; rank += 1) {
-            let power = this.ReceivedPower(rank, in electrical, in neighbors, in before, in powers);
+            let power = this.ReceivedPower(rank, in electrical, in geometry, in before, in powers);
             this._received[rank] = power;
         }
         return true;
     }
 
-    private readonly i32 SolidPower(i32 rank, in CellElectrical electrical, in i32[] neighbors,
+    private readonly i32 SolidPower(i32 rank, in CellElectrical electrical, in BoardGeometry geometry,
         in PowerBeforeWire before, in i32[] powers) {
         let mut strongest = before.SolidStrong(rank);
         for (let mut face = 0; face < FaceDirection.Count; face += 1) {
-            let neighbor = NeighborhoodLayout.Neighbor(in neighbors, rank, face);
+            let neighbor = geometry.Neighbor(rank, face);
             if (!electrical.IsWire(neighbor)) { continue; }
             let power = this.WirePower(neighbor, face, in before, in powers);
             if (power > strongest) { strongest = power; }
@@ -48,11 +48,11 @@ public sealed class PowerReception {
         return strongest;
     }
 
-    private readonly i32 ReceivedPower(i32 rank, in CellElectrical electrical, in i32[] neighbors,
+    private readonly i32 ReceivedPower(i32 rank, in CellElectrical electrical, in BoardGeometry geometry,
         in PowerBeforeWire before, in i32[] powers) {
         let mut strongest = 0;
         for (let mut face = 0; face < FaceDirection.Count; face += 1) {
-            let power = this.Input(in electrical, in neighbors, in before, in powers, rank, face);
+            let power = this.Input(in electrical, in geometry, in before, in powers, rank, face);
             if (power > strongest) { strongest = power; }
         }
         return strongest;
@@ -61,9 +61,9 @@ public sealed class PowerReception {
     // Directional input of a reader, shared by the reception phase and
     // synchronous component rules. The current wire levels are supplied
     // by the workspace; no input arrays are retained or exposed.
-    public readonly i32 Input(in CellElectrical electrical, in i32[] neighbors, in PowerBeforeWire before,
+    public readonly i32 Input(in CellElectrical electrical, in BoardGeometry geometry, in PowerBeforeWire before,
         in i32[] powers, i32 rank, i32 face) {
-        let neighbor = NeighborhoodLayout.Neighbor(in neighbors, rank, face);
+        let neighbor = geometry.Neighbor(rank, face);
         if (neighbor < 0) { return 0; }
         if (electrical.IsWire(neighbor)) {
             return this.WirePower(neighbor, face, in before, in powers);

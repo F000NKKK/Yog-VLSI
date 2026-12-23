@@ -4,8 +4,45 @@ use yog_script_run::{Interp, Program, Value};
 
 const SCRIPT: &str = concat!(
     include_str!("../../../src/Simulation/WireTopology.ys"),
-    "\ni32[] BuildTopology(i32 size, in i32[] cells, in i32[] kinds) => WireTopology.BuildTopology(size, in cells, in kinds);",
-    "\ni32[] BuildNeighborhood(i32 size, in i32[] cells) => WireTopology.BuildNeighborhood(size, in cells);"
+    "\n",
+    include_str!("../../../src/Simulation/Models/BoardGeometry.ys"),
+    "\n",
+    include_str!("../../../src/Simulation/Systems/CellElectrical.ys"),
+    "\n",
+    include_str!("../../../src/Simulation/BlockCode.ys"),
+    "\n",
+    include_str!("../../../src/Simulation/FaceDirection.ys"),
+    r#"
+i32[] BuildTopology(i32 size, in i32[] cells, in i32[] kinds) {
+    let count = cells.Length;
+    if (kinds.Length != count) { return new i32[0]; }
+    let mut geometry = new BoardGeometry();
+    if (!geometry.Replace(size, in cells)) { return new i32[0]; }
+    let mut codes = new i32[count];
+    let zero = new i32[count];
+    for (let mut i = 0; i < count; i += 1) {
+        if (kinds[i] != 1 && kinds[i] != 2) { return new i32[0]; }
+        codes[i] = kinds[i] == 1 ? BlockCode.Wire : BlockCode.Solid;
+    }
+    let mut electrical = new CellElectrical(count);
+    if (!electrical.Calculate(in codes, in zero, in zero, in zero)) { return new i32[0]; }
+    return WireTopology.BuildTopology(in geometry, in electrical);
+}
+i32[] BuildNeighborhood(i32 size, in i32[] cells) {
+    let mut geometry = new BoardGeometry();
+    if (!geometry.Replace(size, in cells)) { return new i32[0]; }
+    let count = geometry.Count();
+    let mut result = new i32[count * 14];
+    for (let mut i = 0; i < count; i += 1) {
+        for (let mut d = 0; d < 6; d += 1) { result[i * 6 + d] = geometry.Neighbor(i, d); }
+        for (let mut d = 0; d < 4; d += 1) {
+            result[count * 6 + i * 8 + d] = geometry.Above(i, d);
+            result[count * 6 + i * 8 + 4 + d] = geometry.Below(i, d);
+        }
+    }
+    return result;
+}
+"#
 );
 
 fn run(name: &str, size: i64, cells: &[i64], kinds: Option<&[i64]>) -> Vec<i64> {
