@@ -15,9 +15,11 @@
 Базовая проверка без Minecraft: `bash tools/bench/host-baseline.sh` с
 Rust 1.100.0 и опубликованным CLI 0.60.0 в чистой рабочей копии. Она проверяет
 авторский Yog Script, запускает Rust unit-тесты и выполняет существующий
-Criterion VM benchmark. В CI сохраняются исходные логи, CPU/версия
-инструментов, фактический lockfile, Criterion JSON и peak RSS процесса
-для групп `vm_step` и `vm_load`. Компиляция не входит в измерение.
+Criterion VM benchmark. Замеры выполняются локально на одной машине:
+`benchmark-evidence/` содержит исходные логи, CPU/версию инструментов,
+фактический lockfile, Criterion JSON и peak RSS процесса для групп
+`vm_step` и `vm_load`. Компиляция не входит в измерение. CI запускает
+только проверку кода, тесты и короткий smoke harness без замеров времени.
 
 ## Границы переноса
 

@@ -1,4 +1,4 @@
-name: VLSI host tests and benchmarks
+name: VLSI host tests
 
 on:
   push:
@@ -10,15 +10,13 @@ on:
       - "resources/**"
       - "yog.toml"
       - "yog.lock"
-      - "tools/bench/**"
-      - ".github/workflows/benchmarks.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: vlsi-host-bench-${{ github.ref }}
+  group: vlsi-host-check-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -32,11 +30,9 @@ jobs:
           toolchain: "1.100.0"
       - name: Install exact published Yog CLI
         run: cargo install --locked --debug --version 0.60.0 yog-cli
-      - name: Run existing VLSI tests and Rust VM benchmarks
-        run: bash tools/bench/host-baseline.sh
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: vlsi-host-bench-${{ github.sha }}
-          path: benchmark-evidence/
-          if-no-files-found: warn
+      - name: Validate scripts and run Rust host tests
+        run: |
+          yog check
+          cargo test --manifest-path obj/Cargo.toml --locked --lib
+      - name: Smoke-test benchmark harness without timing
+        run: yog bench --test
