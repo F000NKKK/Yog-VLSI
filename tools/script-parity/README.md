@@ -106,3 +106,49 @@ measured speedup of an entire chip or Minecraft tick. The Java arrays are
 primitive `int[]`; the generated method calls the Java array length helper,
 not the native Yog service bus. SIMD and reusable workspace memory remain
 separate measurements.
+
+## Resident workspace
+
+`WireWorkspace` owns its validated CSR graph and its scratch arrays. Graph
+replacement copies the caller's topology once, initializes new state only
+on success and does not expose mutable levels. A pass borrows the sources,
+rejects invalid input without changing the last result and writes into its
+owned primitive arrays. `WireScratch.Propagate` is shared by the allocating
+and resident entry points; generated Java uses direct array access with no
+`Ref` wrapper or Yog native service call in the kernel. Use `Level` to read
+an individual level and `Snapshot` only when a detached copy is needed.
+
+The native fixture again checks 28 snapshots / 259,729 levels in **both**
+entry points; the resident workspace replaces topology only seven times.
+Extra JVM checks mutate the caller's old graph/source arrays, reject bad
+inputs, replace with smaller and empty graphs, verify independent ownership,
+and compare 256 seeded successive source updates with the allocating entry
+point. These checks run in the actual compiled Java backend output.
+
+After the parity command, measure the paired JVM paths on the same host:
+
+```sh
+bash tools/script-parity/run-wire-resident-local.sh /tmp/vlsi-wire-evidence
+```
+
+This alternates the order of the two JVM variants, with a 2-second warmup
+and three 2-second samples per variant and grid size, without running CI.
+Hot-loop allocation is measured by `com.sun.management.ThreadMXBean`, not
+estimated from array lengths. The allocating variant reads its resulting
+array; the resident variant reads the same level from its owned state.
+The benchmark does not include topology replacement or source array creation.
+
+Local result, AMD EPYC 9V45 + Temurin 21.0.13.1+2, 2026-12-23 (medians):
+
+| Active wires | Allocating µs | Resident µs | Allocating bytes/pass | Resident bytes/pass |
+|---:|---:|---:|---:|---:|
+| 112 | 0.933 | 0.686 | 1,520 | 0 |
+| 1,888 | 14.252 | 13.192 | 22,832 | 0 |
+| 30,464 | 147.617 | 97.125 | 365,744 | 0 |
+
+The allocating path in this test shares the refactored scratch core; it is
+not a replay of the preceding historical timing. The measured allocation
+savings and speedup concern this JVM propagation pass only, not topology
+edits, renderer, full VM state, GC pauses or Minecraft performance. There
+is no measured SIMD claim. The generated source and raw CSV are retained
+in the local evidence directory for this run.

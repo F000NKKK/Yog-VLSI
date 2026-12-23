@@ -137,4 +137,7 @@ fn generated_java_accepted_by_backend() {
     let generated = yog_script_java::compile("WirePropagation.ys", SCRIPT, &checked, "vlsi.parity")
         .unwrap_or_else(|problems| panic!("{problems:#?}"));
     assert!(generated.source.contains("SettleWire"));
+    assert!(generated.source.contains("WireWorkspace"));
+    assert!(!generated.source.contains("dev.yog.script.Ref<"));
+    assert!(!generated.source.contains("YogServices"));
 }
