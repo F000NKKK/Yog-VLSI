@@ -1,0 +1,6 @@
+// Authored domain mode; explicit discriminants match the native wire bridge.
+public enum PortMode : i32 {
+    Input = 0,
+    Output = 1,
+    Bidirectional = 2,
+}

@@ -12,6 +12,8 @@
 
 yog_api::ui_include!("ui/port");
 
+mod script;
+
 use std::collections::HashMap;
 use yog_api::sync::{LazyLock, Mutex};
 
@@ -76,7 +78,7 @@ pub fn write_label(dimension: &str, pos: BlockPos, label: &str) {
 }
 
 /// One port being edited.
-#[derive(Debug, Clone, Schema)]
+#[derive(Debug, Clone, PartialEq, Eq, Schema)]
 struct PortEdit {
     dimension: String,
     pos: (i32, i32, i32),
@@ -87,6 +89,68 @@ struct PortEdit {
     /// A Redstone Port's bus channel (0: on an analog cable).
     #[data(default)]
     channel: u16,
+}
+
+// The server remembers only the most recent opened target for each player.
+// Neither a script nor a legacy client may change an arbitrary position.
+static PENDING: LazyLock<Mutex<HashMap<String, PortEdit>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn mode_from_wire(mode: i32) -> Option<PortMode> {
+    match mode {
+        0 => Some(PortMode::Input),
+        1 => Some(PortMode::Output),
+        2 => Some(PortMode::Bidirectional),
+        _ => None,
+    }
+}
+
+impl PortEdit {
+    fn with_fields(&self, label: &str, mode: PortMode, channel: &str) -> Self {
+        let channel = if self.redstone {
+            channel
+                .trim()
+                .parse::<u16>()
+                .map_or(0, |c| c.min(cables::BUS_CHANNELS))
+        } else {
+            0
+        };
+        Self {
+            label: label.trim().to_string(),
+            mode,
+            channel,
+            ..self.clone()
+        }
+    }
+
+    fn same_target(&self, expected: &Self) -> bool {
+        self.dimension == expected.dimension
+            && self.pos == expected.pos
+            && self.redstone == expected.redstone
+    }
+
+    fn original_block(&self) -> &'static str {
+        if self.redstone {
+            Blocks::REDSTONE_PORT
+        } else {
+            block_for_dir(self.mode)
+        }
+    }
+}
+
+fn valid_fields(edit: &PortEdit) -> bool {
+    let label = edit.label.trim();
+    label.chars().count() <= 24
+        && !label.chars().any(char::is_control)
+        && if edit.redstone {
+            edit.mode != PortMode::Bidirectional && edit.channel <= cables::BUS_CHANNELS
+        } else {
+            edit.channel == 0
+        }
+}
+
+fn valid_submission(edit: &PortEdit, expected: &PortEdit, current_id: &str) -> bool {
+    edit.same_target(expected) && valid_fields(edit) && current_id == expected.original_block()
 }
 
 // ── The screen's view model ──────────────────────────────────────────────────
@@ -139,17 +203,7 @@ impl PortVm {
     }
     pub fn done(&mut self) {
         if let Some(edit) = &self.edit {
-            let channel = self
-                .channel
-                .trim()
-                .parse::<u16>()
-                .map_or(0, |c| c.min(cables::BUS_CHANNELS));
-            let out = PortEdit {
-                label: self.label.trim().to_string(),
-                mode: self.mode,
-                channel,
-                ..edit.clone()
-            };
+            let out = edit.with_fields(&self.label, self.mode, &self.channel);
             let bytes = yog_api::yog_data::to_bytes(&out);
             yog_api::event::net::send_to_server(CHANNEL, &bytes);
         }
@@ -163,6 +217,7 @@ impl PortVm {
 const STORE_KEY: &str = "port_labels";
 
 pub fn load() {
+    PENDING.lock().clear();
     let saved: Vec<((String, i32, i32, i32), String)> = crate::saved::load(STORE_KEY);
     *LABELS.lock() = saved.into_iter().collect();
 }
@@ -178,10 +233,13 @@ pub fn save() {
 
 pub fn setup(registry: &mut Registry) {
     let screen = register(registry);
+    script::setup(registry);
 
     // Server → client: open the screen on this port.
     registry.on_client_packet(CHANNEL, move |ev| {
-        if let Ok(edit) = yog_api::yog_data::read_bytes::<PortEdit>(&ev.payload) {
+        if let Ok(edit) = yog_api::yog_data::read_bytes::<PortEdit>(&ev.payload)
+            && !script::open_edit(&edit)
+        {
             screen.update(move |vm| vm.load(edit));
             open();
         }
@@ -192,12 +250,30 @@ pub fn setup(registry: &mut Registry) {
         let Ok(edit) = yog_api::yog_data::read_bytes::<PortEdit>(&ev.payload) else {
             return;
         };
+        let Some(expected) = PENDING.lock().get(&ev.player).cloned() else {
+            return;
+        };
+        // Reject forged targets before querying arbitrary world positions.
+        if !edit.same_target(&expected) || !valid_fields(&edit) {
+            return;
+        }
         let (x, y, z) = edit.pos;
         let pos = BlockPos { x, y, z };
         let Some(state) = yog_api::event::block::state(&edit.dimension, pos) else {
             return;
         };
         let id = state.split('[').next().unwrap_or(&state);
+        if !valid_submission(&edit, &expected, id) {
+            return;
+        }
+        // Consume only the validated pending edit, not a newer interaction.
+        {
+            let mut pending = PENDING.lock();
+            if pending.get(&ev.player) != Some(&expected) {
+                return;
+            }
+            pending.remove(&ev.player);
+        }
         if edit.redstone && id == Blocks::REDSTONE_PORT {
             let port = RedstonePort {
                 output: edit.mode == PortMode::Output,
@@ -209,6 +285,10 @@ pub fn setup(registry: &mut Registry) {
             write_label(&edit.dimension, pos, &edit.label);
             yog_api::event::block::set_state(&edit.dimension, pos, block_for_dir(edit.mode));
         }
+    });
+
+    registry.on::<yog_api::event::player::session::Leave, _>(|ev, _| {
+        PENDING.lock().remove(&ev.player_name);
     });
 
     // Right-click: edit it.
@@ -245,7 +325,11 @@ pub fn setup(registry: &mut Registry) {
             return true;
         };
         let bytes = yog_api::yog_data::to_bytes(&edit);
+        PENDING.lock().insert(e.player_name.clone(), edit.clone());
         yog_api::event::net::send_to_player(&e.player_name, CHANNEL, &bytes);
         false
     });
 }
+
+#[cfg(test)]
+mod tests;
