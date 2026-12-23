@@ -13,3 +13,7 @@ run.log
 build.log
 client.log
 run.log
+
+# Local and CI benchmark evidence
+/target/
+/benchmark-evidence/

@@ -1,0 +1,42 @@
+name: VLSI host tests and benchmarks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "benches/**"
+      - "content/**"
+      - "resources/**"
+      - "yog.toml"
+      - "yog.lock"
+      - "tools/bench/**"
+      - ".github/workflows/benchmarks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vlsi-host-bench-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.0"
+      - name: Install exact published Yog CLI
+        run: cargo install --locked --debug --version 0.60.0 yog-cli
+      - name: Run existing VLSI tests and Rust VM benchmarks
+        run: bash tools/bench/host-baseline.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: vlsi-host-bench-${{ github.sha }}
+          path: benchmark-evidence/
+          if-no-files-found: warn
