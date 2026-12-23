@@ -71,6 +71,14 @@ fn main() {
             "ResidentSimulationService.ys",
             include_str!("../../../src/Simulation/ResidentSimulationService.ys"),
         ),
+        (
+            "CellState.ys",
+            include_str!("../../../src/Simulation/Models/CellState.ys"),
+        ),
+        (
+            "CellColumns.ys",
+            include_str!("../../../src/Simulation/Models/CellColumns.ys"),
+        ),
     ];
     // Match the loader's actual per-file project compilation. Never concatenate
     // files: cross-file declarations and generated imports must work too.

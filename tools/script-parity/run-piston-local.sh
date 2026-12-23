@@ -10,8 +10,11 @@ mkdir -p "$work/generated/vlsi/parity" "$work/classes"
 yog check > "$work/yog-check.log" 2>&1
 VLSI_PISTON_FIXTURES="$work/native.bin" cargo test --locked --manifest-path obj/Cargo.toml \
     --lib vm::tests::piston_snapshots::export_native_piston_plans -- --ignored --exact | tee "$work/native.log"
+VLSI_PISTON_MOTION_FIXTURES="$work/native-motion.bin" cargo test --locked --manifest-path obj/Cargo.toml \
+    --lib vm::tests::piston_motion_snapshots::export_native_piston_motion -- --ignored --exact | tee "$work/native-motion.log"
 cargo run --locked --manifest-path tools/script-parity/Cargo.toml --example emit_pistons -- \
     "$work/generated/vlsi/parity"
 "$JAVA_HOME/bin/javac" -encoding UTF-8 -cp "$YOG_JAVA_API_JAR" \
-    -d "$work/classes" "$work/generated/vlsi/parity/"*.java tools/script-parity/jvm/PistonParity.java
+    -d "$work/classes" "$work/generated/vlsi/parity/"*.java tools/script-parity/jvm/{PistonParity,PistonMotionParity}.java
 "$JAVA_HOME/bin/java" -cp "$work/classes:$YOG_JAVA_API_JAR" vlsi.parity.PistonParity "$work/native.bin" | tee "$work/jvm.log"
+"$JAVA_HOME/bin/java" -cp "$work/classes:$YOG_JAVA_API_JAR" vlsi.parity.PistonMotionParity "$work/native-motion.bin" | tee "$work/motion-jvm.log"

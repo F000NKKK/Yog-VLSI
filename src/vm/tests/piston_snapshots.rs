@@ -74,7 +74,7 @@ fn straight(length: usize, tip: BlockType, facing: Facing) -> (RedstoneVM, u32, 
     (vm, piston, start)
 }
 
-fn straight_cases(facing: Facing, output: &mut impl Write) {
+fn straight_cases(facing: Facing, visit: &mut impl FnMut(&RedstoneVM, u32, Facing, u32)) {
     for length in [0, 1, 11, 12, 13] {
         for tip in [
             BlockType::Air,
@@ -82,12 +82,12 @@ fn straight_cases(facing: Facing, output: &mut impl Write) {
             BlockType::RedstoneWire,
         ] {
             let (vm, piston, start) = straight(length, tip, facing);
-            snapshot(&vm, start, facing, piston, output);
+            visit(&vm, start, facing, piston);
         }
     }
 }
 
-fn sticky_cases(facing: Facing, output: &mut impl Write) {
+fn sticky_cases(facing: Facing, visit: &mut impl FnMut(&RedstoneVM, u32, Facing, u32)) {
     for glue in [BlockType::Slime, BlockType::Honey] {
         for neighbor in blocks() {
             let (mut vm, piston) = base(facing);
@@ -100,7 +100,7 @@ fn sticky_cases(facing: Facing, output: &mut impl Write) {
                 let index = vm.at(start, side).expect("attachment");
                 place(&mut vm, index, neighbor);
             }
-            snapshot(&vm, start, facing, piston, output);
+            visit(&vm, start, facing, piston);
             // Sticky pull starts two cells away, leaving the former head empty.
             let (mut vm, piston) = base(facing);
             let head = vm.at(piston, facing).expect("head");
@@ -113,7 +113,7 @@ fn sticky_cases(facing: Facing, output: &mut impl Write) {
                 let index = vm.at(pulled, side).expect("attachment");
                 place(&mut vm, index, neighbor);
             }
-            snapshot(&vm, pulled, facing.opposite(), piston, output);
+            visit(&vm, pulled, facing.opposite(), piston);
         }
     }
 }
@@ -180,13 +180,13 @@ fn blocks() -> [BlockType; 29] {
     ]
 }
 
-fn boundary_cases(output: &mut impl Write) {
+fn boundary_cases(visit: &mut impl FnMut(&RedstoneVM, u32, Facing, u32)) {
     let mut vm = RedstoneVM::new(4);
     vm.set_block(0, 0, 0, BlockType::Solid);
     vm.set_block(3, 3, 3, BlockType::Slime);
     for corner in [vm.idx(0, 0, 0), vm.idx(3, 3, 3)] {
         for facing in Facing::ALL {
-            snapshot(&vm, corner, facing, vm.idx(1, 1, 1), output);
+            visit(&vm, corner, facing, vm.idx(1, 1, 1));
         }
     }
 }
@@ -198,7 +198,7 @@ fn random_word(seed: &mut u32) -> u32 {
     *seed
 }
 
-fn randomized_cases(output: &mut impl Write) {
+fn randomized_cases(visit: &mut impl FnMut(&RedstoneVM, u32, Facing, u32)) {
     let mut seed = 0x358c_e31f;
     let catalog = blocks();
     for case in 0..256 {
@@ -218,7 +218,7 @@ fn randomized_cases(output: &mut impl Write) {
         }
         let block = [BlockType::Solid, BlockType::Slime, BlockType::Honey][case % 3];
         place(&mut vm, start, block);
-        snapshot(&vm, start, facing, piston, output);
+        visit(&vm, start, facing, piston);
     }
 }
 
@@ -233,17 +233,21 @@ fn export_native_piston_plans() {
         .expect("new fixture file");
     let mut output = BufWriter::new(file);
     output.write_all(b"VPIS\x01\0\0\0").expect("header");
+    visit_cases(|vm, start, facing, piston| snapshot(vm, start, facing, piston, &mut output));
+    output.flush().expect("fixture output");
+}
+
+pub(super) fn visit_cases(mut visit: impl FnMut(&RedstoneVM, u32, Facing, u32)) {
     for facing in Facing::ALL {
-        straight_cases(facing, &mut output);
-        sticky_cases(facing, &mut output);
+        straight_cases(facing, &mut visit);
+        sticky_cases(facing, &mut visit);
         for block in blocks() {
             let (mut vm, piston) = base(facing);
             let start = vm.at(piston, facing).expect("front");
             place(&mut vm, start, block);
-            snapshot(&vm, start, facing, piston, &mut output);
+            visit(&vm, start, facing, piston);
         }
     }
-    boundary_cases(&mut output);
-    randomized_cases(&mut output);
-    output.flush().expect("fixture output");
+    boundary_cases(&mut visit);
+    randomized_cases(&mut visit);
 }

@@ -23,6 +23,30 @@ fn main() {
             "PistonMovementPlanner.ys",
             include_str!("../fixtures/Pistons/PistonMovementPlanner.ys"),
         ),
+        (
+            "CellState.ys",
+            include_str!("../../../src/Simulation/Models/CellState.ys"),
+        ),
+        (
+            "CellChange.ys",
+            include_str!("../fixtures/Pistons/Models/CellChange.ys"),
+        ),
+        (
+            "CellChanges.ys",
+            include_str!("../fixtures/Pistons/Models/CellChanges.ys"),
+        ),
+        (
+            "CellColumns.ys",
+            include_str!("../../../src/Simulation/Models/CellColumns.ys"),
+        ),
+        (
+            "CellBoard.ys",
+            include_str!("../fixtures/Pistons/Models/CellBoard.ys"),
+        ),
+        (
+            "PistonMotionSystem.ys",
+            include_str!("../fixtures/Pistons/Systems/PistonMotionSystem.ys"),
+        ),
     ];
     // Match the loader's actual per-file project compiler rather than
     // concatenating declarations and hiding cross-file failures.

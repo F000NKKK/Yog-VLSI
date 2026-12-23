@@ -14,20 +14,47 @@ const SCRIPT: &str = concat!(
     include_str!("../fixtures/Pistons/PushReaction.ys"),
     "\n",
     include_str!("../fixtures/Pistons/PistonMovementPlanner.ys"),
+    "\n",
+    include_str!("../../../src/Simulation/Models/CellState.ys"),
+    "\n",
+    include_str!("../fixtures/Pistons/Models/CellChange.ys"),
+    "\n",
+    include_str!("../fixtures/Pistons/Models/CellChanges.ys"),
+    "\n",
+    include_str!("../../../src/Simulation/Models/CellColumns.ys"),
+    "\n",
+    include_str!("../fixtures/Pistons/Models/CellBoard.ys"),
+    "\n",
+    include_str!("../fixtures/Pistons/Systems/PistonMotionSystem.ys"),
     r#"
 bool Smoke() {
-    let mut board = new BoardGeometry();
+    let mut board = new CellBoard();
     let mut planner = new PistonMovementPlanner();
     let mut cells = new i32[4];
     for (let mut i = 0; i < 4; i += 1) { cells[i] = i; }
-    if (!board.Replace(4, in cells)) { return false; }
-    let mut codes = new i32[4];
-    codes[0] = 18; codes[1] = 1; codes[2] = 1; codes[3] = 3;
-    if (!planner.Plan(in board, in codes, 1, FaceDirection.East, 0)) { return false; }
+    let mut state = new i32[32];
+    state[0] = 18; state[8] = 1; state[16] = 1; state[24] = 3;
+    if (!board.Initialize(4, in cells, in state)) { return false; }
+    if (!planner.Plan(in board, 1, FaceDirection.East, 0)) { return false; }
     if (planner.MoveCount() != 2 || planner.BreakCount() != 1
         || planner.Source(0) != 1 || planner.Destination(1) != 3 || planner.Broken(0) != 3) { return false; }
-    if (planner.Plan(in board, in codes, 1, FaceDirection.West, 0)) { return false; }
+    if (planner.Plan(in board, 1, FaceDirection.West, 0)) { return false; }
     return planner.MoveCount() == 0 && planner.BreakCount() == 0 && planner.Source(0) == -1;
+}
+bool MotionSmoke() {
+    let mut motion = new PistonMotionSystem();
+    let mut cells = new i32[2]; cells[1] = 1;
+    let mut state = new i32[16]; state[0] = 18 + 2 * 256 + 4096; state[8] = 1;
+    state[9] = 7; state[10] = 8; state[11] = 9; state[12] = 11;
+    state[13] = 12; state[14] = -1; state[15] = 63;
+    if (!motion.Initialize(4, in cells, in state) || !motion.Extend(0)) { return false; }
+    let pushed = motion.At(2);
+    if (motion.Count() != 3 || pushed.Code != 1 || pushed.Power != 7 || pushed.Watched != -1) { return false; }
+    if (!motion.Retract(0) || motion.Count() != 2) { return false; }
+    let pulled = motion.At(1);
+    return pulled.Code == 1 && pulled.Power == 7 && pulled.Strong == 8 && pulled.Weak == 9
+        && pulled.Timer == 11 && pulled.Port == 12 && pulled.Watched == -1 && pulled.Points == 63
+        && motion.At(2).Code == 0;
 }
 "#
 );
@@ -40,6 +67,17 @@ fn piston_candidate_handles_push_break_and_failed_replan() {
     let result = Interp::new(&program)
         .call("Smoke", vec![])
         .expect("piston plan");
+    assert!(matches!(result, Value::Bool(true)));
+}
+
+#[test]
+fn piston_motion_preserves_cell_state_on_push_and_pull() {
+    let checked = check("PistonMovement.ys", SCRIPT);
+    assert!(checked.problems.is_empty(), "{:#?}", checked.problems);
+    let program = Program::of(&[&system::DECLS, &checked.file.decls]);
+    let result = Interp::new(&program)
+        .call("MotionSmoke", vec![])
+        .expect("piston motion");
     assert!(matches!(result, Value::Bool(true)));
 }
 

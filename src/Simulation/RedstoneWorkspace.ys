@@ -3,14 +3,7 @@
 // on initialization; the native VM remains the route for those circuits.
 public class RedstoneWorkspace {
     private BoardGeometry _geometry = new BoardGeometry();
-    private i32[] _codes = new i32[0];
-    private i32[] _powers = new i32[0];
-    private i32[] _strong = new i32[0];
-    private i32[] _weak = new i32[0];
-    private i32[] _timers = new i32[0];
-    private i32[] _ports = new i32[0];
-    private i32[] _watched = new i32[0];
-    private i32[] _points = new i32[0];
+    private CellColumns _cells = new CellColumns(0);
     private i32[] _sources = new i32[0];
     private i32[] _outputRanks = new i32[0];
     private WireWorkspace _wires = new WireWorkspace();
@@ -61,38 +54,25 @@ public class RedstoneWorkspace {
         if (!geometry.Replace(size, in indices)) {
             return false;
         }
-        let mut codes = new i32[count];
-        let mut powers = new i32[count];
-        let mut strong = new i32[count];
-        let mut weak = new i32[count];
-        let mut timers = new i32[count];
-        let mut ports = new i32[count];
-        let mut watched = new i32[count];
-        let mut points = new i32[count];
+        let mut cells = new CellColumns(count);
+        if (!cells.Import(in state)) { return false; }
         let mut outputCount = 0;
         for (let mut i = 0; i < count; i += 1) {
-            let start = i * 8;
-            if (!Supports(state[start]) || state[start + 1] < 0 || state[start + 1] > 15
-                || state[start + 2] < 0 || state[start + 2] > 15 || state[start + 3] < 0 || state[start + 3] > 15
-                || state[start + 4] < 0 || state[start + 4] > 255 || state[start + 5] < 0 || state[start + 5] > 15
-                || state[start + 7] < 0 || state[start + 7] > 63) { return false; }
-            codes[i] = state[start]; powers[i] = state[start + 1]; strong[i] = state[start + 2]; weak[i] = state[start + 3];
-            timers[i] = state[start + 4]; ports[i] = state[start + 5]; watched[i] = state[start + 6]; points[i] = state[start + 7];
-            if (IsOutputPort(codes[i])) { outputCount += 1; }
+            if (!Supports(cells.Codes[i])) { return false; }
+            if (IsOutputPort(cells.Codes[i])) { outputCount += 1; }
         }
         let mut electrical = new CellElectrical(count);
-        if (!electrical.Calculate(in codes, in powers, in ports, in watched)) { return false; }
+        if (!electrical.Calculate(in cells.Codes, in cells.Powers, in cells.Ports, in cells.Watched)) { return false; }
         let mut outputRanks = new i32[outputCount];
         let mut o = 0;
         for (let mut i = 0; i < count; i += 1) {
-            if (IsOutputPort(codes[i])) { outputRanks[o] = i; o += 1; }
+            if (IsOutputPort(cells.Codes[i])) { outputRanks[o] = i; o += 1; }
         }
         let mut wires = new WireWorkspace();
         if (!wires.Initialize(in geometry, in electrical)) { return false; }
         let wireCount = wires.Count();
         this._geometry = move geometry;
-        this._codes = move codes; this._powers = move powers; this._strong = move strong; this._weak = move weak;
-        this._timers = move timers; this._ports = move ports; this._watched = move watched; this._points = move points;
+        this._cells = move cells;
         this._sources = new i32[wireCount]; this._wires = move wires;
         this._outputRanks = move outputRanks;
         this._history = new SettleHistory(count);
@@ -109,14 +89,14 @@ public class RedstoneWorkspace {
 
     private i32 InputRank(i32 cellIndex) {
         let rank = this._geometry.Rank(cellIndex);
-        if (rank < 0 || BlockCode.Kind(this._codes[rank]) != BlockCode.Port
-            || BlockCode.PortMode(this._codes[rank]) == BlockCode.OutputPort) { return -1; }
+        if (rank < 0 || BlockCode.Kind(this._cells.Codes[rank]) != BlockCode.Port
+            || BlockCode.PortMode(this._cells.Codes[rank]) == BlockCode.OutputPort) { return -1; }
         return rank;
     }
 
     private void UpdateInput(i32 rank, i32 power) {
-        if (this._ports[rank] != power) {
-            this._ports[rank] = power;
+        if (this._cells.Ports[rank] != power) {
+            this._cells.Ports[rank] = power;
             this._quiet = false;
         }
     }
@@ -149,8 +129,8 @@ public class RedstoneWorkspace {
     public i32 PortOutput(i32 cellIndex) {
         if (!this._ready) { return 0; }
         let rank = this._geometry.Rank(cellIndex);
-        if (rank < 0 || !IsOutputPort(this._codes[rank])) { return 0; }
-        return this._powers[rank];
+        if (rank < 0 || !IsOutputPort(this._cells.Codes[rank])) { return 0; }
+        return this._cells.Powers[rank];
     }
 
     // Geometry edits invalidate this instance before further requests. A
@@ -163,22 +143,22 @@ public class RedstoneWorkspace {
     public bool Step() {
         if (!this._ready) { return false; }
         this._tick += 1;
-        let count = this._codes.Length;
-        if (!this._electrical.Calculate(in this._codes, in this._powers, in this._ports, in this._watched)) { return false; }
+        let count = this._cells.Codes.Length;
+        if (!this._electrical.Calculate(in this._cells.Codes, in this._cells.Powers, in this._cells.Ports, in this._cells.Watched)) { return false; }
         if (!this._preparation.Calculate(in this._electrical, in this._geometry)) { return false; }
         let wireCount = this._wires.Count();
         for (let mut w = 0; w < wireCount; w += 1) { this._sources[w] = this._preparation.WireSource(this._wires.CellRank(w)); }
         if (!this._wires.Settle(in this._sources)) { return false; }
-        for (let mut w = 0; w < wireCount; w += 1) { this._powers[this._wires.CellRank(w)] = this._wires.Level(w); }
-        if (!this._reception.Calculate(in this._electrical, in this._geometry, in this._preparation, in this._powers)) { return false; }
+        for (let mut w = 0; w < wireCount; w += 1) { this._cells.Powers[this._wires.CellRank(w)] = this._wires.Level(w); }
+        if (!this._reception.Calculate(in this._electrical, in this._geometry, in this._preparation, in this._cells.Powers)) { return false; }
         for (let mut i = 0; i < count; i += 1) {
-            this._points[i] = this._preparation.WirePoints(i); this._strong[i] = this._preparation.SolidStrong(i); this._weak[i] = this._reception.SolidWeak(i);
+            this._cells.Points[i] = this._preparation.WirePoints(i); this._cells.Strong[i] = this._preparation.SolidStrong(i); this._cells.Weak[i] = this._reception.SolidWeak(i);
         }
-        if (!this._components.Calculate(in this._codes, in this._powers, in this._timers, in this._watched,
+        if (!this._components.Calculate(in this._cells.Codes, in this._cells.Powers, in this._cells.Timers, in this._cells.Watched,
             in this._electrical, in this._geometry, in this._preparation, in this._reception, this._tick > 1 ? 2 : 1)) { return false; }
         for (let mut i = 0; i < count; i += 1) {
-            this._codes[i] = this._components.NextCode(i); this._powers[i] = this._components.NextPower(i);
-            this._timers[i] = this._components.NextTimer(i); this._watched[i] = this._components.NextWatched(i);
+            this._cells.Codes[i] = this._components.NextCode(i); this._cells.Powers[i] = this._components.NextPower(i);
+            this._cells.Timers[i] = this._components.NextTimer(i); this._cells.Watched[i] = this._components.NextWatched(i);
         }
         return true;
     }
@@ -195,10 +175,10 @@ public class RedstoneWorkspace {
     public i32[] SettleBudget(i32 budget) {
         if (!this._ready || budget < 0) { return new i32[0]; }
         if (this._quiet || budget == 0) { return SettleHistory.Result(0, this._quiet); }
-        this._history.Update(in this._codes, in this._powers, in this._strong, in this._weak, in this._timers, in this._watched);
+        this._history.Update(in this._cells.Codes, in this._cells.Powers, in this._cells.Strong, in this._cells.Weak, in this._cells.Timers, in this._cells.Watched);
         for (let mut n = 0; n < budget; n += 1) {
             if (!this.Step()) { return new i32[0]; }
-            let changed = this._history.Update(in this._codes, in this._powers, in this._strong, in this._weak, in this._timers, in this._watched);
+            let changed = this._history.Update(in this._cells.Codes, in this._cells.Powers, in this._cells.Strong, in this._cells.Weak, in this._cells.Timers, in this._cells.Watched);
             if (!changed) {
                 this._quiet = true;
                 return SettleHistory.Result(n + 1, true);
@@ -219,7 +199,7 @@ public class RedstoneWorkspace {
         for (let mut i = 0; i < this._outputRanks.Length; i += 1) {
             let rank = this._outputRanks[i];
             reply[2 + i * 2] = this._geometry.Index(rank);
-            reply[3 + i * 2] = this._powers[rank];
+            reply[3 + i * 2] = this._cells.Powers[rank];
         }
         return reply;
     }
@@ -240,12 +220,12 @@ public class RedstoneWorkspace {
     // normal ticks or direct reader output. No array alias escapes the VM.
     public readonly i32[] Snapshot() {
         if (!this._ready) { return new i32[0]; }
-        let count = this._codes.Length;
+        let count = this._cells.Codes.Length;
         let mut state = new i32[count * 8];
         for (let mut i = 0; i < count; i += 1) {
             let start = i * 8;
-            state[start] = this._codes[i]; state[start + 1] = this._powers[i]; state[start + 2] = this._strong[i]; state[start + 3] = this._weak[i];
-            state[start + 4] = this._timers[i]; state[start + 5] = this._ports[i]; state[start + 6] = this._watched[i]; state[start + 7] = this._points[i];
+            state[start] = this._cells.Codes[i]; state[start + 1] = this._cells.Powers[i]; state[start + 2] = this._cells.Strong[i]; state[start + 3] = this._cells.Weak[i];
+            state[start + 4] = this._cells.Timers[i]; state[start + 5] = this._cells.Ports[i]; state[start + 6] = this._cells.Watched[i]; state[start + 7] = this._cells.Points[i];
         }
         return state;
     }

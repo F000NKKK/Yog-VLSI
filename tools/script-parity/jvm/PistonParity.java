@@ -4,7 +4,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import vlsi.parity.BoardGeometryScript.BoardGeometry;
+import vlsi.parity.CellBoardScript.CellBoard;
 import vlsi.parity.PistonMovementPlannerScript.PistonMovementPlanner;
 
 /** Compare the compiled script planner with native RedstoneVM::plan_move. */
@@ -21,23 +21,27 @@ public final class PistonParity {
         equal(-1, planner.Broken(0), "rejected broken cell");
     }
 
-    private static void invalidInputs(PistonMovementPlanner planner, BoardGeometry geometry) {
-        if (!geometry.Replace(4, new int[] {0, 1})) throw new AssertionError("board");
-        int[] codes = {18, 1};
-        if (!planner.Plan(geometry, codes, 1, 2, 0)) throw new AssertionError("valid move");
+    private static boolean initialize(CellBoard board, int size, int[] cells, int[] codes) {
+        int[] state = new int[codes.length * 8];
+        for (int i = 0; i < codes.length; i++) state[i * 8] = codes[i];
+        return board.Initialize(size, cells, state);
+    }
+
+    private static void invalidInputs(PistonMovementPlanner planner, CellBoard geometry) {
+        if (!initialize(geometry, 4, new int[] {0, 1}, new int[] {18, 1})) throw new AssertionError("board");
+        if (!planner.Plan(geometry, 1, 2, 0)) throw new AssertionError("valid move");
         equal(1, planner.MoveCount(), "initial move");
-        if (planner.Plan(geometry, codes, 1, 6, 0)) throw new AssertionError("bad face");
+        if (planner.Plan(geometry, 1, 6, 0)) throw new AssertionError("bad face");
         rejected(planner);
-        if (planner.Plan(geometry, new int[1], 1, 2, 0)) throw new AssertionError("bad length");
+        if (geometry.Initialize(4, new int[] {0, 1}, new int[1])) throw new AssertionError("bad length");
+        if (planner.Plan(geometry, -1, 2, 0)) throw new AssertionError("bad cell");
         rejected(planner);
-        if (planner.Plan(geometry, codes, -1, 2, 0)) throw new AssertionError("bad cell");
-        rejected(planner);
-        if (geometry.Replace(3, new int[] {0})) throw new AssertionError("bad size");
+        if (initialize(geometry, 3, new int[] {0}, new int[] {1})) throw new AssertionError("bad size");
         equal(2, geometry.AdjacentCell(1, 2), "previous geometry");
         equal(-1, geometry.AdjacentCell(3, 2), "no wrap");
-        if (!planner.Plan(geometry, codes, 2, 2, 0)) throw new AssertionError("valid air");
+        if (!planner.Plan(geometry, 2, 2, 0)) throw new AssertionError("valid air");
         rejected(planner); // valid empty plan has no result entries
-        if (!planner.Plan(geometry, codes, 1, 2, 0)) throw new AssertionError("recovery");
+        if (!planner.Plan(geometry, 1, 2, 0)) throw new AssertionError("recovery");
         equal(1, planner.MoveCount(), "recovered move");
         equal(1, planner.Source(0), "recovered source");
         equal(2, planner.Destination(0), "recovered destination");
@@ -47,7 +51,7 @@ public final class PistonParity {
         ByteBuffer data = ByteBuffer.wrap(Files.readAllBytes(Path.of(args[0]))).order(ByteOrder.LITTLE_ENDIAN);
         if (data.getInt() != 0x53495056 || data.getInt() != 1)
             throw new IllegalArgumentException("unexpected piston fixture");
-        var geometry = new BoardGeometry();
+        var geometry = new CellBoard();
         var planner = new PistonMovementPlanner();
         invalidInputs(planner, geometry);
         int cases = 0, accepted = 0, rejected = 0, moves = 0, breaks = 0;
@@ -59,9 +63,9 @@ public final class PistonParity {
                 cells[i] = data.getInt();
                 codes[i] = data.getInt();
             }
-            if (!geometry.Replace(size, cells)) throw new AssertionError("invalid native board");
+            if (!initialize(geometry, size, cells, codes)) throw new AssertionError("invalid native board");
             int status = data.getInt();
-            boolean actual = planner.Plan(geometry, codes, start, direction, piston);
+            boolean actual = planner.Plan(geometry, start, direction, piston);
             equal(status, actual ? 1 : 0, "plan " + cases);
             if (actual) {
                 int moveCount = data.getInt(), breakCount = data.getInt();

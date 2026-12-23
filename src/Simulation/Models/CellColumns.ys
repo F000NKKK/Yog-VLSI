@@ -1,0 +1,77 @@
+// Dense columns shared by the read-only planning and mutation phases.
+// Records are materialized only for changed cells and explicit inspection.
+// The workspace is the only owner of these ECS columns. Neither arrays nor
+// column references cross the service boundary.
+public sealed class CellColumns {
+    public i32[] Codes;
+    public i32[] Powers;
+    public i32[] Strong;
+    public i32[] Weak;
+    public i32[] Timers;
+    public i32[] Ports;
+    public i32[] Watched;
+    public i32[] Points;
+
+    public CellColumns(i32 count) {
+        this.Codes = new i32[count];
+        this.Powers = new i32[count];
+        this.Strong = new i32[count];
+        this.Weak = new i32[count];
+        this.Timers = new i32[count];
+        this.Ports = new i32[count];
+        this.Watched = new i32[count];
+        this.Points = new i32[count];
+    }
+    public readonly i32 Count() => this.Codes.Length;
+    public readonly i32 Code(i32 rank) => this.Codes[rank];
+    public readonly CellState At(i32 rank) => new CellState(this.Codes[rank], this.Powers[rank], this.Strong[rank],
+        this.Weak[rank], this.Timers[rank], this.Ports[rank], this.Watched[rank], this.Points[rank]);
+
+    public void Set(i32 rank, in CellState state) {
+        this.Codes[rank] = state.Code;
+        this.Powers[rank] = state.Power;
+        this.Strong[rank] = state.Strong;
+        this.Weak[rank] = state.Weak;
+        this.Timers[rank] = state.Timer;
+        this.Ports[rank] = state.Port;
+        this.Watched[rank] = state.Watched;
+        this.Points[rank] = state.Points;
+    }
+
+    public void Copy(i32 rank, in CellColumns source, i32 from) {
+        this.Codes[rank] = source.Codes[from];
+        this.Powers[rank] = source.Powers[from];
+        this.Strong[rank] = source.Strong[from];
+        this.Weak[rank] = source.Weak[from];
+        this.Timers[rank] = source.Timers[from];
+        this.Ports[rank] = source.Ports[from];
+        this.Watched[rank] = source.Watched[from];
+        this.Points[rank] = source.Points[from];
+    }
+
+    // Only the detached native/test transport is packed; movement itself
+    // uses typed changes and dense columns, not a frame of untyped integers.
+    public bool Import(in i32[] state) {
+        if (state.Length != this.Count() * 8) { return false; }
+        for (let mut i = 0; i < this.Count(); i += 1) {
+            let at = i * 8;
+            let code = state[at];
+            if (code <= 0 || BlockCode.Kind(code) == BlockCode.Air || BlockCode.Kind(code) > BlockCode.Bus
+                || state[at + 1] < 0 || state[at + 1] > 15 || state[at + 2] < 0 || state[at + 2] > 15
+                || state[at + 3] < 0 || state[at + 3] > 15 || state[at + 4] < 0 || state[at + 4] > 255
+                || state[at + 5] < 0 || state[at + 5] > 15 || state[at + 7] < 0 || state[at + 7] > 63) { return false; }
+        }
+        for (let mut i = 0; i < this.Count(); i += 1) {
+            let at = i * 8;
+            this.Codes[i] = state[at];
+            this.Powers[i] = state[at + 1];
+            this.Strong[i] = state[at + 2];
+            this.Weak[i] = state[at + 3];
+            this.Timers[i] = state[at + 4];
+            this.Ports[i] = state[at + 5];
+            this.Watched[i] = state[at + 6];
+            this.Points[i] = state[at + 7];
+        }
+        return true;
+    }
+}

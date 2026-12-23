@@ -1,0 +1,87 @@
+// Owns geometry, cell columns and one transaction. Edits are visible to
+// planning through the overlay, but sparse ranks change only at commit.
+public sealed class CellBoard {
+    private BoardGeometry _geometry = new BoardGeometry();
+    private CellColumns _columns = new CellColumns(0);
+    private CellChanges _changes = new CellChanges();
+    private i32 _size = 0;
+
+    public bool Initialize(i32 size, in i32[] indices, in i32[] state) {
+        let mut geometry = new BoardGeometry();
+        if (!geometry.Replace(size, in indices)) { return false; }
+        let mut columns = new CellColumns(indices.Length);
+        if (!columns.Import(in state)) { return false; }
+        this._geometry = move geometry;
+        this._columns = move columns;
+        this._size = size;
+        this._changes.Clear();
+        return true;
+    }
+
+    public readonly i32 Count() => this._geometry.Count();
+    public readonly i32 Index(i32 rank) => this._geometry.Index(rank);
+    public readonly bool Contains(i32 index) => this._geometry.Contains(index);
+    public readonly i32 AdjacentCell(i32 index, i32 face) => this._geometry.AdjacentCell(index, face);
+    public readonly i32 CodeAt(i32 index) {
+        let edit = this._changes.Find(index);
+        if (edit < this._changes.Count() && this._changes.At(edit).Index == index) {
+            return this._changes.At(edit).State.Code;
+        }
+        let rank = this._geometry.Rank(index);
+        return rank < 0 ? BlockCode.Air : this._columns.Code(rank);
+    }
+
+    public readonly CellState At(i32 index) {
+        let edit = this._changes.Find(index);
+        if (edit < this._changes.Count() && this._changes.At(edit).Index == index) { return this._changes.At(edit).State; }
+        let rank = this._geometry.Rank(index);
+        if (rank < 0) { return new CellState(BlockCode.Air, 0, 0, 0, 0, 0, 0, 0); }
+        return this._columns.At(rank);
+    }
+
+    public void Stage(i32 index, CellState state) { this._changes.Set(index, move state); }
+    public void Discard() { this._changes.Clear(); }
+
+    // Merge the small sorted write set with the sorted active ranks. No
+    // per-cell object allocation and exactly one topology rebuild per commit.
+    public bool Commit() {
+        let mut count = this.Count();
+        for (let mut e = 0; e < this._changes.Count(); e += 1) {
+            let change = this._changes.At(e);
+            if (!this.Contains(change.Index)) { this.Discard(); return false; }
+            let existed = this._geometry.Rank(change.Index) >= 0;
+            let present = change.State.Code != BlockCode.Air;
+            if (existed && !present) { count -= 1; }
+            if (!existed && present) { count += 1; }
+        }
+        if (count < 0 || count > 2147483647 / 14) { this.Discard(); return false; }
+        let mut indices = new i32[count];
+        let mut columns = new CellColumns(count);
+        let mut old = 0;
+        let mut edit = 0;
+        let mut next = 0;
+        while (old < this.Count() || edit < this._changes.Count()) {
+            if (edit == this._changes.Count() || (old < this.Count() && this.Index(old) < this._changes.At(edit).Index)) {
+                indices[next] = this.Index(old);
+                columns.Copy(next, in this._columns, old);
+                old += 1;
+                next += 1;
+            } else {
+                let change = this._changes.At(edit);
+                if (old < this.Count() && this.Index(old) == change.Index) { old += 1; }
+                if (change.State.Code != BlockCode.Air) {
+                    indices[next] = change.Index;
+                    columns.Set(next, in change.State);
+                    next += 1;
+                }
+                edit += 1;
+            }
+        }
+        let mut geometry = new BoardGeometry();
+        if (next != count || !geometry.Replace(this._size, in indices)) { this.Discard(); return false; }
+        this._geometry = move geometry;
+        this._columns = move columns;
+        this.Discard();
+        return true;
+    }
+}
