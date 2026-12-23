@@ -1,4 +1,5 @@
 //! Dedicated-server-only smoke probe. Never install in a production world.
+mod display;
 mod port;
 mod service;
 
@@ -68,7 +69,7 @@ impl Mod for Probe {
         let lease = Arc::new(Mutex::new(None));
         let started = lease.clone();
         registry.on::<yog_api::event::server::life::Started, _>(move |_, _| {
-            let session = if port::verify("START") {
+            let session = if port::verify("START") && display::verify("START") {
                 startup()
             } else {
                 None
@@ -101,7 +102,7 @@ impl Mod for Probe {
             let Some(ok) = after_reload(stale) else {
                 return;
             };
-            if ok && port::verify("RELOAD") {
+            if ok && port::verify("RELOAD") && display::verify("RELOAD") {
                 yog_api::info!("VLSI-RESIDENT RELOAD PASS: old epoch rejected, fresh lease works");
             } else {
                 yog_api::error!("VLSI-RESIDENT RELOAD FAIL");

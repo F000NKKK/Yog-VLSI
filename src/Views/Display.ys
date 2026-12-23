@@ -1,0 +1,10 @@
+using Yog.Native;
+public class Display {
+    [Provide("yog-vlsi:script_display_load")]
+    public static bool Load(i32 size, i32 channel, i32 maxSize, i32 channels, i32 busChannels, string summaryFormat) {
+        let mut model = ViewsDisplayViewHost.Model;
+        return model.Load(size, channel, maxSize, channels, busChannels, summaryFormat);
+    }
+    [Service("yog-vlsi:script_display_commit")]
+    public static extern bool Submit(i32 size, i32 channel);
+}

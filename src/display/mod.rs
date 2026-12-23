@@ -413,6 +413,7 @@ fn broken(e: &yog_api::event::block::Break, part: bool) {
         Some(e.pos)
     };
     let Some(at) = at else { return };
+    crate::ui::display::invalidate_pending(&e.dimension, at);
     let key = (e.dimension.clone(), at.x, at.y, at.z);
     if let Some(d) = DISPLAYS.lock().remove(&key) {
         let b = area(at, d.facing, d.size);

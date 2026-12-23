@@ -135,6 +135,7 @@ fn lifecycle(registry: &mut Registry) {
         editor::load();
         port::load();
         display::load();
+        ui::display::clear_pending();
     });
     registry.on::<yog_api::event::server::life::Saving, _>(|_, _| {
         editor::save_sessions();
