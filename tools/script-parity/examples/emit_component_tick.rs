@@ -32,6 +32,26 @@ fn main() {
             include_str!("../../../src/Simulation/PowerReception.ys"),
         ),
         (
+            "BlockCode.ys",
+            include_str!("../../../src/Simulation/BlockCode.ys"),
+        ),
+        (
+            "FaceDirection.ys",
+            include_str!("../../../src/Simulation/FaceDirection.ys"),
+        ),
+        (
+            "NeighborhoodLayout.ys",
+            include_str!("../../../src/Simulation/NeighborhoodLayout.ys"),
+        ),
+        (
+            "WireShape.ys",
+            include_str!("../../../src/Simulation/WireShape.ys"),
+        ),
+        (
+            "PowerBeforeWire.ys",
+            include_str!("../../../src/Simulation/PowerBeforeWire.ys"),
+        ),
+        (
             "ComponentTick.ys",
             include_str!("../../../src/Simulation/ComponentTick.ys"),
         ),

@@ -1,33 +1,25 @@
 // Internal state transport uses the native Cell::block.code() fingerprint and current
 // per-cell state. This is not a new binary format or production API.
 public class CellElectrical {
-    public static i32 Opposite(i32 face) => face % 2 == 0 ? face + 1 : face - 1;
-
-    public static i32 Bit(i32 face) {
-        let mut bit = 1;
-        for (let mut i = 0; i < face; i += 1) { bit *= 2; }
-        return bit;
-    }
-
     public static i32 CellKind(i32 code) {
-        let kind = code % 256;
-        if (kind == 3) { return 1; }
-        if (kind == 1 || kind == 7 || kind == 17 || kind == 22 || (kind == 20 && code / 65536 % 2 == 1)) {
+        let kind = BlockCode.Kind(code);
+        if (kind == BlockCode.Wire) { return 1; }
+        if (kind == BlockCode.Solid || kind == BlockCode.Lamp || kind == BlockCode.Immovable || kind == BlockCode.Dropper || (kind == BlockCode.Container && BlockCode.SolidContainer(code))) {
             return 2;
         }
         return 0;
     }
 
     public static i32 ConnectionMask(i32 code) {
-        let kind = code % 256;
-        if (kind == 5) {
-            let facing = code / 65536 % 8;
-            return CellElectrical.Bit(facing) + CellElectrical.Bit(CellElectrical.Opposite(facing));
+        let kind = BlockCode.Kind(code);
+        if (kind == BlockCode.Repeater) {
+            let facing = BlockCode.RepeaterFace(code);
+            return FaceDirection.Bit(facing) + FaceDirection.Bit(FaceDirection.Opposite(facing));
         }
-        if (kind == 12) { return CellElectrical.Bit(code / 256 % 8); }
-        if (kind == 4 || kind == 6 || (kind >= 8 && kind <= 11)
-            || kind == 13 || kind == 14 || kind == 23 || kind == 24 || kind == 26) {
-            return 63;
+        if (kind == BlockCode.Observer) { return FaceDirection.Bit(BlockCode.Face(code)); }
+        if (kind == BlockCode.Torch || kind == BlockCode.Comparator || (kind >= BlockCode.RedstoneBlock && kind <= BlockCode.PressurePlate)
+            || kind == BlockCode.Target || kind == BlockCode.Source || kind == BlockCode.Port || kind == BlockCode.Alu || kind == BlockCode.RedstonePort) {
+            return FaceDirection.All;
         }
         return 0;
     }
@@ -42,21 +34,21 @@ public class CellElectrical {
     // Low nibble = weak, high nibble = strong. Mirrors native directional
     // rules; no allocation or service call for each face.
     public static i32 Emit(i32 code, i32 p, i32 port, i32 watched, i32 to) {
-        let kind = code % 256;
-        if (kind == 8 || kind == 13 || kind == 14 || (kind == 26 && code / 256 % 2 == 1)) { return p; }
-        if (kind == 9 || kind == 10) {
-            return p + (to == code / 512 % 8 ? p * 16 : 0);
+        let kind = BlockCode.Kind(code);
+        if (kind == BlockCode.RedstoneBlock || kind == BlockCode.Target || kind == BlockCode.Source || (kind == BlockCode.RedstonePort && BlockCode.Flag(code))) { return p; }
+        if (kind == BlockCode.Lever || kind == BlockCode.Button) {
+            return p + (to == BlockCode.AttachedFace(code) ? p * 16 : 0);
         }
-        if (kind == 11) { return p + (to == 5 ? p * 16 : 0); }
-        if (kind == 4) {
-            return (to == code / 512 % 8 ? 0 : p) + (to == 4 ? p * 16 : 0);
+        if (kind == BlockCode.PressurePlate) { return p + (to == FaceDirection.Down ? p * 16 : 0); }
+        if (kind == BlockCode.Torch) {
+            return (to == BlockCode.AttachedFace(code) ? 0 : p) + (to == FaceDirection.Up ? p * 16 : 0);
         }
-        if (kind == 5 || kind == 6 || kind == 12) {
-            let facing = kind == 5 ? code / 65536 % 8 : (kind == 6 ? code / 512 % 8 : code / 256 % 8);
-            return to == CellElectrical.Opposite(facing) ? p * 17 : 0;
+        if (kind == BlockCode.Repeater || kind == BlockCode.Comparator || kind == BlockCode.Observer) {
+            let facing = kind == BlockCode.Repeater ? BlockCode.RepeaterFace(code) : (kind == BlockCode.Comparator ? BlockCode.AttachedFace(code) : BlockCode.Face(code));
+            return to == FaceDirection.Opposite(facing) ? p * 17 : 0;
         }
-        if (kind == 23 && code / 256 % 3 != 1) { return port; }
-        if (kind == 24) { return CellElectrical.Nibble(watched, to) * 17; }
+        if (kind == BlockCode.Port && BlockCode.PortMode(code) != BlockCode.OutputPort) { return port; }
+        if (kind == BlockCode.Alu) { return CellElectrical.Nibble(watched, to) * 17; }
         return 0;
     }
 
@@ -77,7 +69,7 @@ public class CellElectrical {
             let mut factor = 1;
             let mut weak = 0;
             let mut strong = 0;
-            for (let mut face = 0; face < 6; face += 1) {
+            for (let mut face = 0; face < FaceDirection.Count; face += 1) {
                 let value = CellElectrical.Emit(code, powers[i], ports[i], watched[i], face);
                 weak += (value % 16) * factor;
                 strong += (value / 16) * factor;
@@ -91,69 +83,8 @@ public class CellElectrical {
 
     public static i32 KindAt(in i32[] electrical, i32 index) => ElectricalLayout.Kind(in electrical, index);
 
-    public static bool Points(i32 mask, i32 face) => mask / CellElectrical.Bit(face) % 2 == 1;
-
-    public static i32 Shape(in i32[] electrical, in i32[] near, in i32[] slopes, i32 index) {
-        let mut turns = 0;
-        let mut count = 0;
-        let openAbove = CellElectrical.KindAt(in electrical, near[index * 6 + 4]) != 2;
-        for (let mut direction = 0; direction < 4; direction += 1) {
-            let side = near[index * 6 + direction];
-            let kind = CellElectrical.KindAt(in electrical, side);
-            let mut turnsHere = kind == 1 || (side >= 0 && CellElectrical.Points(ElectricalLayout.Connections(in electrical, side), direction));
-            if (!turnsHere) {
-                if (kind == 2) {
-                    turnsHere = openAbove && CellElectrical.KindAt(in electrical, slopes[index * 8 + direction]) == 1;
-                } else {
-                    turnsHere = CellElectrical.KindAt(in electrical, slopes[index * 8 + 4 + direction]) == 1;
-                }
-            }
-            if (turnsHere) { turns += CellElectrical.Bit(direction); count += 1; }
-        }
-        if (count == 0) { turns = 15; }
-        else if (count == 1) { turns = turns == 1 || turns == 2 ? 3 : 12; }
-        return turns + 32;
-    }
-
-    public static i32 SolidStrong(in i32[] electrical, in i32[] near, i32 index) {
-        let mut strongest = 0;
-        for (let mut direction = 0; direction < 6; direction += 1) {
-            let cell = near[index * 6 + direction];
-            if (cell >= 0 && CellElectrical.KindAt(in electrical, cell) == 0) {
-                let power = CellElectrical.Nibble(ElectricalLayout.StrongEmission(in electrical, cell), CellElectrical.Opposite(direction));
-                if (power > strongest) { strongest = power; }
-            }
-        }
-        return strongest;
-    }
-
-    // Before attenuation: one shape mask, solid strong level and external
-    // wire source per active cell. Adjacency is the native-tested index
-    // representation, not a call into the VM during the pass.
     public static i32[] BeforeWire(in i32[] electrical, in i32[] near, in i32[] slopes) {
-        let length = electrical.Length;
-        if (length % 4 != 0) { return new i32[0]; }
-        let count = length / 4;
-        if (count > 2147483647 / 8 || near.Length != count * 6 || slopes.Length != count * 8) { return new i32[0]; }
-        let mut result = new i32[ElectricalLayout.BeforeWireLength(count)];
-        for (let mut index = 0; index < count; index += 1) {
-            let kind = CellElectrical.KindAt(in electrical, index);
-            if (kind == 1) { result[ElectricalLayout.WirePointsIndex(index)] = CellElectrical.Shape(in electrical, in near, in slopes, index); }
-            else if (kind == 2) { result[ElectricalLayout.SolidStrongIndex(index)] = CellElectrical.SolidStrong(in electrical, in near, index); }
-        }
-        for (let mut index = 0; index < count; index += 1) {
-            if (CellElectrical.KindAt(in electrical, index) != 1) { continue; }
-            let mut seed = 0;
-            for (let mut direction = 0; direction < 6; direction += 1) {
-                let cell = near[index * 6 + direction];
-                if (cell < 0) { continue; }
-                let kind = CellElectrical.KindAt(in electrical, cell);
-                let value = kind == 1 ? 0 : (kind == 2 ? ElectricalLayout.SolidStrong(in result, cell) : CellElectrical.Nibble(ElectricalLayout.WeakEmission(in electrical, cell), CellElectrical.Opposite(direction)));
-                if (value > seed) { seed = value; }
-            }
-            result[ElectricalLayout.WireSourceIndex(index)] = seed;
-        }
-        return result;
+        return PowerBeforeWire.Calculate(in electrical, in near, in slopes);
     }
 
     // Existing phase entry point for the electrical pipeline.

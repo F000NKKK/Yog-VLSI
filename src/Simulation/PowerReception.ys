@@ -23,15 +23,15 @@ public class PowerReception {
     private static bool ValidPhaseLengths(i32 count, in i32[] electrical, in i32[] neighbors, in i32[] before) {
         return count <= 2147483647 / 6
             && electrical.Length == ElectricalLayout.ElectricalLength(count)
-            && neighbors.Length == count * 6
+            && neighbors.Length == NeighborhoodLayout.DirectLength(count)
             && before.Length == ElectricalLayout.BeforeWireLength(count);
     }
 
     private static i32 SolidPower(i32 rank, in i32[] electrical, in i32[] neighbors,
         in i32[] before, in i32[] powers) {
         let mut strongest = ElectricalLayout.SolidStrong(in before, rank);
-        for (let mut face = 0; face < 6; face += 1) {
-            let neighbor = neighbors[rank * 6 + face];
+        for (let mut face = 0; face < FaceDirection.Count; face += 1) {
+            let neighbor = NeighborhoodLayout.Neighbor(in neighbors, rank, face);
             if (!ElectricalLayout.IsWire(in electrical, neighbor)) { continue; }
             let power = PowerReception.WirePower(neighbor, face, in before, in powers);
             if (power > strongest) { strongest = power; }
@@ -42,8 +42,8 @@ public class PowerReception {
     private static i32 ReceivedPower(i32 rank, in i32[] electrical, in i32[] neighbors,
         in i32[] before, in i32[] powers, in i32[] result) {
         let mut strongest = 0;
-        for (let mut face = 0; face < 6; face += 1) {
-            let neighbor = neighbors[rank * 6 + face];
+        for (let mut face = 0; face < FaceDirection.Count; face += 1) {
+            let neighbor = NeighborhoodLayout.Neighbor(in neighbors, rank, face);
             if (neighbor < 0) { continue; }
             let power = PowerReception.NeighborPower(neighbor, face, in electrical, in before, in powers, in result);
             if (power > strongest) { strongest = power; }
@@ -59,11 +59,11 @@ public class PowerReception {
         if (ElectricalLayout.IsSolid(in electrical, rank)) {
             return ElectricalLayout.SolidWeak(in result, rank);
         }
-        return CellElectrical.Nibble(ElectricalLayout.WeakEmission(in electrical, rank), CellElectrical.Opposite(face));
+        return CellElectrical.Nibble(ElectricalLayout.WeakEmission(in electrical, rank), FaceDirection.Opposite(face));
     }
 
     private static i32 WirePower(i32 rank, i32 receivingFace, in i32[] before, in i32[] powers) {
         let points = ElectricalLayout.WirePoints(in before, rank);
-        return CellElectrical.Points(points, CellElectrical.Opposite(receivingFace)) ? powers[rank] : 0;
+        return FaceDirection.Points(points, FaceDirection.Opposite(receivingFace)) ? powers[rank] : 0;
     }
 }

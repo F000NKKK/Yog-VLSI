@@ -114,7 +114,7 @@ public class RedstoneWorkspace {
         this._tick += 1;
         let count = this._codes.Length;
         let electrical = CellElectrical.Electrical(in this._codes, in this._powers, in this._ports, in this._watched);
-        let before = CellElectrical.BeforeWire(in electrical, in this._neighbors, in this._slopes);
+        let before = PowerBeforeWire.Calculate(in electrical, in this._neighbors, in this._slopes);
         let wireCount = this._wireRanks.Length;
         for (let mut w = 0; w < wireCount; w += 1) { this._sources[w] = ElectricalLayout.WireSource(in before, this._wireRanks[w]); }
         if (!this._wires.Settle(in this._sources)) { return false; }

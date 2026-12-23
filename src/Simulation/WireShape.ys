@@ -1,0 +1,37 @@
+// Wire connection shape from direct neighbors and valid vertical slopes.
+public class WireShape {
+    public static i32 Calculate(in i32[] electrical, in i32[] neighbors, in i32[] slopes, i32 rank) {
+        let mut mask = 0;
+        let mut connections = 0;
+        let above = NeighborhoodLayout.Neighbor(in neighbors, rank, FaceDirection.Up);
+        let openAbove = !ElectricalLayout.IsSolid(in electrical, above);
+        for (let mut face = 0; face < FaceDirection.HorizontalCount; face += 1) {
+            if (WireShape.Connects(in electrical, in neighbors, in slopes, rank, face, openAbove)) {
+                mask += FaceDirection.Bit(face);
+                connections += 1;
+            }
+        }
+        if (connections == 0) { mask = FaceDirection.Horizontal; }
+        else if (connections == 1) { mask = WireShape.StraightAxis(mask); }
+        return mask + FaceDirection.Bit(FaceDirection.Down);
+    }
+
+    private static bool Connects(in i32[] electrical, in i32[] neighbors, in i32[] slopes,
+        i32 rank, i32 face, bool openAbove) {
+        let side = NeighborhoodLayout.Neighbor(in neighbors, rank, face);
+        if (ElectricalLayout.IsWire(in electrical, side)) { return true; }
+        if (side >= 0 && FaceDirection.Points(ElectricalLayout.Connections(in electrical, side), face)) {
+            return true;
+        }
+        if (ElectricalLayout.IsSolid(in electrical, side)) {
+            return openAbove && ElectricalLayout.IsWire(in electrical, NeighborhoodLayout.Above(in slopes, rank, face));
+        }
+        return ElectricalLayout.IsWire(in electrical, NeighborhoodLayout.Below(in slopes, rank, face));
+    }
+
+    private static i32 StraightAxis(i32 mask) {
+        let northSouth = FaceDirection.Bit(FaceDirection.North) + FaceDirection.Bit(FaceDirection.South);
+        let eastWest = FaceDirection.Bit(FaceDirection.East) + FaceDirection.Bit(FaceDirection.West);
+        return FaceDirection.Points(mask, FaceDirection.North) || FaceDirection.Points(mask, FaceDirection.South) ? northSouth : eastWest;
+    }
+}

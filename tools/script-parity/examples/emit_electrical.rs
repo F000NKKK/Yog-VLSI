@@ -2,6 +2,16 @@ fn main() {
     let source = concat!(
         include_str!("../../../src/Simulation/CellElectrical.ys"),
         "\n",
+        include_str!("../../../src/Simulation/BlockCode.ys"),
+        "\n",
+        include_str!("../../../src/Simulation/FaceDirection.ys"),
+        "\n",
+        include_str!("../../../src/Simulation/NeighborhoodLayout.ys"),
+        "\n",
+        include_str!("../../../src/Simulation/WireShape.ys"),
+        "\n",
+        include_str!("../../../src/Simulation/PowerBeforeWire.ys"),
+        "\n",
         include_str!("../../../src/Simulation/ElectricalLayout.ys"),
         "\n",
         include_str!("../../../src/Simulation/PowerReception.ys")
