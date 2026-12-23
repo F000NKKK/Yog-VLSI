@@ -1,0 +1,138 @@
+// One sequential mover phase. The caller supplies the electrical snapshot
+// sampled at this phase; no world lookup or JNI is used within a transfer.
+public sealed class ItemTransferSystem {
+    private InventoryStorage _storage = new InventoryStorage();
+    private i64 _randomState = 0;
+    private i32[] _movers = new i32[0];
+    private i32 _count = 0;
+    private i32[] _comparators = new i32[0];
+
+    public bool Initialize(in BoardGeometry geometry, in i32[] codes, in i32[] capacities, in i32[] slots, i64 randomState) {
+        let mut storage = new InventoryStorage();
+        if (!storage.Initialize(in geometry, in codes, in capacities, in slots)) { return false; }
+        let mut count = 0; let mut comparatorCount = 0;
+        for (let mut rank = 0; rank < codes.Length; rank += 1) {
+            let kind = BlockCode.Kind(codes[rank]);
+            if (kind == BlockCode.Hopper || kind == BlockCode.Dropper) { count += 1; }
+            if (kind == BlockCode.Comparator) { comparatorCount += 1; }
+        }
+        let mut movers = new i32[count];
+        let mut next = 0; let mut comparator = 0;
+        let mut comparators = new i32[comparatorCount];
+        for (let mut rank = 0; rank < codes.Length; rank += 1) {
+            let kind = BlockCode.Kind(codes[rank]);
+            if (kind == BlockCode.Hopper || kind == BlockCode.Dropper) { movers[next] = rank; next += 1; }
+            if (kind == BlockCode.Comparator) { comparators[comparator] = rank; comparator += 1; }
+        }
+        this._storage = move storage; this._movers = move movers;
+        this._comparators = move comparators; this._count = geometry.Count(); this._randomState = randomState;
+        return true;
+    }
+
+    public readonly i64 RandomState() => this._randomState;
+    public readonly i32 SlotCount(i32 rank) => this._storage.Count(rank);
+    public readonly i32 Item(i32 rank, i32 slot) => this._storage.Item(rank, slot);
+    public readonly i32 Quantity(i32 rank, i32 slot) => this._storage.Quantity(rank, slot);
+    public readonly i32 Fill(i32 rank) => this._storage.Fill(rank);
+
+    private bool TransferSlot(i32 from, i32 to, i32 slot) {
+        if (to >= 0 && !this._storage.Insert(to, this._storage.Item(from, slot))) { return false; }
+        this._storage.Take(from, slot);
+        return true;
+    }
+
+    private bool TransferFirst(i32 from, i32 to) {
+        for (let mut slot = 0; slot < this._storage.Count(from); slot += 1) {
+            if (this._storage.Quantity(from, slot) > 0 && this.TransferSlot(from, to, slot)) { return true; }
+        }
+        return false;
+    }
+
+    private bool TransferRandom(i32 from, i32 to) {
+        let mut nonempty = 0;
+        for (let mut slot = 0; slot < this._storage.Count(from); slot += 1) {
+            if (this._storage.Quantity(from, slot) > 0) { nonempty += 1; }
+        }
+        if (nonempty == 0) { return false; }
+        // Keep the exact native LCG bit pattern, including wraparound,
+        // and advance it even if the single chosen destination is full.
+        this._randomState = (i64)((u64)this._randomState * 6364136223846793005u64 + 1442695040888963407u64);
+        let mut pick = (i32)(((u64)this._randomState >> 33) % (u64)nonempty);
+        for (let mut slot = 0; slot < this._storage.Count(from); slot += 1) {
+            if (this._storage.Quantity(from, slot) > 0) {
+                if (pick == 0) { return this.TransferSlot(from, to, slot); }
+                pick -= 1;
+            }
+        }
+        return false;
+    }
+
+    private readonly i32 Destination(i32 rank, i32 face, in BoardGeometry geometry, in i32[] codes) {
+        if (face >= FaceDirection.Count) { return -1; }
+        let target = geometry.Neighbor(rank, face);
+        if (target < 0) { return -1; }
+        let kind = BlockCode.Kind(codes[target]);
+        return kind == BlockCode.Container || kind == BlockCode.Hopper || kind == BlockCode.Dropper ? target : -1;
+    }
+
+    private i32 Hopper(i32 rank, i32 timer, i32 received, in BoardGeometry geometry, in i32[] codes) {
+        if (timer > 0) { timer -= 1; if (timer > 0) { return timer; } }
+        if (received > 0) { return timer; }
+        let destination = this.Destination(rank, BlockCode.Face(codes[rank]), in geometry, in codes);
+        let mut moved = destination >= 0 && this.TransferFirst(rank, destination);
+        let above = this.Destination(rank, FaceDirection.Up, in geometry, in codes);
+        if (above >= 0 && this.TransferFirst(above, rank)) { moved = true; }
+        return moved ? 4 : timer;
+    }
+
+    private i32 AdvanceMover(i32 rank, i32 timer, i32 received, in BoardGeometry geometry, in i32[] codes) {
+        if (BlockCode.Kind(codes[rank]) == BlockCode.Hopper) {
+            return this.Hopper(rank, timer, received, in geometry, in codes);
+        }
+        if (timer == 0) { return 0; }
+        if (timer == 1) {
+            let target = this.Destination(rank, BlockCode.Face(codes[rank]), in geometry, in codes);
+            this.TransferRandom(rank, target);
+        }
+        return timer - 1;
+    }
+
+    // Test boundary that supplies the native electrical snapshot directly.
+    public bool Advance(in BoardGeometry geometry, in i32[] codes, ref i32[] timers, in i32[] received) {
+        if (geometry.Count() != this._count || codes.Length != this._count
+            || timers.Length != this._count || received.Length != this._count) { return false; }
+        for (let mut i = 0; i < this._movers.Length; i += 1) {
+            let rank = this._movers[i];
+            timers[rank] = this.AdvanceMover(rank, timers[rank], received[rank], in geometry, in codes);
+        }
+        return true;
+    }
+
+    // The full workspace invokes the same phase after component publication.
+    // Electrical emissions are current, but solid weak power is still the
+    // value calculated earlier in the tick, as in native input_from.
+    public void AdvanceBoard(ref CellBoard board, in CellElectrical electrical, in PowerBeforeWire before, in PowerReception reception) {
+        for (let mut i = 0; i < this._movers.Length; i += 1) {
+            let rank = this._movers[i];
+            let received = reception.ReceivedPower(rank, in electrical, in board.Geometry, in before, in board.Columns.Powers);
+            board.Columns.Timers[rank] = this.AdvanceMover(rank, board.Columns.Timers[rank], received, in board.Geometry, in board.Columns.Codes);
+        }
+    }
+
+    public void SampleComparators(in CellBoard board, in CellElectrical electrical, in PowerBeforeWire before, in PowerReception reception, ref i32[] backs) {
+        for (let mut i = 0; i < this._comparators.Length; i += 1) {
+            let rank = this._comparators[i];
+            let face = BlockCode.AttachedFace(board.Columns.Codes[rank]);
+            let power = reception.Input(in electrical, in board.Geometry, in before, in board.Columns.Powers, rank, face);
+            let direct = this.Destination(rank, face, in board.Geometry, in board.Columns.Codes);
+            if (direct >= 0) { backs[rank] = this.Fill(direct); continue; }
+            let adjacent = board.Geometry.Neighbor(rank, face);
+            let mut level = power;
+            if (adjacent >= 0 && electrical.IsSolid(adjacent) && power < 15) {
+                let indirect = this.Destination(adjacent, face, in board.Geometry, in board.Columns.Codes);
+                if (indirect >= 0) { level = Math.Max(level, this.Fill(indirect)); }
+            }
+            backs[rank] = level;
+        }
+    }
+}

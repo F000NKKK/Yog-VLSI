@@ -48,7 +48,7 @@ public sealed class PowerReception {
         return strongest;
     }
 
-    private readonly i32 ReceivedPower(i32 rank, in CellElectrical electrical, in BoardGeometry geometry,
+    public readonly i32 ReceivedPower(i32 rank, in CellElectrical electrical, in BoardGeometry geometry,
         in PowerBeforeWire before, in i32[] powers) {
         let mut strongest = 0;
         for (let mut face = 0; face < FaceDirection.Count; face += 1) {

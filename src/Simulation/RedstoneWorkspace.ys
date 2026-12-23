@@ -4,6 +4,8 @@
 public class RedstoneWorkspace {
     private CellBoard _board = new CellBoard();
     private PistonMotionSystem? _motion = null;
+    private ItemTransferSystem? _inventory = null;
+    private i32[] _inventoryBack = new i32[0];
     private i32[] _sources = new i32[0];
     private i32[] _outputRanks = new i32[0];
     private WireWorkspace _wires = new WireWorkspace();
@@ -74,10 +76,48 @@ public class RedstoneWorkspace {
         if (!this.Rebuild(in board, motion)) { return false; }
         this._board = move board;
         this._motion = motion ? new PistonMotionSystem() : null;
+        this._inventory = null; this._inventoryBack = new i32[0];
         this._history = new SettleHistory(count);
         this._tick = 0; this._ready = true; this._quiet = false;
         return true;
     }
+
+    // Internal direct full-tick route. Inventory geometry is fixed; a
+    // production resident checkpoint still needs slots and RNG ownership.
+    public bool InitializeInventory(i32 size, in i32[] indices, in i32[] state, in i32[] capacities, in i32[] slots, i64 randomState) {
+        let count = indices.Length;
+        if (count > 2147483647 / 14 || state.Length != count * 8) { return false; }
+        let mut board = new CellBoard();
+        if (!board.Initialize(size, in indices, in state)) { return false; }
+        for (let mut rank = 0; rank < board.Count(); rank += 1) {
+            let code = board.Columns.Codes[rank];
+            if (Supports(code)) { continue; }
+            let kind = BlockCode.Kind(code);
+            if (kind == BlockCode.Container && code < 1048576 && code / 131072 % 8 != 6) { continue; }
+            if (kind == BlockCode.Hopper && code / 256 < FaceDirection.Count) { continue; }
+            if (kind == BlockCode.Dropper && BlockCode.Face(code) < FaceDirection.Count && code / 256 % 16 < FaceDirection.Count && code < 8192) { continue; }
+            return false;
+        }
+        // Only legal stack quantities may feed the electrical range 0..15.
+        if (slots.Length % 2 != 0) { return false; }
+        for (let mut i = 0; i < slots.Length; i += 2) {
+            let id = slots[i]; let quantity = slots[i + 1];
+            if (quantity > 0 && (id < 0 || id >= capacities.Length || quantity > capacities[id])) { return false; }
+        }
+        let mut inventory = new ItemTransferSystem();
+        if (!inventory.Initialize(in board.Geometry, in board.Columns.Codes, in capacities, in slots, randomState)) { return false; }
+        if (!this.Rebuild(in board, false)) { return false; }
+        this._inventory = move inventory; this._inventoryBack = new i32[board.Count()];
+        this._board = move board; this._motion = null;
+        this._history = new SettleHistory(this._board.Count());
+        this._tick = 0; this._ready = true; this._quiet = false;
+        return true;
+    }
+
+    public readonly i64 InventoryRandomState() => this._inventory == null ? 0 : this._inventory.RandomState();
+    public readonly i32 InventorySlotCount(i32 rank) => this._inventory == null ? 0 : this._inventory.SlotCount(rank);
+    public readonly i32 InventoryItem(i32 rank, i32 slot) => this._inventory == null ? 0 : this._inventory.Item(rank, slot);
+    public readonly i32 InventoryQuantity(i32 rank, i32 slot) => this._inventory == null ? 0 : this._inventory.Quantity(rank, slot);
 
     // The dynamic board may have different active ranks after the movement
     // phase. Construct new electrical columns once for the resulting geometry.
@@ -177,8 +217,11 @@ public class RedstoneWorkspace {
         for (let mut i = 0; i < count; i += 1) {
             this._board.Columns.Points[i] = this._preparation.WirePoints(i); this._board.Columns.Strong[i] = this._preparation.SolidStrong(i); this._board.Columns.Weak[i] = this._reception.SolidWeak(i);
         }
-        if (!this._components.Calculate(in this._board.Columns.Codes, in this._board.Columns.Powers, in this._board.Columns.Timers, in this._board.Columns.Watched,
-            in this._electrical, in this._board.Geometry, in this._preparation, in this._reception, this._tick > 1 ? 2 : 1)) { return false; }
+        if (this._inventory != null) {
+            this._inventory.SampleComparators(in this._board, in this._electrical, in this._preparation, in this._reception, ref this._inventoryBack);
+        }
+        if (!this._components.CalculateInventory(in this._board.Columns.Codes, in this._board.Columns.Powers, in this._board.Columns.Timers, in this._board.Columns.Watched,
+            in this._electrical, in this._board.Geometry, in this._preparation, in this._reception, this._tick > 1 ? 2 : 1, in this._inventoryBack)) { return false; }
         for (let mut i = 0; i < count; i += 1) {
             this._board.Columns.Codes[i] = this._components.NextCode(i); this._board.Columns.Powers[i] = this._components.NextPower(i);
             this._board.Columns.Timers[i] = this._components.NextTimer(i); this._board.Columns.Watched[i] = this._components.NextWatched(i);
@@ -191,6 +234,10 @@ public class RedstoneWorkspace {
                 if (this._motion.Apply(ref this._board, this._components.PistonIndex(i))) { changed = true; }
             }
             if (changed && !this.Rebuild(in this._board, true)) { this.Invalidate(); return false; }
+        }
+        if (this._inventory != null) {
+            if (!this._electrical.Calculate(in this._board.Columns.Codes, in this._board.Columns.Powers, in this._board.Columns.Ports, in this._board.Columns.Watched)) { return false; }
+            this._inventory.AdvanceBoard(ref this._board, in this._electrical, in this._preparation, in this._reception);
         }
         return true;
     }
@@ -213,7 +260,7 @@ public class RedstoneWorkspace {
     // block code, power, strong/weak, timer and watched for each active cell.
     // The port inputs and wire shape are deliberately excluded.
     public i32[] SettleBudget(i32 budget) {
-        if (this._motion != null) { return new i32[0]; }
+        if (this._motion != null || this._inventory != null) { return new i32[0]; }
         return this.Settle(budget);
     }
 
@@ -246,7 +293,7 @@ public class RedstoneWorkspace {
     // The resident request path sends only changed inputs, then returns
     // [steps, quiet, outputIndex, level, ...] in packed-index order.
     public i32[] Advance(in i32[] updates, i32 budget) {
-        if (this._motion != null || budget < 0 || !this.ApplyPortInputs(in updates)) { return new i32[0]; }
+        if (this._motion != null || this._inventory != null || budget < 0 || !this.ApplyPortInputs(in updates)) { return new i32[0]; }
         let status = this.SettleBudget(budget);
         return this.Project(in status);
     }
@@ -273,7 +320,7 @@ public class RedstoneWorkspace {
     // Explicit checkpoint only: quiet/clock facts followed by the detached
     // cells. Native restoration replays its authoritative input journal.
     public readonly i32[] Checkpoint() {
-        if (!this._ready || this._motion != null) { return new i32[0]; }
+        if (!this._ready || this._motion != null || this._inventory != null) { return new i32[0]; }
         let state = this.Snapshot();
         let mut reply = new i32[state.Length + 2];
         reply[0] = this._quiet ? 1 : 0;

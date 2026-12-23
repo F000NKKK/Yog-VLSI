@@ -357,3 +357,5 @@ mod piston_snapshots;
 mod piston_motion_snapshots;
 
 mod piston_tick_snapshots;
+
+mod inventory_snapshots;

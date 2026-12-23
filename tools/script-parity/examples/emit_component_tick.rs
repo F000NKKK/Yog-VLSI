@@ -103,6 +103,18 @@ fn main() {
             "PistonMovementPlanner.ys",
             include_str!("../../../src/Simulation/Systems/PistonMovementPlanner.ys"),
         ),
+        (
+            "InventoryStorage.ys",
+            include_str!("../../../src/Simulation/Models/InventoryStorage.ys"),
+        ),
+        (
+            "ItemTransferSystem.ys",
+            include_str!("../../../src/Simulation/Systems/ItemTransferSystem.ys"),
+        ),
+        (
+            "InventoryFixture.ys",
+            include_str!("../fixtures/Inventory/InventoryFixture.ys"),
+        ),
     ];
     // Match the loader's actual per-file project compilation. Never concatenate
     // files: cross-file declarations and generated imports must work too.

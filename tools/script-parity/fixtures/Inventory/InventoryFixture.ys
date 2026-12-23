@@ -1,0 +1,26 @@
+// Direct compiled test boundary; no service or production dispatch.
+public sealed class InventoryFixture {
+    private BoardGeometry _geometry = new BoardGeometry();
+    private ItemTransferSystem _system = new ItemTransferSystem();
+    private i32[] _codes = new i32[0];
+    private i32[] _timers = new i32[0];
+
+    public bool Initialize(i32 size, in i32[] indices, in i32[] codes, in i32[] capacities, in i32[] slots, i64 randomState) {
+        let mut geometry = new BoardGeometry();
+        if (!geometry.Replace(size, in indices)) { return false; }
+        if (!this._system.Initialize(in geometry, in codes, in capacities, in slots, randomState)) { return false; }
+        let mut ownedCodes = new i32[codes.Length];
+        for (let mut i = 0; i < ownedCodes.Length; i += 1) { ownedCodes[i] = codes[i]; }
+        this._geometry = move geometry; this._codes = move ownedCodes; this._timers = new i32[codes.Length];
+        return true;
+    }
+
+    public void SetTimer(i32 rank, i32 timer) { this._timers[rank] = timer; }
+    public bool Advance(in i32[] received) => this._system.Advance(in this._geometry, in this._codes, ref this._timers, in received);
+    public readonly i32 Timer(i32 rank) => this._timers[rank];
+    public readonly i64 RandomState() => this._system.RandomState();
+    public readonly i32 SlotCount(i32 rank) => this._system.SlotCount(rank);
+    public readonly i32 Item(i32 rank, i32 slot) => this._system.Item(rank, slot);
+    public readonly i32 Quantity(i32 rank, i32 slot) => this._system.Quantity(rank, slot);
+    public readonly i32 Fill(i32 rank) => this._system.Fill(rank);
+}
