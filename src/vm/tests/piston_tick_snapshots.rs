@@ -240,31 +240,26 @@ fn export_native_piston_ticks() {
         .expect("new file");
     let mut output = BufWriter::new(file);
     output.write_all(b"VPTK\x01\0\0\0").expect("header");
+    visit_boards(|vm, steps| trace(vm, steps, &mut output));
+    output.flush().expect("fixture");
+}
+
+pub(super) fn visit_boards(mut visit: impl FnMut(RedstoneVM, usize)) {
     for facing in Facing::ALL {
-        trace(
-            directional(facing, false, BlockType::RedstoneWire),
-            24,
-            &mut output,
-        );
-        trace(directional(facing, true, BlockType::Air), 24, &mut output);
-        trace(
-            directional(facing, true, BlockType::Immovable),
-            24,
-            &mut output,
-        );
+        visit(directional(facing, false, BlockType::RedstoneWire), 24);
+        visit(directional(facing, true, BlockType::Air), 24);
+        visit(directional(facing, true, BlockType::Immovable), 24);
     }
-    trace(chain(12), 24, &mut output);
-    trace(chain(13), 24, &mut output);
-    trace(quasi(), 48, &mut output);
-    trace(simultaneous(), 48, &mut output);
-    trace(conflicting(), 48, &mut output);
+    visit(chain(12), 24);
+    visit(chain(13), 24);
+    visit(quasi(), 48);
+    visit(simultaneous(), 48);
+    visit(conflicting(), 48);
     let mut seed = 0x7ad4_789d;
     for case in 0usize..24 {
-        trace(
+        visit(
             randomized(&mut seed, Facing::ALL[case % 6], case.is_multiple_of(2)),
             24,
-            &mut output,
         );
     }
-    output.flush().expect("fixture");
 }

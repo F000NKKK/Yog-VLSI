@@ -190,3 +190,38 @@ passed six mock failure/success flows and loopback TCP validation; those
 are separate from actual Minecraft proof. Neither this dedicated server
 probe nor the native/JVM parity tests establishes client UI, gameplay or
 all supported circuit kinds. Native production dispatch remains unchanged.
+
+### Dynamic geometry probe
+
+The probe now starts a second lease using the motion service. It
+asserts sticky piston extension/retraction, changing packed geometry,
+exact cell state, invalid-frame rejection and mode isolation. After
+authenticated hot reload it checks that the old motion epoch is rejected
+and a fresh motion lease restores the expected geometry.
+
+Latest local artifacts (Linux x86_64, exact beta.8 Java API, Fabric
+1.19.2 only, Rust 1.100, JDK 21):
+
+| Package | SHA256 |
+| --- | --- |
+| Pipes | `7cabf0feca032c2aed0a053758bb0681f494d86e4864c7043b24614ca1d8a541` |
+| VLSI | `522c96f5cd12af08da9551fe3426d2aaab9c9ef20869550eee6ac0e2b4c004d0` |
+| Probe | `c82a047d6f311a5676860bd502dfb02a7b945f506c2a6307284dbbb857c54e83` |
+
+Exact source dev runtime SHA256:
+`b9c4dbd0d54eebbe3fb9293c51f9a1a8cef4ac415ac14bb98cb21bacd71c2db5`.
+Test-only Fabric jar SHA256:
+`0d6cc6463ec28e9ca9ddde5e67b3ef58dca4dfe25c530e7bd31eb38c9c0e14f2`.
+Both runs exited 0 after graceful save and shutdown. The public jar
+passed both startup markers; the dev jar additionally passed both
+reload markers:
+
+```text
+VLSI-MOTION START PASS: actual JNI dynamic geometry and rejected frame
+VLSI-RESIDENT START PASS: actual JNI open/advance/snapshot/close
+VLSI-MOTION RELOAD PASS: old epoch rejected and fresh geometry restored
+VLSI-RESIDENT RELOAD PASS: old epoch rejected, fresh lease works
+```
+
+The public release jar was not modified. The test did not cover other
+Minecraft versions, actual player interaction or rendered client UI.

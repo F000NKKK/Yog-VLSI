@@ -66,6 +66,9 @@ public final class ResidentServiceProcess {
                         generation = new Generation();
                         reply = YogBus.bytes(true);
                     }
+                    case 6 -> reply = generation.answer("OpenMotion", request);
+                    case 7 -> reply = generation.answer("AdvanceMotion", request);
+                    case 8 -> reply = generation.answer("SnapshotMotion", request);
                     default -> throw new IllegalArgumentException("unknown method " + method);
                 }
                 output.writeInt(Integer.reverseBytes(reply.length));

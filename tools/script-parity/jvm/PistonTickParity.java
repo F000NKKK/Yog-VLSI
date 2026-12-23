@@ -47,7 +47,10 @@ public final class PistonTickParity {
         if (workspace.Initialize(4, indices, state)) throw new AssertionError("static route accepted piston");
         if (!workspace.InitializeMotion(4, indices, state)) throw new AssertionError("motion route rejected piston");
         if (workspace.Checkpoint().length != 0 || workspace.Advance(new int[0], 1).length != 0
-            || workspace.SettleBudget(1).length != 0) throw new AssertionError("dynamic service enabled before geometry-aware checkpoint");
+            || workspace.SettleBudget(1).length != 0) throw new AssertionError("static frame allowed on dynamic board");
+        int[] checkpoint = workspace.CheckpointMotion();
+        if (checkpoint.length != 22 || checkpoint[0] != 1 || checkpoint[3] != 2 || checkpoint[4] != 0 || checkpoint[13] != 1)
+            throw new AssertionError("wrong dynamic geometry frame");
         state[0] = 20;
         if (workspace.InitializeMotion(4, indices, state)) throw new AssertionError("unsupported container accepted");
         state[0] = 18 + 8 * 256;
@@ -90,6 +93,6 @@ public final class PistonTickParity {
         if (topologyChanges == 0) throw new AssertionError("no geometry changes tested");
         System.out.printf("%d native/JVM dynamic circuits, %d ticks, %d changed topologies, %d exact cell-state fields%n",
             cases, ticks, topologyChanges, checked);
-        System.out.println("static service rejects motion; dynamic checkpoint/batches gated; rejected import preserves old board");
+        System.out.println("static/dynamic frames isolated; checkpoint indices verified; rejected import preserves old board");
     }
 }

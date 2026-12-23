@@ -19,6 +19,20 @@ public class ResidentSimulationService {
     public static i32[] Snapshot(string owner, string token, string epoch) =>
     _sessions.Snapshot(owner, token, epoch);
 
+    // Internal dynamic transport; deliberately separate from the existing
+    // static frames until the native owner is verified against real hosts.
+    [Provide("yog-vlsi:resident_motion_open")]
+    public static string OpenMotion(string owner, string token, i32 size, i32[] indices, i32[] state, bool hasTicked, bool quiet) =>
+    _sessions.OpenMotion(owner, token, size, in indices, in state, hasTicked, quiet);
+
+    [Provide("yog-vlsi:resident_motion_advance")]
+    public static i32[] AdvanceMotion(string owner, string token, string epoch, i32[] updates, i32 budget) =>
+    _sessions.AdvanceMotion(owner, token, epoch, in updates, budget);
+
+    [Provide("yog-vlsi:resident_motion_snapshot")]
+    public static i32[] SnapshotMotion(string owner, string token, string epoch) =>
+    _sessions.SnapshotMotion(owner, token, epoch);
+
     [Provide("yog-vlsi:resident_close")]
     public static bool Close(string owner, string token) =>
     _sessions.Close(owner, token);

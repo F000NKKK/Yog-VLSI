@@ -412,7 +412,34 @@ Java 0.7.1 и анализатором 0.8.2 из точного исходни�
 (локальный JDK и проверенный `YOG_JAVA_API_JAR`). Динамический
 `InitializeMotion` и `SnapshotIndices` используются напрямую
 внутри JVM; существующий `resident_open` продолжает отклонять
-поршни. Динамические запросы на settle и checkpoint блокируются,
-пока не реализовано сохранение изменившихся индексов и корректная
-проверка восстановления. Это подтверждение ядра, а не переключение
-игрового маршрута. Minecraft для этого изменения не запускался.
+поршни. На этом этапе динамические запросы на settle и checkpoint
+ещё были заблокированы; следующий раздел описывает их реализацию.
+Это было подтверждение ядра, а не переключение игрового маршрута.
+
+### Resident workspace with changing geometry
+
+The motion route now has a versioned checkpoint carrying the sorted
+cell IDs together with all eight native state fields. Settle history
+owns its previous IDs and state columns, so movement is detected even
+when a replacement cell has identical electrical values. A dynamic
+lease preserves quiet/ticked state across checkpoint/reopen. The
+existing static wire format and lease operations remain isolated from
+the motion operations; both use the same owner/token/epoch registry.
+
+Local comparison against native VM: 47 dynamic boards, 1,128 typed
+resident requests, 210 topology changes, 641 quiet and 98 dirty
+zero-step requests, 168,648 exact state fields. The independent full-tick
+comparison covered 1,200 ticks and 172,768 fields. Lifecycle checks
+include lost responses during topology changes, once-only native
+fallback, invalid checkpoints, quiet reopen and stale/cross-mode leases.
+
+The exact beta.8 Fabric 1.19.2 Java API and generated providers were
+also packaged and run in a disposable local Minecraft server. Both
+static and dynamic JNI startup probes passed with the unmodified public
+Loader; both hot reload probes passed with the exact source's test-only
+development runtime, rejecting the old epoch and opening fresh leases.
+See the game probe README for the artifact hashes and reproduction.
+95 native and 30 parity tests, Rustfmt, yog check and strict Clippy
+passed locally. These are service-level and simulation correctness
+checks, not a new speed measurement or player/client gameplay proof.
+The game still uses native production dispatch by default.

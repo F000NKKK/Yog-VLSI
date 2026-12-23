@@ -1,5 +1,6 @@
 //! Dedicated-server-only smoke probe. Never install in a production world.
 mod display;
+mod motion;
 mod port;
 mod service;
 mod workbench;
@@ -74,7 +75,7 @@ impl Mod for Probe {
                 && display::verify("START")
                 && workbench::verify("START")
             {
-                startup()
+                startup().and_then(|session| motion::startup().map(|dynamic| (session, dynamic)))
             } else {
                 None
             };
@@ -100,13 +101,17 @@ impl Mod for Probe {
             let Ok(mut state) = ticking.lock() else {
                 return;
             };
-            let Some(stale) = state.as_ref() else {
+            let Some((stale, dynamic)) = state.as_ref() else {
                 return;
             };
             let Some(ok) = after_reload(stale) else {
                 return;
             };
+            let Some(motion_ok) = motion::after_reload(dynamic) else {
+                return;
+            };
             if ok
+                && motion_ok
                 && port::verify("RELOAD")
                 && display::verify("RELOAD")
                 && workbench::verify("RELOAD")

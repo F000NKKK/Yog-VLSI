@@ -15,3 +15,8 @@ VLSI_RESIDENT_CLASSPATH="$work/classes:$SLF4J_JAR" \
 cargo test --locked --manifest-path obj/Cargo.toml --lib \
     vm::tests::script_batch::resident::resident_service_lifecycle_and_fallback -- --ignored --exact --nocapture \
     | tee "$work/resident-service.log"
+VLSI_RESIDENT_JAVA="$JAVA_HOME/bin/java" \
+VLSI_RESIDENT_CLASSPATH="$work/classes:$SLF4J_JAR" \
+cargo test --locked --manifest-path obj/Cargo.toml --lib \
+    vm::tests::script_batch::resident::motion::motion_resident_lifecycle_and_fallback -- --ignored --exact --nocapture \
+    | tee "$work/motion-resident-service.log"

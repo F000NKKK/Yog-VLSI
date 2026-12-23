@@ -2,6 +2,7 @@
 // and no allocations per cell or per quiet-state check.
 public class SettleHistory {
     private i32[] _previous;
+    private i32[] _indices = new i32[0];
     public SettleHistory(i32 count) {
         this._previous = new i32[count * 6];
     }
@@ -24,6 +25,28 @@ public class SettleHistory {
             }
         }
         return changed;
+    }
+
+    // A changed packed cell ID is meaningful even if the new rank contains
+    // identical block and electrical state. Preserve the previous comparison
+    // across a topology rebuild; resize only when the active count changes.
+    public bool UpdateMotion(in CellBoard board) {
+        let count = board.Count();
+        let mut changed = this._indices.Length != count;
+        if (changed) {
+            this._indices = new i32[count];
+            this._previous = new i32[count * 6];
+        }
+        for (let mut i = 0; i < count; i += 1) {
+            let index = board.Index(i);
+            if (this._indices[i] != index) {
+                this._indices[i] = index;
+                changed = true;
+            }
+        }
+        let fieldsChanged = this.Update(in board.Columns.Codes, in board.Columns.Powers, in board.Columns.Strong,
+            in board.Columns.Weak, in board.Columns.Timers, in board.Columns.Watched);
+        return changed || fieldsChanged;
     }
 
     public static i32[] Result(i32 steps, bool settled) {

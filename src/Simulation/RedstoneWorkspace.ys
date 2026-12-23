@@ -74,6 +74,7 @@ public class RedstoneWorkspace {
         if (!this.Rebuild(in board, motion)) { return false; }
         this._board = move board;
         this._motion = motion ? new PistonMotionSystem() : null;
+        this._history = new SettleHistory(count);
         this._tick = 0; this._ready = true; this._quiet = false;
         return true;
     }
@@ -99,7 +100,6 @@ public class RedstoneWorkspace {
         if (motion) { components.EnablePistons(count); }
         this._sources = new i32[wires.Count()]; this._wires = move wires;
         this._outputRanks = move outputRanks;
-        this._history = new SettleHistory(count);
         this._electrical = move electrical;
         this._preparation = new PowerBeforeWire(count);
         this._reception = new PowerReception(count);
@@ -201,16 +201,40 @@ public class RedstoneWorkspace {
         this._tick = hasTicked ? 1 : 0;
     }
 
+    // The full native VM supplies the authoritative clock and quiet facts.
+    // Reopening a settled dynamic board must not spend an extra step.
+    public void ResumeMotion(bool hasTicked, bool quiet) {
+        if (this._motion == null || !this._ready) { return; }
+        this.ResumeClock(hasTicked);
+        this._quiet = quiet;
+    }
+
     // One batch of synchronous steps. The native settle fingerprint includes
     // block code, power, strong/weak, timer and watched for each active cell.
     // The port inputs and wire shape are deliberately excluded.
     public i32[] SettleBudget(i32 budget) {
-        if (!this._ready || this._motion != null || budget < 0) { return new i32[0]; }
+        if (this._motion != null) { return new i32[0]; }
+        return this.Settle(budget);
+    }
+
+    public i32[] SettleMotionBudget(i32 budget) {
+        if (this._motion == null) { return new i32[0]; }
+        return this.Settle(budget);
+    }
+
+    private bool UpdateHistory() {
+        if (this._motion != null) { return this._history.UpdateMotion(in this._board); }
+        return this._history.Update(in this._board.Columns.Codes, in this._board.Columns.Powers, in this._board.Columns.Strong,
+            in this._board.Columns.Weak, in this._board.Columns.Timers, in this._board.Columns.Watched);
+    }
+
+    private i32[] Settle(i32 budget) {
+        if (!this._ready || budget < 0) { return new i32[0]; }
         if (this._quiet || budget == 0) { return SettleHistory.Result(0, this._quiet); }
-        this._history.Update(in this._board.Columns.Codes, in this._board.Columns.Powers, in this._board.Columns.Strong, in this._board.Columns.Weak, in this._board.Columns.Timers, in this._board.Columns.Watched);
+        this.UpdateHistory();
         for (let mut n = 0; n < budget; n += 1) {
             if (!this.Step()) { return new i32[0]; }
-            let changed = this._history.Update(in this._board.Columns.Codes, in this._board.Columns.Powers, in this._board.Columns.Strong, in this._board.Columns.Weak, in this._board.Columns.Timers, in this._board.Columns.Watched);
+            let changed = this.UpdateHistory();
             if (!changed) {
                 this._quiet = true;
                 return SettleHistory.Result(n + 1, true);
@@ -224,6 +248,16 @@ public class RedstoneWorkspace {
     public i32[] Advance(in i32[] updates, i32 budget) {
         if (this._motion != null || budget < 0 || !this.ApplyPortInputs(in updates)) { return new i32[0]; }
         let status = this.SettleBudget(budget);
+        return this.Project(in status);
+    }
+
+    public i32[] AdvanceMotion(in i32[] updates, i32 budget) {
+        if (this._motion == null || budget < 0 || !this.ApplyPortInputs(in updates)) { return new i32[0]; }
+        let status = this.SettleMotionBudget(budget);
+        return this.Project(in status);
+    }
+
+    private readonly i32[] Project(in i32[] status) {
         if (status.Length != 2) { return new i32[0]; }
         let mut reply = new i32[2 + this._outputRanks.Length * 2];
         reply[0] = status[0];
@@ -246,6 +280,32 @@ public class RedstoneWorkspace {
         reply[1] = this._tick > 0 ? 1 : 0;
         for (let mut i = 0; i < state.Length; i += 1) { reply[i + 2] = state[i]; }
         return reply;
+    }
+
+    // Internal version 1: [version, quiet, hasTicked, count,
+    // (packed cell ID, eight state words)...]. The earlier static format
+    // remains unchanged. This is not a save format or a reconstructed VM.
+    public readonly i32[] CheckpointMotion() {
+        if (!this._ready || this._motion == null) { return new i32[0]; }
+        let count = this._board.Count();
+        let mut frame = new i32[4 + count * 9];
+        frame[0] = 1;
+        frame[1] = this._quiet ? 1 : 0;
+        frame[2] = this._tick > 0 ? 1 : 0;
+        frame[3] = count;
+        for (let mut i = 0; i < count; i += 1) {
+            let at = 4 + i * 9;
+            frame[at] = this._board.Index(i);
+            frame[at + 1] = this._board.Columns.Codes[i];
+            frame[at + 2] = this._board.Columns.Powers[i];
+            frame[at + 3] = this._board.Columns.Strong[i];
+            frame[at + 4] = this._board.Columns.Weak[i];
+            frame[at + 5] = this._board.Columns.Timers[i];
+            frame[at + 6] = this._board.Columns.Ports[i];
+            frame[at + 7] = this._board.Columns.Watched[i];
+            frame[at + 8] = this._board.Columns.Points[i];
+        }
+        return frame;
     }
 
     public readonly i32[] SnapshotIndices() {

@@ -1,7 +1,17 @@
-use super::{checkpoint, native_advance, open_request, *};
+use super::{
+    checkpoint,
+    motion::{motion_checkpoint, motion_open_request},
+    native_advance, open_request, *,
+};
 use std::cell::RefCell;
 use std::rc::Rc;
 use transport::{AdvanceRequest, Session, Transport};
+
+#[derive(Clone, Copy)]
+enum Mode {
+    Static,
+    Motion,
+}
 
 /// Test-only resident owner. The native checkpoint and complete request
 /// journal remain authoritative; a missing reply never causes a retry of the
@@ -12,6 +22,7 @@ pub(super) struct Owner<T: Transport> {
     native: RedstoneVM,
     journal: Vec<AdvanceRequest>,
     closed: bool,
+    mode: Mode,
 }
 
 impl<T: Transport> Owner<T> {
@@ -24,9 +35,32 @@ impl<T: Transport> Owner<T> {
         native: RedstoneVM,
         owner: String,
     ) -> Option<Self> {
+        Self::open_mode(transport, native, owner, Mode::Static)
+    }
+
+    pub(super) fn open_motion_for(
+        transport: Rc<RefCell<T>>,
+        native: RedstoneVM,
+        owner: String,
+    ) -> Option<Self> {
+        Self::open_mode(transport, native, owner, Mode::Motion)
+    }
+
+    fn open_mode(
+        transport: Rc<RefCell<T>>,
+        native: RedstoneVM,
+        owner: String,
+        mode: Mode,
+    ) -> Option<Self> {
         let token = uuid::Uuid::new_v4().to_string();
-        let initial = open_request(&native, &owner, &token);
-        let epoch = transport.borrow_mut().open(&initial);
+        let epoch = match mode {
+            Mode::Static => transport
+                .borrow_mut()
+                .open(&open_request(&native, &owner, &token)),
+            Mode::Motion => transport
+                .borrow_mut()
+                .open_motion(&motion_open_request(&native, &owner, &token)?),
+        };
         let mut session = Session {
             owner,
             token,
@@ -45,6 +79,7 @@ impl<T: Transport> Owner<T> {
             native,
             journal: Vec::new(),
             closed: false,
+            mode,
         })
     }
 
@@ -110,7 +145,10 @@ impl<T: Transport> Owner<T> {
             return native_advance(&mut self.native, updates, budget);
         }
         let frame = self.session.advance(updates.to_vec(), budget);
-        let reply = self.transport.borrow_mut().advance(&frame);
+        let reply = match self.mode {
+            Mode::Static => self.transport.borrow_mut().advance(&frame),
+            Mode::Motion => self.transport.borrow_mut().advance_motion(&frame),
+        };
         // Even a missing reply may mean the request executed. Keep it
         // separate from the confirmed journal, never retry it remotely.
         // On fallback replay confirmed requests, then apply this one once.
@@ -127,11 +165,18 @@ impl<T: Transport> Owner<T> {
             return true;
         }
         let native = self.replay();
-        let actual = self
-            .transport
-            .borrow_mut()
-            .snapshot(&self.session.request());
-        if actual.as_deref() != Some(checkpoint(&native).as_slice()) {
+        let request = self.session.request();
+        let (actual, expected) = match self.mode {
+            Mode::Static => (
+                self.transport.borrow_mut().snapshot(&request),
+                checkpoint(&native),
+            ),
+            Mode::Motion => (
+                self.transport.borrow_mut().snapshot_motion(&request),
+                motion_checkpoint(&native),
+            ),
+        };
+        if actual.as_deref() != Some(expected.as_slice()) {
             self.close();
             return false;
         }
