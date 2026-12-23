@@ -1,0 +1,35 @@
+// Reused comparison buffer for one batch; no fingerprint hash collisions
+// and no allocations per cell or per quiet-state check.
+public class SettleHistory {
+    private i32[] _previous;
+    public SettleHistory(i32 count) {
+        this._previous = new i32[count * 6];
+    }
+
+    public bool Update(in i32[] codes, in i32[] powers, in i32[] strong, in i32[] weak,
+        in i32[] timers, in i32[] watched) {
+        let mut changed = false;
+        for (let mut rank = 0; rank < codes.Length; rank += 1) {
+            let at = rank * 6;
+            if (this._previous[at] != codes[rank] || this._previous[at + 1] != powers[rank]
+                || this._previous[at + 2] != strong[rank] || this._previous[at + 3] != weak[rank]
+                || this._previous[at + 4] != timers[rank] || this._previous[at + 5] != watched[rank]) {
+                changed = true;
+                this._previous[at] = codes[rank];
+                this._previous[at + 1] = powers[rank];
+                this._previous[at + 2] = strong[rank];
+                this._previous[at + 3] = weak[rank];
+                this._previous[at + 4] = timers[rank];
+                this._previous[at + 5] = watched[rank];
+            }
+        }
+        return changed;
+    }
+
+    public static i32[] Result(i32 steps, bool settled) {
+        let mut result = new i32[2];
+        result[0] = steps;
+        result[1] = settled ? 1 : 0;
+        return result;
+    }
+}

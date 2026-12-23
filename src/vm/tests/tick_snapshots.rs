@@ -203,6 +203,60 @@ fn export_native_ticks() {
     output.flush().expect("fixture output");
 }
 
+/// Independent bounded requests: compare native settle semantics, not just
+/// individual steps. The fixture includes a previously-running clock.
+#[test]
+#[ignore = "local native settle batch fixture"]
+fn export_native_settle_batches() {
+    let path = std::env::var_os("VLSI_BATCH_FIXTURES").expect("fixture output path");
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .expect("new batch fixture");
+    let mut output = BufWriter::new(file);
+    output.write_all(b"VBAT\x01\0\0\0").unwrap();
+    let mut cases = vec![directed(), benchmark_board(16), benchmark_board(64)];
+    cases.push(RedstoneVM::new(4));
+    for (scenario, vm) in cases.iter_mut().enumerate() {
+        let indices = vm.active.clone();
+        let ports: Vec<_> = indices
+            .iter()
+            .copied()
+            .filter(|&i| {
+                matches!(
+                    vm.get(i).block,
+                    BlockType::Port(PortMode::Input | PortMode::Bidirectional)
+                )
+            })
+            .collect();
+        for iteration in 0..24 {
+            for (p, &index) in ports.iter().enumerate() {
+                let (x, y, z) = vm.pos(index);
+                vm.set_port_input(x, y, z, port_power(iteration, p, scenario));
+            }
+            // Only dispatch when the native VM is not already known quiet.
+            if vm.quiet {
+                continue;
+            }
+            let budget = [1, 2, 4, 8, 32][iteration % 5];
+            count(&mut output, indices.len());
+            word(&mut output, vm.size);
+            word(&mut output, u32::from(vm.tick != 0));
+            word(&mut output, budget);
+            for &index in &indices {
+                word(&mut output, index);
+            }
+            state(vm, &indices, &mut output);
+            let steps = vm.settle(budget);
+            word(&mut output, steps);
+            word(&mut output, u32::from(vm.quiet));
+            state(vm, &indices, &mut output);
+        }
+    }
+    output.flush().unwrap();
+}
+
 // Same representative busy one-layer layout as the original baseline,
 // but drive each row through an explicit input port and a periodic trace.
 fn benchmark_board(size: u32) -> RedstoneVM {

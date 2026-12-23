@@ -80,6 +80,14 @@ fn main() {
             include_str!("../../../src/Simulation/ComponentTick.ys"),
         ),
         (
+            "SettleHistory.ys",
+            include_str!("../../../src/Simulation/SettleHistory.ys"),
+        ),
+        (
+            "RedstoneSimulationService.ys",
+            include_str!("../../../src/Simulation/RedstoneSimulationService.ys"),
+        ),
+        (
             "RedstoneWorkspace.ys",
             include_str!("../../../src/Simulation/RedstoneWorkspace.ys"),
         ),

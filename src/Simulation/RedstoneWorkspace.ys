@@ -133,6 +133,27 @@ public class RedstoneWorkspace {
         return true;
     }
 
+    // Restores the only clock fact observed by static components. The
+    // authoritative native VM maintains the full tick count.
+    public void ResumeClock(bool hasTicked) {
+        this._tick = hasTicked ? 1 : 0;
+    }
+
+    // One batch of synchronous steps. The native settle fingerprint includes
+    // block code, power, strong/weak, timer and watched for each active cell.
+    // The port inputs and wire shape are deliberately excluded.
+    public i32[] SettleBudget(i32 budget) {
+        if (!this._ready || budget <= 0) { return new i32[0]; }
+        let mut history = new SettleHistory(this._codes.Length);
+        history.Update(in this._codes, in this._powers, in this._strong, in this._weak, in this._timers, in this._watched);
+        for (let mut n = 0; n < budget; n += 1) {
+            if (!this.Step()) { return new i32[0]; }
+            let changed = history.Update(in this._codes, in this._powers, in this._strong, in this._weak, in this._timers, in this._watched);
+            if (!changed) { return SettleHistory.Result(n + 1, true); }
+        }
+        return SettleHistory.Result(budget, false);
+    }
+
     // Expensive detached inspection for tests/debugging, never required for
     // normal ticks or direct reader output. No array alias escapes the VM.
     public i32[] Snapshot() {
