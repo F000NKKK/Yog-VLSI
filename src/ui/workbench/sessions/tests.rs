@@ -1,0 +1,114 @@
+use super::*;
+use crate::ui::workbench::BlueprintView;
+
+fn bench(x: i32) -> BenchId {
+    BenchId {
+        dimension: "fixture".into(),
+        x,
+        y: 64,
+        z: 0,
+    }
+}
+
+fn open(s: &mut Sessions, player: &str, bench: &BenchId) {
+    s.begin_use(player);
+    s.accepted_use(player, bench.clone());
+    s.opened(player, INVENTORY_MENU, &bench.dimension);
+}
+
+#[test]
+fn only_accepted_use_and_matching_open_authorize_the_target() {
+    let a = bench(1);
+    let b = bench(2);
+    let mut s = Sessions::default();
+    s.opened("alice", INVENTORY_MENU, "fixture");
+    assert!(!s.authorizes("alice", &a));
+    s.accepted_use("alice", a.clone());
+    assert!(!s.authorizes("alice", &a));
+    s.opened("alice", "minecraft:chest", "fixture");
+    assert!(!s.authorizes("alice", &a));
+    s.accepted_use("alice", a.clone());
+    s.opened("alice", INVENTORY_MENU, "other");
+    assert!(!s.authorizes("alice", &a));
+    open(&mut s, "alice", &a);
+    assert!(s.authorizes("alice", &a));
+    assert!(!s.authorizes("alice", &b));
+    assert!(!s.authorizes("bob", &a));
+}
+
+#[test]
+fn pending_expiry_cancel_and_old_menu_close_are_distinct() {
+    let a = bench(1);
+    let b = bench(2);
+    let mut s = Sessions::default();
+    s.accepted_use("alice", a.clone());
+    s.expire_pending();
+    s.opened("alice", INVENTORY_MENU, "fixture");
+    assert!(!s.authorizes("alice", &a));
+    s.accepted_use("alice", a.clone());
+    s.begin_use("alice");
+    s.opened("alice", INVENTORY_MENU, "fixture");
+    assert!(!s.authorizes("alice", &a));
+    open(&mut s, "alice", &a);
+    s.accepted_use("alice", b.clone());
+    s.closed("alice"); // openMenu closes the old menu before Open Post
+    assert!(!s.authorizes("alice", &a));
+    s.opened("alice", INVENTORY_MENU, "fixture");
+    assert!(s.authorizes("alice", &b));
+    s.closed("alice");
+    assert!(!s.authorizes("alice", &b));
+}
+
+#[test]
+fn removing_a_bench_or_leaving_cannot_revoke_another_session() {
+    let a = bench(1);
+    let b = bench(2);
+    let mut s = Sessions::default();
+    open(&mut s, "alice", &a);
+    open(&mut s, "bob", &b);
+    s.accepted_use("carol", a.clone());
+    s.invalidate(&a);
+    assert!(!s.authorizes("alice", &a));
+    assert!(s.authorizes("bob", &b));
+    s.opened("carol", INVENTORY_MENU, "fixture");
+    assert!(!s.authorizes("carol", &a));
+    s.close_if_current("bob", &a);
+    assert!(s.authorizes("bob", &b));
+    s.left("bob");
+    assert!(!s.authorizes("bob", &b));
+    open(&mut s, "alice", &a);
+    s.clear();
+    assert!(s.watching().is_empty());
+}
+
+#[test]
+fn state_updates_only_go_to_the_current_open_bench() {
+    let a = bench(1);
+    let b = bench(2);
+    let mut s = Sessions::default();
+    open(&mut s, "alice", &a);
+    let state = BenchState {
+        bench: a.clone(),
+        stored: [0; 6],
+        blueprint: BlueprintView::None,
+        chip_free: true,
+    };
+    assert!(s.changed("alice", &state));
+    assert!(!s.changed("alice", &state));
+    s.refresh("alice", &a);
+    assert!(s.changed("alice", &state));
+    open(&mut s, "alice", &b);
+    assert!(!s.changed("alice", &state));
+}
+
+#[test]
+fn checks_exact_block_dimension_and_vanilla_center_reach() {
+    let a = bench(1);
+    assert!(a.within_reach("fixture", (9.5, 64.5, 0.5)));
+    assert!(!a.within_reach("fixture", (9.51, 64.5, 0.5)));
+    assert!(!a.within_reach("other", (1.5, 64.5, 0.5)));
+    assert!(!a.within_reach("fixture", (f64::NAN, 64.5, 0.5)));
+    assert!(a.is_workbench(WORKBENCH_ID));
+    assert!(a.is_workbench(&format!("{WORKBENCH_ID}[facing=north]")));
+    assert!(!a.is_workbench(&format!("{WORKBENCH_ID}_part")));
+}

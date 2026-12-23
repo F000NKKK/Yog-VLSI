@@ -15,7 +15,9 @@
 yog_api::ui_include!("ui/workbench");
 
 mod presentation;
+mod sessions;
 use presentation::Presentation;
+use sessions::Sessions;
 
 use std::collections::HashMap;
 use yog_api::sync::{LazyLock, Mutex};
@@ -335,10 +337,8 @@ fn send(request: &Request) {
 /// Each workbench's store.
 static STORES: LazyLock<Mutex<HashMap<BenchId, Amounts>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
-/// Who has which workbench open, and what they were last sent.
-type Watching = (BenchId, Option<BenchState>);
-static WATCHERS: LazyLock<Mutex<HashMap<String, Watching>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
+/// Who has actually opened a workbench, and what they were last sent.
+static SESSIONS: LazyLock<Mutex<Sessions>> = LazyLock::new(|| Mutex::new(Sessions::default()));
 static TICKS: Mutex<u64> = Mutex::new(0);
 
 /// Moves what's in the resource slots of `bench` into its store.
@@ -410,6 +410,7 @@ fn state_of(bench: &BenchId) -> BenchState {
 
 /// Every few ticks: swallow resources, and tell watchers what changed.
 pub fn tick() {
+    SESSIONS.lock().expire_pending();
     let n = {
         let mut t = TICKS.lock();
         *t += 1;
@@ -418,22 +419,28 @@ pub fn tick() {
     if n % TICK_EVERY != 0 {
         return;
     }
-    let watchers: Vec<(String, BenchId)> = WATCHERS
-        .lock()
-        .iter()
-        .map(|(p, (b, _))| (p.clone(), b.clone()))
-        .collect();
+    let watchers = SESSIONS.lock().watching();
     for (player, bench) in watchers {
+        if !SESSIONS.lock().authorizes(&player, &bench) {
+            continue;
+        }
+        if !bench.is_live(&player) {
+            SESSIONS.lock().close_if_current(&player, &bench);
+            continue;
+        }
         absorb(&bench);
         let state = state_of(&bench);
-        let mut w = WATCHERS.lock();
-        let Some((_, last)) = w.get_mut(&player) else {
-            continue;
-        };
-        if last.as_ref() != Some(&state) {
+        if SESSIONS.lock().changed(&player, &state) {
             let bytes = yog_api::yog_data::to_bytes(&state);
             yog_api::event::net::send_to_player(&player, STATE_CHANNEL, &bytes);
-            *last = Some(state);
+        }
+    }
+}
+
+impl Request {
+    fn bench(&self) -> &BenchId {
+        match self {
+            Self::Create { bench, .. } | Self::Edit { bench } | Self::Fabricate { bench } => bench,
         }
     }
 }
@@ -573,29 +580,65 @@ pub fn setup(registry: &mut Registry) {
         let Ok(request) = yog_api::yog_data::read_bytes::<Request>(&ev.payload) else {
             return;
         };
+        let bench = request.bench().clone();
+        // Reject unrelated targets before looking at player or block state.
+        if !SESSIONS.lock().authorizes(&ev.player, &bench) {
+            return;
+        }
+        if !bench.is_live(&ev.player) {
+            SESSIONS.lock().close_if_current(&ev.player, &bench);
+            return;
+        }
         let reply = run_request(&ev.player, request);
         if !reply.is_empty() {
             yog_api::event::chat::actionbar(&ev.player, &reply);
         }
         // Whatever changed shows on the next look.
-        if let Some((_, last)) = WATCHERS.lock().get_mut(&ev.player) {
-            *last = None;
-        }
+        SESSIONS.lock().refresh(&ev.player, &bench);
     });
 
-    // Opening a workbench: watch it from now on.
+    // Use Post is accepted, but still precedes the vanilla menu opening.
+    // Wait for the real container Open Post before admitting any request.
     registry.on::<yog_api::event::block::Use, _>(|e, cx| -> bool {
-        let phase = cx.phase();
-        if phase == EventPhase::Pre && e.block_id == WORKBENCH_ID {
-            let bench = BenchId {
-                dimension: e.dimension.clone(),
-                x: e.pos.x,
-                y: e.pos.y,
-                z: e.pos.z,
-            };
-            WATCHERS.lock().insert(e.player_name.clone(), (bench, None));
+        match cx.phase() {
+            EventPhase::Pre => SESSIONS.lock().begin_use(&e.player_name),
+            EventPhase::Post if e.block_id == WORKBENCH_ID => {
+                let bench = BenchId {
+                    dimension: e.dimension.clone(),
+                    x: e.pos.x,
+                    y: e.pos.y,
+                    z: e.pos.z,
+                };
+                SESSIONS.lock().accepted_use(&e.player_name, bench);
+            }
+            _ => {}
         }
         true // the inventory opens
+    });
+    registry.on::<yog_api::event::container::Open, _>(|ev, cx| -> bool {
+        if cx.phase() == EventPhase::Post {
+            SESSIONS
+                .lock()
+                .opened(&ev.player_name, &ev.container_type, &ev.dimension);
+        }
+        true
+    });
+    registry.on::<yog_api::event::container::Close, _>(|ev, _| {
+        SESSIONS.lock().closed(&ev.player_name);
+    });
+    registry.on::<yog_api::event::player::session::Leave, _>(|ev, _| {
+        SESSIONS.lock().left(&ev.player_name);
+    });
+    registry.on::<yog_api::event::block::Break, _>(|ev, cx| -> bool {
+        if cx.phase() == EventPhase::Post && ev.block_id == WORKBENCH_ID {
+            SESSIONS.lock().invalidate(&BenchId {
+                dimension: ev.dimension.clone(),
+                x: ev.pos.x,
+                y: ev.pos.y,
+                z: ev.pos.z,
+            });
+        }
+        true
     });
 }
 
@@ -603,6 +646,8 @@ pub fn setup(registry: &mut Registry) {
 const STORE_KEY: &str = "workbenches";
 
 pub fn load_resources() {
+    SESSIONS.lock().clear();
+    *TICKS.lock() = 0;
     let saved: Vec<(BenchId, Amounts)> = crate::saved::load(STORE_KEY);
     *STORES.lock() = saved.into_iter().collect();
 }
