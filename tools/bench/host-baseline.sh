@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 mkdir -p benchmark-evidence
 evidence="$PWD/benchmark-evidence"
-export CARGO_TARGET_DIR="$PWD/target"
+export CARGO_TARGET_DIR="$PWD/obj/target"
+export CRITERION_HOME="$CARGO_TARGET_DIR/criterion"
 export RUSTUP_TOOLCHAIN=1.100.0
 {
   printf 'source: '; git rev-parse HEAD
@@ -26,13 +27,18 @@ cp obj/Cargo.lock "$evidence/generated-Cargo.lock"
 sha256sum yog.lock obj/Cargo.lock | tee "$evidence/locks.sha256"
 
 # The executable is measured directly; Cargo compilation is not timed.
-# Require precisely one generated VM harness from a clean CI checkout.
-mapfile -d '' -t executables < <(find "$CARGO_TARGET_DIR/release/deps" -maxdepth 1 -type f -executable -name 'vm-*' -print0)
-if [[ ${#executables[@]} != 1 ]]; then
-  printf 'Expected one VM benchmark executable, got %s\n' "${#executables[@]}" >&2
-  exit 1
-fi
-bench=${executables[0]}
+# Ask Cargo for the actual executable; it may live in build/.../out
+# rather than release/deps with newer Cargo layouts.
+(
+  cd obj
+  cargo bench --locked --bench vm --no-run --message-format=json
+) > "$evidence/benchmark-artifacts.jsonl"
+bench=$(jq -ers '
+  [ .[] | select(.reason == "compiler-artifact" and .target.name == "vm"
+      and (.target.kind | index("bench")) and .executable != null) | .executable ]
+  | unique | if length == 1 then .[0] else error("Expected one VM benchmark executable") end
+' "$evidence/benchmark-artifacts.jsonl")
+test -x "$bench"
 for group in vm_step vm_load; do
   # Each process contains all the existing group sizes; peak RSS is a
   # group-level high-water mark, not per-tick allocation or per-size RSS.
