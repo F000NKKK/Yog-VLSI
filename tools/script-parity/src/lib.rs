@@ -40,15 +40,6 @@ mod tests {
             .collect()
     }
 
-    fn channels(color: u8) -> [u8; 4] {
-        [
-            ((u16::from(color >> 5) * 255) / 7) as u8,
-            ((u16::from((color >> 2) & 7) * 255) / 7) as u8,
-            ((u16::from(color & 3) * 255) / 3) as u8,
-            255,
-        ]
-    }
-
     fn compare(ops: &[Op]) {
         let (w, h, expected) = gpu::render(ops, 0.0);
         let checked = check("GpuRaster2D.ys", SCRIPT);
@@ -70,11 +61,11 @@ mod tests {
         let actual: Vec<u8> = pixels
             .borrow()
             .iter()
-            .flat_map(|p| {
+            .map(|p| {
                 let Value::Int(n) = p else {
-                    panic!("noninteger RGB332")
+                    panic!("noninteger RGBA byte")
                 };
-                channels(u8::try_from(*n).expect("RGB332 range"))
+                i8::try_from(*n).expect("RGBA signed byte range") as u8
             })
             .collect();
         assert_eq!(actual, expected);
