@@ -2,6 +2,8 @@
 use super::*;
 use yog_api::Schema;
 
+mod resident;
+
 const CELL_FIELDS: usize = 8;
 const REPLY_HEADER: usize = 2;
 

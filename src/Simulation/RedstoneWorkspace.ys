@@ -226,9 +226,21 @@ public class RedstoneWorkspace {
         return reply;
     }
 
+    // Explicit checkpoint only: quiet/clock facts followed by the detached
+    // cells. Native restoration replays its authoritative input journal.
+    public readonly i32[] Checkpoint() {
+        if (!this._ready) { return new i32[0]; }
+        let state = this.Snapshot();
+        let mut reply = new i32[state.Length + 2];
+        reply[0] = this._quiet ? 1 : 0;
+        reply[1] = this._tick > 0 ? 1 : 0;
+        for (let mut i = 0; i < state.Length; i += 1) { reply[i + 2] = state[i]; }
+        return reply;
+    }
+
     // Expensive detached inspection for tests/debugging, never required for
     // normal ticks or direct reader output. No array alias escapes the VM.
-    public i32[] Snapshot() {
+    public readonly i32[] Snapshot() {
         if (!this._ready) { return new i32[0]; }
         let count = this._codes.Length;
         let mut state = new i32[count * 8];

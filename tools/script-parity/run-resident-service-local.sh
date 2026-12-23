@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Run after compiling current generated scripts with the component-tick
+# runner (or the matching local Loader compiler). No JNI or Minecraft.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+: "${JAVA_HOME:?Point to a local JDK 21}"
+: "${SLF4J_JAR:?Point to SLF4J API jar}"
+work=$(realpath "${1:?Existing generated JVM evidence directory}")
+test -d "$work/classes"
+test -s "$work/classes/vlsi/parity/ResidentSimulationServiceScript.class"
+"$JAVA_HOME/bin/javac" -encoding UTF-8 -cp "$work/classes:$SLF4J_JAR" \
+    -d "$work/classes" tools/script-parity/jvm/ResidentServiceProcess.java
+VLSI_RESIDENT_JAVA="$JAVA_HOME/bin/java" \
+VLSI_RESIDENT_CLASSPATH="$work/classes:$SLF4J_JAR" \
+cargo test --locked --manifest-path obj/Cargo.toml --lib \
+    vm::tests::script_batch::resident::resident_service_lifecycle_and_fallback -- --ignored --exact --nocapture \
+    | tee "$work/resident-service.log"

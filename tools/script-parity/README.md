@@ -363,3 +363,43 @@ are not directly comparable to the prior isolated stateless 8-step
 benchmark. JVM phase allocations remain significant on the largest
 board. No gameplay or JNI speedup is established: runtime selection stays
 native.
+
+## Resident service lifecycle (not activated in game)
+
+The internal typed provider exposes open, advance, snapshot and close
+operations through the existing Yog service bus. It holds one explicitly
+owned workspace per owner ID in the script provider generation, protected
+by a lock; no simulation runs outside the lease. A lease is identified
+by a fresh owner-issued token and the returned provider epoch. Advance and
+snapshot require both. Close uses the token minted before open so an
+owner can clean up even if the successful open acknowledgement is lost.
+Closing an old lease cannot close a newer one. A new script classloader
+generation has a separate registry and epoch.
+
+The test-only Rust owner uses the actual `call_export` request schemas,
+but its local transport sends those same bytes to the real generated
+Java provider records over a process pipe. The Java runner decodes and
+encodes with `YogBus.fromBytes` and `YogBus.bytes`; it does not simulate JNI.
+A child-first script classloader replacement exercises stale epochs and
+handles, separately from actual Minecraft runtime reload.
+
+The owner preserves a complete native VM checkpoint and a confirmed
+input/budget journal. A checked snapshot compares full cell state and
+clock/quiet facts to native replay before advancing the checkpoint. If a
+remote advance may have executed but its reply is lost, the owner replays
+the confirmed requests and applies the pending request once in Rust,
+rather than retrying the remote mutation. Tests compare output projections,
+complete native cell states and exact accumulated tick counts. Normal
+owner drop closes the lease. No projected-only runtime path is enabled:
+actual runtime owner disposal and provider unload, including a failed
+close while a provider remains alive, must be proven before activation.
+
+After generating the current scripts with the component-tick runner or
+matching local Loader compiler, run the typed lifecycle proof:
+
+```sh
+bash tools/script-parity/run-resident-service-local.sh /tmp/vlsi-resident-evidence
+```
+
+This checks local request/reply serialization and lifecycle behavior; it
+does not measure JNI or claim an in-game service integration.

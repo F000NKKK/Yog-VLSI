@@ -91,6 +91,18 @@ fn main() {
             "RedstoneWorkspace.ys",
             include_str!("../../../src/Simulation/RedstoneWorkspace.ys"),
         ),
+        (
+            "ResidentLease.ys",
+            include_str!("../../../src/Simulation/ResidentLease.ys"),
+        ),
+        (
+            "ResidentSessions.ys",
+            include_str!("../../../src/Simulation/ResidentSessions.ys"),
+        ),
+        (
+            "ResidentSimulationService.ys",
+            include_str!("../../../src/Simulation/ResidentSimulationService.ys"),
+        ),
     ];
     // Match the loader's actual per-file project compilation. Never concatenate
     // files: cross-file declarations and generated imports must work too.

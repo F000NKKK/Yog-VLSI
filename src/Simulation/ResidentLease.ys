@@ -1,0 +1,10 @@
+// One explicit owner lease; replaced only by closing and opening a fresh token.
+public sealed class ResidentLease {
+    public readonly string Token;
+    public RedstoneWorkspace Workspace;
+
+    public ResidentLease(string token, RedstoneWorkspace workspace) {
+        this.Token = token;
+        this.Workspace = move workspace;
+    }
+}
