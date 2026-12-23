@@ -15,7 +15,11 @@ export RUSTUP_TOOLCHAIN=1.100.0
   rustc --version --verbose
   cargo --version
   uname -a
-  lscpu
+  if ! lscpu; then
+    printf "available logical CPUs: "; nproc
+    # Container runtimes may omit the CPU topology in sysfs.
+    grep -m1 -E "^(model name|Hardware)[[:space:]]*:" /proc/cpuinfo || true
+  fi
 } | tee "$evidence/environment.txt"
 
 # The published CLI validates the Yog Script and generates obj/Cargo.toml.
@@ -42,7 +46,28 @@ test -x "$bench"
 for group in vm_step vm_load; do
   # Each process contains all the existing group sizes; peak RSS is a
   # group-level high-water mark, not per-tick allocation or per-size RSS.
-  /usr/bin/time -v -o "$evidence/$group.time.txt" "$bench" --bench "$group" 2>&1 | tee "$evidence/$group.log"
+  python3 - "$evidence/$group.time.txt" "$bench" "$group" <<'TIMING' 2>&1 | tee "$evidence/$group.log"
+import resource
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+report, executable, group = sys.argv[1:]
+start = time.monotonic()
+result = subprocess.run([executable, "--bench", group], check=False)
+usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+# Linux reports ru_maxrss in KiB; macOS reports bytes.
+peak_kib = usage.ru_maxrss / 1024 if sys.platform == "darwin" else usage.ru_maxrss
+Path(report).write_text(
+    f"Elapsed seconds: {time.monotonic() - start:.6f}\n"
+    f"User CPU seconds: {usage.ru_utime:.6f}\n"
+    f"System CPU seconds: {usage.ru_stime:.6f}\n"
+    f"Maximum resident set size (kbytes): {peak_kib:.0f}\n"
+    f"Exit status: {result.returncode}\n"
+)
+raise SystemExit(result.returncode)
+TIMING
 done
 test -d "$CARGO_TARGET_DIR/criterion"
 cp -a "$CARGO_TARGET_DIR/criterion" "$evidence/criterion"
