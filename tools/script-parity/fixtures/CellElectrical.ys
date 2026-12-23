@@ -1,0 +1,195 @@
+// Test transport uses the native Cell::block.code() fingerprint and current
+// per-cell state. This is not a new binary format or production API.
+mod CellElectrical {
+    static i32 Opposite(i32 face) => face % 2 == 0 ? face + 1 : face - 1;
+
+    static i32 Bit(i32 face) {
+        let mut bit = 1;
+        for (let mut i = 0; i < face; i += 1) { bit *= 2; }
+        return bit;
+    }
+
+    static i32 CellKind(i32 code) {
+        let kind = code % 256;
+        if (kind == 3) { return 1; }
+        if (kind == 1 || kind == 7 || kind == 17 || kind == 22 || (kind == 20 && code / 65536 % 2 == 1)) {
+            return 2;
+        }
+        return 0;
+    }
+
+    static i32 ConnectionMask(i32 code) {
+        let kind = code % 256;
+        if (kind == 5) {
+            let facing = code / 65536 % 8;
+            return Bit(facing) + Bit(Opposite(facing));
+        }
+        if (kind == 12) { return Bit(code / 256 % 8); }
+        if (kind == 4 || kind == 6 || (kind >= 8 && kind <= 11)
+            || kind == 13 || kind == 14 || kind == 23 || kind == 24 || kind == 26) {
+            return 63;
+        }
+        return 0;
+    }
+
+    static i32 Nibble(i32 packed, i32 face) {
+        let mut low = packed % 16777216;
+        if (low < 0) { low += 16777216; }
+        for (let mut i = 0; i < face; i += 1) { low /= 16; }
+        return low % 16;
+    }
+
+    // Low nibble = weak, high nibble = strong. Mirrors native directional
+    // rules; no allocation or service call for each face.
+    static i32 Emit(i32 code, i32 p, i32 port, i32 watched, i32 to) {
+        let kind = code % 256;
+        if (kind == 8 || kind == 13 || kind == 14 || (kind == 26 && code / 256 % 2 == 1)) { return p; }
+        if (kind == 9 || kind == 10) {
+            return p + (to == code / 512 % 8 ? p * 16 : 0);
+        }
+        if (kind == 11) { return p + (to == 5 ? p * 16 : 0); }
+        if (kind == 4) {
+            return (to == code / 512 % 8 ? 0 : p) + (to == 4 ? p * 16 : 0);
+        }
+        if (kind == 5 || kind == 6 || kind == 12) {
+            let facing = kind == 5 ? code / 65536 % 8 : (kind == 6 ? code / 512 % 8 : code / 256 % 8);
+            return to == Opposite(facing) ? p * 17 : 0;
+        }
+        if (kind == 23 && code / 256 % 3 != 1) { return port; }
+        if (kind == 24) { return Nibble(watched, to) * 17; }
+        return 0;
+    }
+
+    // Four ints per cell: kind, directional wire mask, weak packed levels,
+    // strong packed levels. Codes are an internal fixture, valid native states.
+    static i32[] Electrical(in i32[] codes, in i32[] powers, in i32[] ports, in i32[] watched) {
+        let count = codes.Length;
+        if (powers.Length != count || ports.Length != count || watched.Length != count
+            || count > 2147483647 / 4) { return new i32[0]; }
+        let mut result = new i32[count * 4];
+        for (let mut i = 0; i < count; i += 1) {
+            let code = codes[i];
+            if (code < 0 || powers[i] < 0 || powers[i] > 15 || ports[i] < 0 || ports[i] > 15) {
+                return new i32[0];
+            }
+            let offset = i * 4;
+            result[offset] = CellKind(code);
+            result[offset + 1] = ConnectionMask(code);
+            let mut factor = 1;
+            let mut weak = 0;
+            let mut strong = 0;
+            for (let mut face = 0; face < 6; face += 1) {
+                let value = Emit(code, powers[i], ports[i], watched[i], face);
+                weak += (value % 16) * factor;
+                strong += (value / 16) * factor;
+                factor *= 16;
+            }
+            result[offset + 2] = weak;
+            result[offset + 3] = strong;
+        }
+        return result;
+    }
+
+    static i32 KindAt(in i32[] electrical, i32 index) => index < 0 ? 0 : electrical[index * 4];
+
+    static bool Points(i32 mask, i32 face) => mask / Bit(face) % 2 == 1;
+
+    static i32 Shape(in i32[] electrical, in i32[] near, in i32[] slopes, i32 index) {
+        let mut turns = 0;
+        let mut count = 0;
+        let openAbove = KindAt(in electrical, near[index * 6 + 4]) != 2;
+        for (let mut direction = 0; direction < 4; direction += 1) {
+            let side = near[index * 6 + direction];
+            let kind = KindAt(in electrical, side);
+            let mut turnsHere = kind == 1 || (side >= 0 && Points(electrical[side * 4 + 1], direction));
+            if (!turnsHere) {
+                if (kind == 2) {
+                    turnsHere = openAbove && KindAt(in electrical, slopes[index * 8 + direction]) == 1;
+                } else {
+                    turnsHere = KindAt(in electrical, slopes[index * 8 + 4 + direction]) == 1;
+                }
+            }
+            if (turnsHere) { turns += Bit(direction); count += 1; }
+        }
+        if (count == 0) { turns = 15; }
+        else if (count == 1) { turns = turns == 1 || turns == 2 ? 3 : 12; }
+        return turns + 32;
+    }
+
+    static i32 SolidStrong(in i32[] electrical, in i32[] near, i32 index) {
+        let mut strongest = 0;
+        for (let mut direction = 0; direction < 6; direction += 1) {
+            let cell = near[index * 6 + direction];
+            if (cell >= 0 && KindAt(in electrical, cell) == 0) {
+                let power = Nibble(electrical[cell * 4 + 3], Opposite(direction));
+                if (power > strongest) { strongest = power; }
+            }
+        }
+        return strongest;
+    }
+
+    // Before attenuation: one shape mask, solid strong level and external
+    // wire source per active cell. Adjacency is the native-tested index
+    // representation, not a call into the VM during the pass.
+    static i32[] BeforeWire(in i32[] electrical, in i32[] near, in i32[] slopes) {
+        let length = electrical.Length;
+        if (length % 4 != 0) { return new i32[0]; }
+        let count = length / 4;
+        if (count > 2147483647 / 8 || near.Length != count * 6 || slopes.Length != count * 8) { return new i32[0]; }
+        let mut result = new i32[count * 3];
+        for (let mut index = 0; index < count; index += 1) {
+            let kind = KindAt(in electrical, index);
+            if (kind == 1) { result[index * 3] = Shape(in electrical, in near, in slopes, index); }
+            else if (kind == 2) { result[index * 3 + 1] = SolidStrong(in electrical, in near, index); }
+        }
+        for (let mut index = 0; index < count; index += 1) {
+            if (KindAt(in electrical, index) != 1) { continue; }
+            let mut seed = 0;
+            for (let mut direction = 0; direction < 6; direction += 1) {
+                let cell = near[index * 6 + direction];
+                if (cell < 0) { continue; }
+                let kind = KindAt(in electrical, cell);
+                let value = kind == 1 ? 0 : (kind == 2 ? result[cell * 3 + 1] : Nibble(electrical[cell * 4 + 2], Opposite(direction)));
+                if (value > seed) { seed = value; }
+            }
+            result[index * 3 + 2] = seed;
+        }
+        return result;
+    }
+
+    // After attenuation: solid weak and received(true) for every active
+    // cell. Reader scheduling and component mutation are outside this pass.
+    static i32[] AfterWire(in i32[] electrical, in i32[] near, in i32[] before, in i32[] powers) {
+        let count = powers.Length;
+        if (count > 2147483647 / 6 || electrical.Length != count * 4
+            || near.Length != count * 6 || before.Length != count * 3) { return new i32[0]; }
+        let mut result = new i32[count * 2];
+        for (let mut index = 0; index < count; index += 1) {
+            if (KindAt(in electrical, index) != 2) { continue; }
+            let mut weak = before[index * 3 + 1];
+            for (let mut direction = 0; direction < 6; direction += 1) {
+                let cell = near[index * 6 + direction];
+                if (cell >= 0 && KindAt(in electrical, cell) == 1 && Points(before[cell * 3], Opposite(direction)) && powers[cell] > weak) {
+                    weak = powers[cell];
+                }
+            }
+            result[index * 2] = weak;
+        }
+        for (let mut index = 0; index < count; index += 1) {
+            let mut received = 0;
+            for (let mut direction = 0; direction < 6; direction += 1) {
+                let cell = near[index * 6 + direction];
+                if (cell < 0) { continue; }
+                let kind = KindAt(in electrical, cell);
+                let mut value = 0;
+                if (kind == 1) { value = Points(before[cell * 3], Opposite(direction)) ? powers[cell] : 0; }
+                else if (kind == 2) { value = result[cell * 2]; }
+                else { value = Nibble(electrical[cell * 4 + 2], Opposite(direction)); }
+                if (value > received) { received = value; }
+            }
+            result[index * 2 + 1] = received;
+        }
+        return result;
+    }
+
+}

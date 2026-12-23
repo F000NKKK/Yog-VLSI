@@ -186,3 +186,34 @@ The topology builder is not yet a production VM; there are no per-tick
 JNI calls in the candidate, but native cell-state sampling is still the
 source for the joined fixture. The time to rebuild topology and the
 component/solid power passes must be tested separately before switching.
+
+## Electrical phases on JVM
+
+`CellElectrical.ys` consumes the **test-only** packed native block fingerprint
+and current cell state. It derives wire/solid classification, connection
+mask and all six weak/strong outputs, then evaluates wire shape, solid
+strong power, external wire source levels, solid weak power and the
+`received(true)` input of each cell. The native fixture also supplies
+neighbor and slope ranks; the candidate constructs the CSR in JVM and uses
+the already-validated resident wire workspace between the pre/post phases.
+The fingerprint is not a proposed public serialization or ABI. The native
+world still owns cell/timer mutation at this stage.
+
+To regenerate and compare the fixture against the actual JVM compilation
+(with the JDK/runtime variables used by the earlier commands):
+
+```sh
+bash tools/script-parity/run-electrical-jvm-local.sh /tmp/vlsi-electrical-evidence
+```
+
+The 2026-12-23 local run matched 2,576 native cell-state cases (all block
+categories, six directions, varying power, port input and ALU face levels),
+92 native snapshots with 582,406 active cells and 269,141 wire levels,
+including 64 heterogeneous seeded boards. All classification, connection,
+emissions, shape, initial levels, resulting wire levels and solid/received
+outputs matched. The Java runner rebuilt topology 71 times and reused the
+resident graph otherwise. Four independent interpreter/backend tests
+cover directional semantics, a source-wire-solid chain, malformed array
+lengths and generated Java without Yog native or `Ref` calls. Component
+timers and reader scheduling are not yet migrated. This proof includes
+no timing, allocation or SIMD claims for these additional phases.

@@ -345,3 +345,5 @@ mod moving;
 mod nested;
 
 mod wire_snapshots;
+
+mod electrical_snapshots;

@@ -1,0 +1,81 @@
+//! Directional electrical semantics and aggregate passes on primitive arrays.
+use yog_script_analyze::{check, system};
+use yog_script_run::{Interp, Program, Value};
+
+const SCRIPT: &str = include_str!("../fixtures/CellElectrical.ys");
+
+fn invoke(name: &str, arrays: &[&[i64]]) -> Vec<i64> {
+    let checked = check("CellElectrical.ys", SCRIPT);
+    assert!(checked.problems.is_empty(), "{:#?}", checked.problems);
+    let program = Program::of(&[&system::DECLS, &checked.file.decls]);
+    let args = arrays
+        .iter()
+        .map(|values| Value::list(values.iter().copied().map(Value::Int).collect()))
+        .collect();
+    let Value::List(result) = Interp::new(&program)
+        .call(name, args)
+        .expect("electrical pass")
+    else {
+        panic!("expected array")
+    };
+    result
+        .borrow()
+        .iter()
+        .map(|value| match value {
+            Value::Int(index) => *index,
+            _ => panic!("expected integer"),
+        })
+        .collect()
+}
+
+#[test]
+fn directional_emissions_and_cell_flags() {
+    let code = [9 + 256 + 5 * 512, 5 + 2 * 256 + 3 * 65536, 20 + 65536, 24];
+    let watched = i64::from(0xf012_3456u32 as i32);
+    assert_eq!(
+        invoke(
+            "Electrical",
+            &[&code, &[15, 7, 0, 0], &[0; 4], &[0, 0, 0, watched]]
+        ),
+        [
+            0, 63, 0xff_ffff, 0xf0_0000, 0, 12, 0x700, 0x700, 2, 0, 0, 0, 0, 63, 0x12_3456,
+            0x12_3456
+        ]
+    );
+}
+
+#[test]
+fn source_wire_solid_and_received_faces() {
+    let electrical = invoke(
+        "Electrical",
+        &[&[9 + 256 + 2 * 512, 3, 1], &[15, 0, 0], &[0; 3], &[0; 3]],
+    );
+    let near = [
+        -1, -1, 1, -1, -1, -1, -1, -1, 2, 0, -1, -1, -1, -1, -1, 1, -1, -1,
+    ];
+    let slopes = [-1; 24];
+    let before = invoke("BeforeWire", &[&electrical, &near, &slopes]);
+    assert_eq!(before, [0, 0, 0, 44, 0, 15, 0, 0, 0]);
+    assert_eq!(
+        invoke("AfterWire", &[&electrical, &near, &before, &[0, 15, 0]]),
+        [0, 15, 0, 15, 15, 15]
+    );
+}
+
+#[test]
+fn malformed_arrays_are_rejected() {
+    assert!(invoke("Electrical", &[&[1], &[], &[0], &[0]]).is_empty());
+    assert!(invoke("Electrical", &[&[3], &[16], &[0], &[0]]).is_empty());
+    assert!(invoke("BeforeWire", &[&[0, 0, 0, 0], &[], &[]]).is_empty());
+    assert!(invoke("AfterWire", &[&[0, 0, 0, 0], &[], &[], &[0]]).is_empty());
+}
+
+#[test]
+fn generated_electrical_java_has_no_native_or_ref_calls() {
+    let checked = check("CellElectrical.ys", SCRIPT);
+    assert!(checked.problems.is_empty(), "{:#?}", checked.problems);
+    let java = yog_script_java::compile("CellElectrical.ys", SCRIPT, &checked, "vlsi.parity")
+        .unwrap_or_else(|problems| panic!("{problems:#?}"));
+    assert!(!java.source.contains("dev.yog.script.Ref<"));
+    assert!(!java.source.contains("YogServices"));
+}

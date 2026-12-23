@@ -99,7 +99,7 @@ fn export_native_wire_snapshots() {
     output.flush().expect("fixture output");
 }
 
-fn visit_snapshots(mut visit: impl FnMut(&RedstoneVM)) {
+pub(super) fn visit_snapshots(mut visit: impl FnMut(&RedstoneVM)) {
     visit(&RedstoneVM::new(16));
     let mut vm = stairs();
     visit(&vm);

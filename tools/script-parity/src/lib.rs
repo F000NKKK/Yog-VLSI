@@ -239,3 +239,6 @@ mod wire_tests;
 
 #[cfg(test)]
 mod topology_tests;
+
+#[cfg(test)]
+mod electrical_tests;
