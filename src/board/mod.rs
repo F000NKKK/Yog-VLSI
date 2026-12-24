@@ -33,6 +33,7 @@ use crate::chip::{ChipMeta, CircuitData};
 use crate::content::Tier;
 use crate::vm::{PortMode, RedstoneVM};
 
+mod chip_simulation;
 mod protocol;
 mod server;
 #[cfg(test)]
@@ -131,7 +132,7 @@ pub(super) const BUS_ROWS: u16 = 4;
 pub(super) struct Installed {
     meta: ChipMeta,
     circuit: CircuitData,
-    sim: crate::compile::ChipSim,
+    sim: chip_simulation::BoardChipSimulation,
 }
 
 impl Installed {
@@ -148,7 +149,15 @@ impl Installed {
             .filter(|p| p.dir.outputs())
             .map(|p| (p.x, p.y, p.z))
             .collect();
-        let sim = crate::compile::ChipSim::new(vm, ins, outs, Some(&meta.id));
+        let sim = chip_simulation::BoardChipSimulation::select(
+            vm,
+            ins,
+            outs,
+            &meta.id,
+            meta.tier.steps_per_tick(),
+            chip_simulation::BackendPreference::configured(),
+            crate::vm::resident::GameBus,
+        );
         Installed { meta, circuit, sim }
     }
 }

@@ -4,7 +4,7 @@ use super::*;
 
 const BUDGETS: [u32; 6] = [0, 1, 2, 4, 8, 32];
 
-pub(super) fn initial(case: u32) -> RedstoneVM {
+pub(crate) fn initial(case: u32) -> RedstoneVM {
     let mut vm = if case < 24 {
         powered_circuit(case)
     } else {

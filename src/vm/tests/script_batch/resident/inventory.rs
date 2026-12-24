@@ -1,48 +1,8 @@
 //! Native-authoritative inventory leases through generated YogBus records.
-use super::{motion::cell_state, transport::InventoryOpenRequest, *};
+use super::{transport::InventoryOpenRequest, *};
 use crate::vm::tests::inventory_batch_snapshots::initial;
 
-pub(super) fn inventory_checkpoint(vm: &RedstoneVM) -> Option<Vec<i32>> {
-    if !vm.nested.is_empty() || vm.items.len() > u16::MAX as usize + 1 {
-        return None;
-    }
-    let count = i32::try_from(vm.active.len()).ok()?;
-    let slots: usize = vm.inventories.values().map(Vec::len).sum();
-    let mut frame = vec![
-        1,
-        i32::from(vm.quiet),
-        i32::from(vm.tick != 0),
-        i32::try_from(vm.size).ok()?,
-        count,
-        i32::try_from(vm.items.len()).ok()?,
-        i32::try_from(slots).ok()?,
-        vm.rng as u32 as i32,
-        (vm.rng >> 32) as i32,
-    ];
-    for &index in &vm.active {
-        let c = vm.get(index);
-        let code = i32::try_from(c.block.code()).ok()?;
-        if !matches!(code % 256, 1..=23) {
-            return None;
-        }
-        frame.push(i32::try_from(index).ok()?);
-        frame.extend(cell_state(c)?);
-    }
-    frame.extend(vm.items.iter().map(|item| i32::from(max_stack(item))));
-    let mut written = 0;
-    for &index in &vm.active {
-        if let Some(inventory) = vm.inventories.get(&index) {
-            for &(id, quantity) in inventory {
-                if quantity > 0 && quantity > max_stack(vm.items.get(id as usize)?) {
-                    return None;
-                }
-                frame.extend([i32::from(id), i32::from(quantity)]);
-                written += 1;
-            }
-        }
-    }
-    (written == slots).then_some(frame)
-}
+pub(super) use crate::vm::resident::inventory_checkpoint;
 
 pub(super) fn inventory_open_request(
     vm: &RedstoneVM,

@@ -94,6 +94,7 @@ mod grid;
 mod items;
 mod nested;
 mod pistons;
+pub(crate) mod resident;
 mod step;
 mod wire;
 

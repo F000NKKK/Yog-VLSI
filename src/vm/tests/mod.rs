@@ -360,4 +360,4 @@ mod piston_tick_snapshots;
 
 mod inventory_snapshots;
 
-mod inventory_batch_snapshots;
+pub(crate) mod inventory_batch_snapshots;
