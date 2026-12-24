@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 use std::time::Instant;
 
-use super::super::{RedstoneVM, MAX_POWER};
-use super::checkpoint::{input_ports, inventory_checkpoint, native_advance, output_ports};
+use super::super::{MAX_POWER, RedstoneVM};
+use super::batch::SimulationBatch;
+use super::checkpoint::{input_ports, inventory_checkpoint, output_ports};
 use super::inputs::PendingInputs;
 use super::journal::Journal;
 use super::transport::{InventoryOpenRequest, InventoryTransport, Session};
@@ -135,7 +136,7 @@ impl<T: InventoryTransport> ResidentChip<T> {
 
     fn advance(&mut self, updates: Vec<i32>, budget: u32) -> u32 {
         let Some(lease) = &self.lease else {
-            return self.advance_native(&updates, budget);
+            return self.advance_native(updates, budget);
         };
         let request = lease.advance(updates, budget as i32);
         let reply = self.transport.advance_inventory(&request);
@@ -146,7 +147,8 @@ impl<T: InventoryTransport> ResidentChip<T> {
                     *output = level as u8;
                 }
             }
-            self.journal.push(request, reply);
+            self.journal
+                .record(SimulationBatch::new(request.updates, budget, false), reply);
             if self.journal.due() {
                 return self.reconcile().unwrap_or(steps);
             }
@@ -155,11 +157,11 @@ impl<T: InventoryTransport> ResidentChip<T> {
         // An uncertain remote request is never retried. Replay only the
         // confirmed journal, close the lease, then execute this one once.
         self.recover();
-        self.advance_native(&request.updates, budget)
+        self.advance_native(request.updates, budget)
     }
 
-    fn advance_native(&mut self, updates: &[i32], budget: u32) -> u32 {
-        let reply = native_advance(&mut self.native, updates, budget);
+    fn advance_native(&mut self, updates: Vec<i32>, budget: u32) -> u32 {
+        let reply = SimulationBatch::new(updates, budget, false).apply(&mut self.native);
         reply[0] as u32
     }
 
@@ -204,8 +206,8 @@ impl<T: InventoryTransport> ResidentChip<T> {
         // ever reading projected fields back into the authoritative VM.
         let frames = self.input.take();
         self.recover();
-        native_advance(&mut self.native, &frames.transient, 0);
-        native_advance(&mut self.native, &frames.final_values, 0);
+        SimulationBatch::new(frames.transient, 0, false).apply(&mut self.native);
+        SimulationBatch::new(frames.final_values, 0, false).apply(&mut self.native);
         self.native.clone()
     }
 }

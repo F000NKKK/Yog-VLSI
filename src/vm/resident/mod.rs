@@ -1,4 +1,5 @@
 //! Optional installed-chip backend. The full native VM remains authoritative.
+mod batch;
 mod checkpoint;
 mod chip;
 mod inputs;
@@ -15,3 +16,8 @@ pub(crate) use transport::GameBus;
 
 #[cfg(test)]
 pub(crate) use super::tests::inventory_batch_snapshots::initial as inventory_fixture;
+
+#[cfg(test)]
+pub(in crate::vm) use batch::SimulationBatch;
+#[cfg(test)]
+pub(in crate::vm) use journal::Journal;

@@ -1,5 +1,5 @@
 use super::*;
-use crate::vm::resident::{test_transport::Process, transport::Session};
+use crate::vm::resident::{Journal, SimulationBatch, test_transport::Process, transport::Session};
 use yog_api::Schema;
 
 #[derive(Schema)]
@@ -110,6 +110,26 @@ fn assert_root(vm: &RedstoneVM, checkpoint: &[i32]) -> usize {
     count * 8
 }
 
+fn assert_native_anchor(anchor: &mut RedstoneVM, reference: &mut RedstoneVM) -> usize {
+    assert_eq!(anchor.tick, reference.tick);
+    assert_eq!(anchor.quiet, reference.quiet);
+    assert_eq!(anchor.alu_changes, reference.alu_changes);
+    assert_eq!(anchor.dirty, reference.dirty);
+    assert_eq!(anchor.unstable, reference.unstable);
+    assert_eq!(anchor.dirty_readers, reference.dirty_readers);
+    let mut actual = Vec::new();
+    let mut expected = Vec::new();
+    cell_state(&mut actual, anchor);
+    cell_state(&mut expected, reference);
+    assert_eq!(actual, expected);
+    actual.clear();
+    expected.clear();
+    inspect_tree(&mut actual, anchor);
+    inspect_tree(&mut expected, reference);
+    assert_eq!(actual, expected);
+    actual.len() / 4
+}
+
 fn reopen(
     process: &mut Process,
     request: &mut OpenRequest,
@@ -137,11 +157,16 @@ fn fixed_nested_leases_restore_and_isolate() {
     let mut reopened = 0;
     let mut lost = 0;
     let mut fields = 0;
+    let mut journals = 0;
+    let mut journal_fields = 0;
+    let mut zero_ticks = 0;
     for case in 0..60 {
         let mut vm = board(case);
         let mut open_request = request(&mut vm, case);
         let mut lease = open(&mut process, &open_request);
         let initial = snapshot(&mut process, &lease);
+        let mut anchor = vm.clone();
+        let mut journal = Journal::new(initial.len(), 32);
         open_request.token = uuid::Uuid::new_v4().to_string();
         assert!(process
             .call::<_, String>(12, &open_request)
@@ -200,6 +225,9 @@ fn fixed_nested_leases_restore_and_isolate() {
             if batch % 17 == 4 {
                 let stale = lease.clone();
                 process.reload();
+                assert!(journal.replay(&mut anchor).matched);
+                journal_fields += assert_native_anchor(&mut anchor, &mut vm);
+                journals += 1;
                 lease = reopen(&mut process, &mut open_request, &stale, previous.clone());
                 assert_ne!(lease.epoch, stale.epoch);
                 reopened += 1;
@@ -211,6 +239,9 @@ fn fixed_nested_leases_restore_and_isolate() {
                 // then execute the unconfirmed batch once on a fresh lease.
                 process.discard_next = true;
                 assert!(process.call::<_, Vec<i32>>(13, &frame).is_none());
+                assert!(journal.replay(&mut anchor).matched);
+                journal_fields += assert_native_anchor(&mut anchor, &mut vm);
+                journals += 1;
                 let stale = lease.clone();
                 assert_eq!(process.call::<_, bool>(4, &stale.close()), Some(true));
                 lease = reopen(&mut process, &mut open_request, &stale, previous);
@@ -220,21 +251,32 @@ fn fixed_nested_leases_restore_and_isolate() {
                 lost += 1;
             }
             let expected = native_projection(&mut vm, &frame);
-            assert_eq!(
-                process.call::<_, Vec<i32>>(13, &frame).unwrap(),
-                expected,
-                "case {case}, batch {batch}"
-            );
+            let reply = process.call::<_, Vec<i32>>(13, &frame).unwrap();
+            assert_eq!(reply, expected, "case {case}, batch {batch}");
+            if new_tick && budget == 0 {
+                zero_ticks += 1;
+            }
+            journal.record(SimulationBatch::new(frame.updates, budget, new_tick), reply);
             let checkpoint = snapshot(&mut process, &lease);
             fields += assert_root(&vm, &checkpoint);
+            if journal.due() {
+                assert!(journal.replay(&mut anchor).matched);
+                journal_fields += assert_native_anchor(&mut anchor, &mut vm);
+                journal.reset_limit(checkpoint.len());
+                journals += 1;
+            }
         }
+        assert!(journal.replay(&mut anchor).matched);
+        journal_fields += assert_native_anchor(&mut anchor, &mut vm);
+        journals += 1;
         assert_eq!(process.call::<_, bool>(4, &lease.close()), Some(true));
         assert!(snapshot(&mut process, &lease).is_empty());
     }
+    assert!(zero_ticks > 0);
     assert_eq!(reopened, 240);
     assert_eq!(lost, 180);
     process.finish();
     eprintln!(
-        "60 nested leases, 3600 typed native comparisons, {reopened} provider reloads, {lost} once-only lost replies, {fields} exact parent cell fields"
+        "60 nested leases, 3600 typed native comparisons, {reopened} provider reloads, {lost} once-only lost replies, {fields} exact parent cell fields; {journals} authoritative journal replays, {journal_fields} exact recursive fields, {zero_ticks} zero-budget server-tick resets"
     );
 }

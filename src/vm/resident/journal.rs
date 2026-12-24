@@ -1,16 +1,15 @@
 use super::super::RedstoneVM;
-use super::checkpoint::native_advance;
-use super::transport::AdvanceRequest;
+use super::batch::SimulationBatch;
 
 struct Confirmed {
-    request: AdvanceRequest,
+    batch: SimulationBatch,
     reply: Vec<i32>,
 }
 
 /// Bound recovery by the chip's existing tier step allowance and by the
 /// size of its complete checkpoint. This is not a new simulation limit:
 /// reconciliation advances the native anchor and clears confirmed history.
-pub(super) struct Journal {
+pub(in crate::vm) struct Journal {
     entries: Vec<Confirmed>,
     words: usize,
     steps: u32,
@@ -18,13 +17,13 @@ pub(super) struct Journal {
     step_limit: u32,
 }
 
-pub(super) struct Replay {
+pub(in crate::vm) struct Replay {
     pub matched: bool,
     pub last_steps: Option<u32>,
 }
 
 impl Journal {
-    pub(super) fn new(frame_words: usize, tier_steps: u32) -> Self {
+    pub(in crate::vm) fn new(frame_words: usize, tier_steps: u32) -> Self {
         Self {
             entries: Vec::new(),
             words: 0,
@@ -34,30 +33,29 @@ impl Journal {
         }
     }
 
-    pub(super) fn push(&mut self, request: AdvanceRequest, reply: Vec<i32>) {
+    pub(in crate::vm) fn record(&mut self, batch: SimulationBatch, reply: Vec<i32>) {
         self.words = self
             .words
-            .saturating_add(request.updates.len() + reply.len() + 1);
-        self.steps = self.steps.saturating_add(request.budget as u32);
-        self.entries.push(Confirmed { request, reply });
+            .saturating_add(batch.updates.len() + reply.len() + 1 + usize::from(batch.new_tick));
+        self.steps = self.steps.saturating_add(batch.budget);
+        self.entries.push(Confirmed { batch, reply });
     }
 
-    pub(super) fn due(&self) -> bool {
+    pub(in crate::vm) fn due(&self) -> bool {
         self.words >= self.word_limit || self.steps >= self.step_limit
     }
 
-    pub(super) fn reset_limit(&mut self, frame_words: usize) {
+    pub(in crate::vm) fn reset_limit(&mut self, frame_words: usize) {
         self.word_limit = frame_words;
     }
 
-    pub(super) fn replay(&mut self, native: &mut RedstoneVM) -> Replay {
+    pub(in crate::vm) fn replay(&mut self, native: &mut RedstoneVM) -> Replay {
         let mut report = Replay {
             matched: true,
             last_steps: None,
         };
         for entry in self.entries.drain(..) {
-            let result =
-                native_advance(native, &entry.request.updates, entry.request.budget as u32);
+            let result = entry.batch.apply(native);
             report.matched &= result == entry.reply;
             report.last_steps = result.first().map(|&steps| steps as u32);
         }

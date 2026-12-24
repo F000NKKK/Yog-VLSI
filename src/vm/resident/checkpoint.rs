@@ -1,4 +1,4 @@
-use super::super::{max_stack, BlockType, Cell, PortMode, RedstoneVM};
+use super::super::{BlockType, Cell, PortMode, RedstoneVM, max_stack};
 
 fn cell_words(cell: &Cell) -> Option<[i32; 8]> {
     let code = i32::try_from(cell.block.code()).ok()?;
@@ -92,19 +92,4 @@ pub(super) fn output_ports(vm: &RedstoneVM) -> impl Iterator<Item = (u32, u8)> +
         let c = vm.get(index);
         c.is_output_port().then_some((index, c.power))
     })
-}
-
-/// The requests here have already been built from owned, sorted input ports.
-/// No remote result is imported into the native VM.
-pub(super) fn native_advance(vm: &mut RedstoneVM, updates: &[i32], budget: u32) -> Vec<i32> {
-    for &[index, power] in updates.as_chunks::<2>().0 {
-        let (x, y, z) = vm.pos(index as u32);
-        vm.set_port_input(x, y, z, power as u8);
-    }
-    let steps = vm.settle(budget);
-    let mut result = vec![steps as i32, i32::from(vm.quiet)];
-    for (index, power) in output_ports(vm) {
-        result.extend([index as i32, i32::from(power)]);
-    }
-    result
 }
