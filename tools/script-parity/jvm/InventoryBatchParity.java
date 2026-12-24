@@ -100,8 +100,8 @@ public final class InventoryBatchParity {
             }
             cases++;
         }
-        InventoryParity.equal(48, cases, "cases");
-        InventoryParity.equal(1728, batches, "batches");
+        InventoryParity.equal(72, cases, "cases");
+        InventoryParity.equal(2592, batches, "batches");
         if (changed == 0 || quietTotal == 0 || dirtyZero == 0 || recovered == 0) throw new AssertionError("missing coverage");
         System.out.printf("Inventory batches: %d boards, %d batches, %d steps, %d quiet, %d dirty zero-step, %d changed geometries, %d reopens, %d once-only replays, %d exact fields%n",
             cases, batches, stepsTotal, quietTotal, dirtyZero, changed, reopened, recovered, fields);

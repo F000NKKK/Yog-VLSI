@@ -242,6 +242,105 @@ pub(super) fn mixed_circuit(case: u32) -> RedstoneVM {
     vm
 }
 
+/// Disconnected runs sharing an output, multi-source branches and movable
+/// cables/ports. Retain the inventory/clock cases in the lower layers.
+pub(super) fn cable_circuit(case: u32) -> RedstoneVM {
+    let mut vm = mixed_circuit(case);
+    let input = BlockType::RedstonePort { output: false };
+    let output = BlockType::RedstonePort { output: true };
+    for x in [1, 2, 4, 5] {
+        vm.set_block(x, 3, 2, BlockType::Cable);
+    }
+    vm.set_block(0, 3, 2, input);
+    vm.set_block(6, 3, 2, input);
+    vm.set_block(2, 3, 3, input);
+    vm.set_block(0, 3, 1, BlockType::Port(PortMode::Input));
+    vm.set_block(6, 3, 1, BlockType::Port(PortMode::Input));
+    vm.set_block(2, 3, 4, BlockType::Port(PortMode::Input));
+    vm.set_block(3, 3, 2, output);
+    vm.set_block(3, 3, 1, BlockType::Port(PortMode::Output));
+    vm.set_block(
+        3,
+        3,
+        3,
+        BlockType::Repeater {
+            delay_ticks: 2,
+            facing: Facing::North,
+        },
+    );
+    vm.set_block(
+        3,
+        4,
+        2,
+        BlockType::Observer {
+            facing: Facing::Down,
+        },
+    );
+    vm.set_block(
+        3,
+        2,
+        2,
+        BlockType::RedstoneTorch {
+            lit: true,
+            attach: Facing::Up,
+        },
+    );
+    vm.set_block(5, 3, 3, output);
+    vm.set_block(5, 3, 4, dropper(Facing::North));
+    vm.set_items(5, 3, 4, &[(0, ITEMS[1].into(), 5)]);
+    vm.set_block(4, 3, 3, hopper(Facing::Down));
+    vm.set_block(4, 2, 3, chest(3, None));
+    vm.set_items(4, 3, 3, &[(0, ITEMS[0].into(), 8)]);
+    vm.set_block(7, 7, 7, output);
+    let isolated = vm.idx(7, 7, 7);
+    vm.get_mut(isolated).power = 9;
+    match case % 4 {
+        0 => {
+            vm.set_block(
+                1,
+                3,
+                1,
+                BlockType::Piston {
+                    facing: Facing::South,
+                    sticky: true,
+                    extended: false,
+                },
+            );
+            vm.set_block(1, 4, 1, BlockType::Port(PortMode::Input));
+        }
+        1 => {
+            // Moving an output port disconnects it from its cable.
+            vm.set_block(
+                3,
+                4,
+                2,
+                BlockType::Piston {
+                    facing: Facing::Down,
+                    sticky: true,
+                    extended: false,
+                },
+            );
+            vm.set_block(3, 5, 2, BlockType::Port(PortMode::Input));
+        }
+        2 => {
+            // A source-free run must clear a transported nonzero level.
+            vm.set_block(6, 6, 6, BlockType::Cable);
+            vm.set_block(5, 6, 6, output);
+            let cable = vm.idx(6, 6, 6);
+            let port = vm.idx(5, 6, 6);
+            vm.get_mut(cable).power = 13;
+            vm.get_mut(port).power = 13;
+        }
+        _ => {
+            // Two branches of one run, including a duplicate input contact.
+            vm.set_block(1, 3, 3, BlockType::Cable);
+            vm.set_block(1, 4, 3, BlockType::Cable);
+            vm.set_block(2, 4, 3, BlockType::Cable);
+        }
+    }
+    vm
+}
+
 pub(super) fn full_state(out: &mut Vec<u8>, vm: &RedstoneVM) {
     word(out, vm.active.len() as u32);
     for &index in &vm.active {
@@ -310,5 +409,41 @@ fn export_native_inventory_ticks() {
     for case in 64..112 {
         serialize_ticks(&mut out, mixed_circuit(case), case);
     }
+    for case in 112..136 {
+        serialize_ticks(&mut out, cable_circuit(case), case);
+    }
     std::fs::write(path, out).unwrap();
+}
+
+#[test]
+fn analog_runs_publish_in_native_order_after_readers() {
+    let mut vm = RedstoneVM::new(8);
+    let input = BlockType::RedstonePort { output: false };
+    let output = BlockType::RedstonePort { output: true };
+    vm.set_block(0, 0, 0, BlockType::Port(PortMode::Input));
+    vm.set_block(1, 0, 0, input);
+    vm.set_block(2, 0, 0, BlockType::Cable);
+    vm.set_block(3, 0, 0, output);
+    vm.set_block(4, 0, 0, BlockType::Cable);
+    vm.set_block(5, 0, 0, input);
+    vm.set_block(6, 0, 0, BlockType::Port(PortMode::Input));
+    vm.set_block(3, 0, 1, BlockType::Port(PortMode::Output));
+    vm.set_port_input(0, 0, 0, 15);
+    vm.set_port_input(6, 0, 0, 6);
+    vm.step();
+    assert_eq!(vm.cell(2, 0, 0).power, 15);
+    assert_eq!(vm.cell(4, 0, 0).power, 6);
+    assert_eq!(vm.cell(3, 0, 0).power, 6, "last run, not global max");
+    assert_eq!(vm.get_port_output(3, 0, 1), 0);
+    vm.set_port_input(6, 0, 0, 0);
+    vm.step();
+    assert_eq!(vm.get_port_output(3, 0, 1), 6, "read before cable publish");
+    assert_eq!(vm.cell(4, 0, 0).power, 0);
+    assert_eq!(vm.cell(3, 0, 0).power, 0);
+    vm.set_block(2, 0, 0, BlockType::Air);
+    vm.set_block(4, 0, 0, BlockType::Air);
+    let output_index = vm.idx(3, 0, 0);
+    vm.get_mut(output_index).power = 9;
+    vm.step();
+    assert_eq!(vm.cell(3, 0, 0).power, 9, "isolated output retains power");
 }

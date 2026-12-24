@@ -50,7 +50,7 @@ fn updates(vm: &RedstoneVM, case: u32, batch: usize) -> Vec<i32> {
 
 fn batch_cases(transport: &LocalTransport) {
     let (mut batches, mut fields, mut changed, mut quiet, mut dirty_zero) = (0, 0, 0, 0, 0);
-    for case in 0..48 {
+    for case in 0..72 {
         let mut native = initial(case);
         let mut resident = Owner::open_inventory_for(
             transport.clone(),
@@ -81,7 +81,7 @@ fn batch_cases(transport: &LocalTransport) {
     }
     assert!(changed > 0 && quiet > 0 && dirty_zero > 0);
     println!(
-        "48 inventory leases, {batches} batches, {changed} changed geometries, {quiet} quiet, {dirty_zero} dirty zero, {fields} checkpoint words"
+        "72 inventory leases, {batches} batches, {changed} changed geometries, {quiet} quiet, {dirty_zero} dirty zero, {fields} checkpoint words"
     );
 }
 

@@ -8,6 +8,7 @@ public class RedstoneWorkspace {
     private i32[] _inventoryBack = new i32[0];
     private i32[] _sources = new i32[0];
     private i32[] _outputRanks = new i32[0];
+    private AnalogCableSystem _cables = new AnalogCableSystem();
     private WireWorkspace _wires = new WireWorkspace();
     private CellElectrical _electrical = new CellElectrical(0);
     private PowerBeforeWire _preparation = new PowerBeforeWire(0);
@@ -93,6 +94,7 @@ public class RedstoneWorkspace {
             let code = board.Columns.Codes[rank];
             if (this.SupportsMotion(code)) { continue; }
             let kind = BlockCode.Kind(code);
+            if (code == BlockCode.Cable || code == BlockCode.RedstonePort || code == BlockCode.RedstonePort + 256) { continue; }
             if (kind == BlockCode.Container && code < 1048576 && code / 131072 % 8 != 6) { continue; }
             if (kind == BlockCode.Hopper && code / 256 < FaceDirection.Count) { continue; }
             if (kind == BlockCode.Dropper && BlockCode.Face(code) < FaceDirection.Count && code / 256 % 16 < FaceDirection.Count && code < 8192) { continue; }
@@ -144,6 +146,7 @@ public class RedstoneWorkspace {
         this._preparation = new PowerBeforeWire(count);
         this._reception = new PowerReception(count);
         this._components = move components;
+        this._cables.Rebuild(in board);
         return true;
     }
 
@@ -216,6 +219,12 @@ public class RedstoneWorkspace {
         if (!this._reception.Calculate(in this._electrical, in this._board.Geometry, in this._preparation, in this._board.Columns.Powers)) { return false; }
         for (let mut i = 0; i < count; i += 1) {
             this._board.Columns.Points[i] = this._preparation.WirePoints(i); this._board.Columns.Strong[i] = this._preparation.SolidStrong(i); this._board.Columns.Weak[i] = this._reception.SolidWeak(i);
+        }
+        // The native cable phase follows lamp/port reception and precedes
+        // component decisions. Wire shapes and solid weak power stay frozen
+        // until the next tick; only directional emissions are refreshed.
+        if (this._cables.HasRuns() && this._cables.Advance(ref this._board, in this._reception)) {
+            if (!this._electrical.Calculate(in this._board.Columns.Codes, in this._board.Columns.Powers, in this._board.Columns.Ports, in this._board.Columns.Watched)) { return false; }
         }
         if (this._inventory != null) {
             this._inventory.SampleComparators(in this._board, in this._electrical, in this._preparation, in this._reception, ref this._inventoryBack);

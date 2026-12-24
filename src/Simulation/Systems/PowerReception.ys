@@ -30,7 +30,7 @@ public sealed class PowerReception {
             this._solidWeak[rank] = power;
         }
         for (let mut rank = 0; rank < count; rank += 1) {
-            let power = this.ReceivedPower(rank, in electrical, in geometry, in before, in powers);
+            let power = this.ReceivedNow(rank, in electrical, in geometry, in before, in powers);
             this._received[rank] = power;
         }
         return true;
@@ -48,7 +48,9 @@ public sealed class PowerReception {
         return strongest;
     }
 
-    private readonly i32 ReceivedPower(i32 rank, in CellElectrical electrical, in BoardGeometry geometry,
+    // Read current emissions against the frozen post-wire solid/wire state.
+    // Received(rank) instead retains the original reader-phase snapshot.
+    public readonly i32 ReceivedNow(i32 rank, in CellElectrical electrical, in BoardGeometry geometry,
         in PowerBeforeWire before, in i32[] powers) {
         let mut strongest = 0;
         for (let mut face = 0; face < FaceDirection.Count; face += 1) {

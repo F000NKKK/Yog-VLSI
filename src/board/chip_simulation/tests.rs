@@ -159,7 +159,7 @@ fn default_and_unsupported_do_not_open_a_lease() {
 }
 
 fn mixed_cases(shared: &Shared) {
-    for case in 0..48 {
+    for case in 0..72 {
         let mut native = inventory_fixture(case);
         let mut sim = select(native.clone(), BackendPreference::Script, shared.clone());
         assert!(
@@ -200,7 +200,7 @@ fn mixed_cases(shared: &Shared) {
         assert_native(sim, &native);
     }
     println!(
-        "48 actual installed-dispatch selections, 1728 native comparisons, exact final native anchors"
+        "72 actual installed-dispatch selections, 2592 native comparisons, exact final native anchors"
     );
 }
 

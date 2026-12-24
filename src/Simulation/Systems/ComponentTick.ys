@@ -88,7 +88,7 @@ public sealed class ComponentTick {
             } else if (kind == BlockCode.Dropper && inventoryBack.Length != 0) {
                 let triggered = code / 4096 % 2 == 1;
                 let powered = this.PistonPowered(in electrical, in geometry, in before, in reception, i, BlockCode.Face(code))
-                    || reception.Received(i) > 0;
+                    || reception.ReceivedNow(i, in electrical, in geometry, in before, in this._readerPower) > 0;
                 code = BlockCode.Dropper + BlockCode.Face(code) * 256 + (powered ? 4096 : 0);
                 if (powered && !triggered) { timer = 2; }
             } else if (kind == BlockCode.Piston && this._pistons.Length != 0) {

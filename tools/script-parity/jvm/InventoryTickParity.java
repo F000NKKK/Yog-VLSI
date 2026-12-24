@@ -43,12 +43,18 @@ public final class InventoryTickParity {
         }
     }
 
+    private static int[] ranksOf(Tick tick, int kind) {
+        return java.util.stream.IntStream.range(0, tick.indices().length)
+            .filter(rank -> tick.cells()[rank * 8] % 256 == kind)
+            .map(rank -> tick.indices()[rank]).toArray();
+    }
+
     public static void main(String[] args) throws Exception {
         ByteBuffer input = ByteBuffer.wrap(Files.readAllBytes(Path.of(args[0]))).order(ByteOrder.LITTLE_ENDIAN);
         InventoryParity.equal(0x544e4956, input.getInt(), "magic");
         InventoryParity.equal(2, input.getInt(), "version");
         var workspace = new RedstoneWorkspace();
-        int cases = 0, ticks = 0, mixedTicks = 0, changed = 0;
+        int cases = 0, ticks = 0, mixedTicks = 0, changed = 0, cableTicks = 0, cableMoves = 0, portMoves = 0;
         long fields = 0;
         while (input.hasRemaining()) {
             int size = input.getInt();
@@ -59,6 +65,9 @@ public final class InventoryTickParity {
             int[] slots = initial.inventory().packedSlots();
             if (!workspace.InitializeInventory(size, indices, initial.cells(), capacities, slots, initial.inventory().rng()))
                 throw new AssertionError("inventory initialize rejected " + cases);
+            if (cases >= 112 && (workspace.Initialize(size, indices, initial.cells())
+                || workspace.InitializeMotion(size, indices, initial.cells())))
+                throw new AssertionError("analog escaped into unversioned static/motion mode");
             if (workspace.Checkpoint().length != 0 || workspace.CheckpointMotion().length != 0
                 || workspace.Advance(new int[0], 1).length != 0 || workspace.AdvanceMotion(new int[0], 1).length != 0
                 || workspace.SettleBudget(1).length != 0 || workspace.SettleMotionBudget(1).length != 0)
@@ -68,6 +77,7 @@ public final class InventoryTickParity {
             if (workspace.InitializeInventory(size, indices, initial.cells(), capacities, invalidSlots, initial.inventory().rng()))
                 throw new AssertionError("overfull electrical inventory accepted " + cases);
             fields += initial.verify(workspace, "initial and rejected replacement " + cases);
+            Tick previous = initial;
             int steps = input.getInt();
             for (int step = 0; step < steps; step++) {
                 int changes = input.getInt();
@@ -77,6 +87,11 @@ public final class InventoryTickParity {
                 Tick after = Tick.read(input);
                 fields += after.verify(workspace, "case " + cases + " tick " + step);
                 if (!Arrays.equals(indices, after.indices())) changed++;
+                if (cases >= 112) {
+                    if (!Arrays.equals(ranksOf(previous, 25), ranksOf(after, 25))) cableMoves++;
+                    if (!Arrays.equals(ranksOf(previous, 26), ranksOf(after, 26))) portMoves++;
+                }
+                previous = after;
                 indices = after.indices();
                 if (step % 7 == 0) {
                     int[] checkpoint = workspace.CheckpointInventory();
@@ -86,7 +101,8 @@ public final class InventoryTickParity {
                     after.verify(reopened, "reopened " + cases + " tick " + step);
                     workspace = reopened;
                 }
-                if (cases >= 64) mixedTicks++;
+                if (cases >= 112) cableTicks++;
+                else if (cases >= 64) mixedTicks++;
                 ticks++;
             }
             cases++;
@@ -95,11 +111,13 @@ public final class InventoryTickParity {
             || workspace.InventorySlotCount(0) != 0 || workspace.Checkpoint().length != 10
             || workspace.CheckpointInventory().length != 0 || workspace.AdvanceInventory(new int[0], 1).length != 0)
             throw new AssertionError("inventory state leaked into static reinitialization");
-        InventoryParity.equal(112, cases, "cases");
-        InventoryParity.equal(4032, ticks, "ticks");
+        InventoryParity.equal(136, cases, "cases");
+        InventoryParity.equal(4896, ticks, "ticks");
         InventoryParity.equal(1728, mixedTicks, "mixed ticks");
+        InventoryParity.equal(864, cableTicks, "analog cable ticks");
+        if (cableMoves == 0 || portMoves == 0) throw new AssertionError("no actual analog cable and port movement");
         if (changed == 0) throw new AssertionError("no geometry changes");
-        System.out.printf("Inventory full tick parity: %d boards, %d ticks (%d mixed), %d changed geometries, %d exact state fields%n",
-            cases, ticks, mixedTicks, changed, fields);
+        System.out.printf("Inventory full tick parity: %d boards, %d ticks (%d mixed, %d cable), %d changed geometries (%d cable moves, %d analog port moves), %d exact state fields%n",
+            cases, ticks, mixedTicks, cableTicks, changed, cableMoves, portMoves, fields);
     }
 }

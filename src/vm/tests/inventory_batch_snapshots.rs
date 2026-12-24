@@ -1,5 +1,5 @@
 //! Real native settle budget, including native timer skipping and quiet.
-use super::inventory_snapshots::{full_state, mixed_circuit, powered_circuit, word};
+use super::inventory_snapshots::{cable_circuit, full_state, mixed_circuit, powered_circuit, word};
 use super::*;
 
 const BUDGETS: [u32; 6] = [0, 1, 2, 4, 8, 32];
@@ -7,8 +7,10 @@ const BUDGETS: [u32; 6] = [0, 1, 2, 4, 8, 32];
 pub(crate) fn initial(case: u32) -> RedstoneVM {
     let mut vm = if case < 24 {
         powered_circuit(case)
-    } else {
+    } else if case < 48 {
         mixed_circuit(case)
+    } else {
+        cable_circuit(case)
     };
     // Only reachable inter-tick dropper timers; native count_down lists a
     // dropper twice, but no skip occurs while its single step is pending.
@@ -69,7 +71,7 @@ fn export_native_inventory_batches() {
     let mut out = Vec::new();
     word(&mut out, 0x424e4956);
     word(&mut out, 1);
-    for case in 0..48 {
+    for case in 0..72 {
         write_case(&mut out, initial(case), case);
     }
     std::fs::write(path, out).unwrap();

@@ -413,3 +413,16 @@ bash tools/script-parity/run-resident-service-local.sh /tmp/vlsi-resident-eviden
 
 This checks local request/reply serialization and lifecycle behavior; it
 does not measure JNI or claim an in-game service integration.
+
+## Analog cable runs inside the dynamic workspace
+
+`run-inventory-local.sh` includes the 24 analog-cable boards alongside the
+previous inventory and piston cases. Full ticks and batch checkpoints
+compare actual packed cell IDs, all cell words, item slots and RNG against
+the native VM. The analog fixtures cover multiple sources, a shared output
+between disconnected runs, readers before publication, component decisions
+after publication, isolated outputs, source-free runs and piston-driven
+cable/port movement. The typed process and installed-selector lifecycle tests
+also exercise the extended inventory frames. This does not enable nested
+ALU/bus simulation or change the default native backend, nor does it
+measure actual JNI or render Minecraft gameplay.

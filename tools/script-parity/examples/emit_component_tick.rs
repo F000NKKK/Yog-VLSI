@@ -4,6 +4,14 @@ fn main() {
     let output = PathBuf::from(std::env::args_os().nth(1).expect("Java output directory"));
     let sources = [
         (
+            "AnalogCableTopology.ys",
+            include_str!("../../../src/Simulation/Models/AnalogCableTopology.ys"),
+        ),
+        (
+            "AnalogCableSystem.ys",
+            include_str!("../../../src/Simulation/Systems/AnalogCableSystem.ys"),
+        ),
+        (
             "WireScratch.ys",
             include_str!("../../../src/Simulation/Systems/WireScratch.ys"),
         ),
