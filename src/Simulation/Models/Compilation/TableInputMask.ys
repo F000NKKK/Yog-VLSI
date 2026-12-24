@@ -1,0 +1,25 @@
+// A compiled table accepts only binary input levels and at most twelve ports.
+public sealed class TableInputMask {
+    public const i32 MaximumInputs = 12;
+    private i32 _value = 0;
+
+    public i32 Value => _value;
+
+    public bool TryRead(in u8[] levels) {
+        _value = 0;
+        if (levels.Length > MaximumInputs) { return false; }
+        let mut mask = 0;
+        let mut bit = 1;
+        for (let mut index = 0; index < levels.Length; index += 1) {
+            let level = levels[index];
+            if (level == 15u8) {
+                mask += bit;
+            } else if (level != 0u8) {
+                return false;
+            }
+            bit *= 2;
+        }
+        _value = mask;
+        return true;
+    }
+}

@@ -1,0 +1,41 @@
+// Budgeted advancement of an already compiled circuit-table transition.
+// -1 denotes no transition currently in flight; masks themselves are nonnegative.
+public sealed class TableTransition {
+    public const i32 StepRedstone = 0;
+    public const i32 Recheck = 1;
+    public const i32 Complete = 2;
+    public const i32 Continue = 3;
+
+    private i32 _action = 0;
+    private i32 _steps = 0;
+    private i32 _progress = 0;
+
+    public i32 Action => _action;
+    public i32 Steps => _steps;
+    public i32 Progress => _progress;
+
+    public void Advance(i32 mask, i32 movingMask, i32 stateMask,
+            i32 total, i32 done, i32 budget, bool touched) {
+        _steps = 0;
+        _progress = done;
+        if (movingMask >= 0 && movingMask != mask) {
+            _action = StepRedstone;
+            return;
+        }
+        if (movingMask < 0 && touched && mask == stateMask && total == 0) {
+            _action = Recheck;
+            _steps = budget == 0 ? 0 : 1;
+            return;
+        }
+        let remaining = total - done;
+        if (remaining <= budget) {
+            _action = Complete;
+            _steps = remaining;
+            _progress = total;
+        } else {
+            _action = Continue;
+            _steps = budget;
+            _progress = done + budget;
+        }
+    }
+}

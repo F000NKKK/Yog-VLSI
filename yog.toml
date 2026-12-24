@@ -18,6 +18,8 @@ target = "jvm"
 "src/FabricationQuote.ys" = "rust"
 "src/Graphics/Models/RegisterWrite.ys" = "rust"
 "src/Graphics/Models/RasterSegment.ys" = "rust"
+"src/Simulation/Models/Compilation/TableInputMask.ys" = "rust"
+"src/Simulation/Models/Compilation/TableTransition.ys" = "rust"
 
 [dependencies]
 base64     = "0.22"

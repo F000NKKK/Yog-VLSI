@@ -24,8 +24,12 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 use yog_api::sync::{Arc, LazyLock, Mutex};
+use yog_script_native::{YsTableInputMask, YsTableTransition};
 
 use crate::vm::RedstoneVM;
+
+#[cfg(test)]
+mod transition_tests;
 
 /// The most transitions a table may have.
 pub const MAX_TRANSITIONS: usize = 4096;
@@ -65,15 +69,8 @@ enum Slot {
 static TABLES: LazyLock<Mutex<HashMap<String, Slot>>> = LazyLock::new(Default::default);
 
 fn mask_of(levels: &[u8]) -> Option<u32> {
-    let mut m = 0;
-    for (i, &l) in levels.iter().enumerate() {
-        match l {
-            0 => {}
-            ON => m |= 1 << i,
-            _ => return None,
-        }
-    }
-    Some(m)
+    let mut mask = YsTableInputMask::new();
+    mask.ys_TryRead(levels).then(|| mask.ys_Value() as u32)
 }
 
 fn read(vm: &RedstoneVM, at: &[(u32, u32, u32)]) -> Vec<u8> {
@@ -90,7 +87,7 @@ pub fn analyse(
 ) -> Result<Table, String> {
     vm.tabulable()
         .map_err(|why| format!("not a table: {why}"))?;
-    if ins.len() > 12 {
+    if ins.len() > YsTableInputMask::k_MaximumInputs as usize {
         return Err(format!(
             "{} inputs: 2^{} combinations a state",
             ins.len(),
@@ -362,32 +359,37 @@ impl ChipSim {
             return self.vm.settle(budget);
         };
         let mv = &p.table.moves[p.state][m as usize];
-        let (total, next, done) = match p.moving {
-            Some((mm, k)) if mm == m => (mv.steps, mv.next, k),
-            // Inputs changed in the middle: step it.
-            Some(_) => {
+        let (moving_mask, done) = p
+            .moving
+            .map_or((-1, 0), |(mask, steps)| (mask as i32, steps as i32));
+        let mut transition = YsTableTransition::new();
+        // A table transition is shorter than MAX_STEPS; saturation here
+        // preserves any larger u32 budget's ability to finish it.
+        transition.ys_Advance(
+            m as i32,
+            moving_mask,
+            p.table.inputs[p.state] as i32,
+            mv.steps as i32,
+            done,
+            i32::try_from(budget).unwrap_or(i32::MAX),
+            touched,
+        );
+        match transition.ys_Action() {
+            YsTableTransition::k_StepRedstone => {
                 self.unpack();
                 return self.vm.settle(budget);
             }
-            // Its own inputs again, but changed and changed back: one step to see.
-            None if touched && m == p.table.inputs[p.state] && mv.steps == 0 => {
-                if budget == 0 {
-                    p.moving = None;
-                    return 0;
-                }
-                return 1;
+            YsTableTransition::k_Complete => {
+                p.state = mv.next;
+                p.moving = None;
             }
-            None => (mv.steps, mv.next, 0),
-        };
-        let left = total - done;
-        if left <= budget {
-            p.state = next;
-            p.moving = None;
-            left
-        } else {
-            p.moving = Some((m, done + budget));
-            budget
+            YsTableTransition::k_Continue => {
+                p.moving = Some((m, transition.ys_Progress() as u32));
+            }
+            YsTableTransition::k_Recheck => {}
+            _ => unreachable!("checked table transition action"),
         }
+        transition.ys_Steps() as u32
     }
 
     /// Takes the table up if it's ready and the VM is at rest in one of its states.
