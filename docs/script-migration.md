@@ -1023,3 +1023,41 @@ python3 tools/script-parity/run-native-fabrication-local.py \
 The runner checks that only the baseline JAR contains the quote class, uses
 a temporary mod directory, compiles the existing parity probe against the
 generated public Rust surface, and boots the real runtime headlessly.
+
+## Native electrical and wire phases
+
+The native generator now compiles the original eight authored classes
+`FaceDirection`, `BlockCode`, `BoardGeometry`, `CellElectrical`,
+`PowerBeforeWire`, `PowerReception`, `WireTopology` and `WireScratch` in
+one Rust unit. Shared `in` class parameters lower to Rust references, while
+the scratch snapshot returns a newly owned array; the caller retains no
+borrow of its storage. This is a standalone native composition test, not yet
+a replacement for the complete production VM or resident workspace.
+
+With the Loader source at
+`376ebf2e08aefb0e1a786ab593a2f4070584cef2`, rebuild the compiler and generator
+as described above and run from this repository:
+
+```sh
+bash tools/script-parity/run-native-electrical-local.sh \
+  /tmp/yog-toolchain/rust/target/debug/yog-script-generator \
+  /tmp/yog-toolchain/rust/target/debug/yog-script-compiler \
+  /tmp/vlsi-native-electrical
+```
+
+The runner exports fresh fixtures from the native reference VM, compiles the
+actual script sources without JNI, then links a separate Rust caller.
+Linux x86-64, Rust 1.100.0, optimized build: 2,576 single-cell cases,
+92 board snapshots (582,406 cells, 8,153,684 geometry ranks), 269,141
+generated wire levels and all pre/post-wire values match exactly. Post-wire
+reception consumes the generated attenuation result, not the oracle.
+A separate topology/attenuation fixture checks 92 CSR graphs, 265,406 wires,
+484,724 edges, and 259,729 independent wire levels.
+
+The emitted host assembly is saved as `electrical.s`. On x86-64 the
+four hot methods (the three electrical Calculate methods and
+WireScratch.Propagate) contain no allocator calls; cold bounds-check
+failure paths remain. This is an instruction-level observation, not a
+claim that caching or a different architecture is faster. No ARM64 or
+whole-game timing claim is made. The next native dependency is
+`WireWorkspace` and its owned graph/scratch composition.
