@@ -31,6 +31,8 @@ pub mod mode;
 pub mod reg;
 
 #[cfg(test)]
+mod raster_tests;
+#[cfg(test)]
 mod register_tests;
 
 /// A mesh drawn with a transform.
@@ -277,24 +279,23 @@ impl Raster {
     }
 
     fn line(&mut self, (mut x0, mut y0): (i32, i32), (x1, y1): (i32, i32), c: [u8; 4]) {
-        let (dx, dy) = ((x1 - x0).abs(), -(y1 - y0).abs());
-        let (sx, sy) = (if x0 < x1 { 1 } else { -1 }, if y0 < y1 { 1 } else { -1 });
-        let mut err = dx + dy;
-        // Points far off the screen aren't walked to the end.
-        let limit = 2 * (self.w + self.h) + dx - dy;
-        for _ in 0..limit.min(1 << 17) {
+        let segment = yog_script_native::YsRasterSegment::new(x0, y0, x1, y1);
+        let (dx, dy) = (segment.ys_DistanceX(), segment.ys_DistanceY());
+        let (sx, sy) = (segment.ys_StepX(), segment.ys_StepY());
+        let mut err = dx.wrapping_add(dy);
+        for _ in 0..segment.ys_Steps(self.w, self.h) {
             self.put(x0, y0, c);
             if x0 == x1 && y0 == y1 {
                 break;
             }
-            let e2 = 2 * err;
+            let e2 = err.wrapping_mul(2);
             if e2 >= dy {
-                err += dy;
-                x0 += sx;
+                err = err.wrapping_add(dy);
+                x0 = x0.wrapping_add(sx);
             }
             if e2 <= dx {
-                err += dx;
-                y0 += sy;
+                err = err.wrapping_add(dx);
+                y0 = y0.wrapping_add(sy);
             }
         }
     }

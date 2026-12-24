@@ -17,6 +17,7 @@ target = "jvm"
 [script.files]
 "src/FabricationQuote.ys" = "rust"
 "src/Graphics/Models/RegisterWrite.ys" = "rust"
+"src/Graphics/Models/RasterSegment.ys" = "rust"
 
 [dependencies]
 base64     = "0.22"

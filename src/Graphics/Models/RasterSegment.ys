@@ -1,0 +1,30 @@
+// A directed screen-space segment owns the Bresenham geometry and walk budget.
+// The pixel-storage backend consumes its plan without converting the framebuffer.
+public sealed class RasterSegment {
+    // Preserve the display's existing upper bound on off-screen walking.
+    private const i32 MaximumSteps = 131072;
+    private readonly i32 _fromX;
+    private readonly i32 _fromY;
+    private readonly i32 _toX;
+    private readonly i32 _toY;
+
+    public RasterSegment(i32 fromX, i32 fromY, i32 toX, i32 toY) {
+        _fromX = fromX;
+        _fromY = fromY;
+        _toX = toX;
+        _toY = toY;
+    }
+
+    private i32 DeltaX => _toX - _fromX;
+    private i32 DeltaY => _toY - _fromY;
+
+    public i32 DistanceX => DeltaX < 0 ? -DeltaX : DeltaX;
+    public i32 DistanceY => DeltaY < 0 ? DeltaY : -DeltaY;
+    public i32 StepX => _fromX < _toX ? 1 : -1;
+    public i32 StepY => _fromY < _toY ? 1 : -1;
+
+    public readonly i32 Steps(i32 width, i32 height) {
+        let limit = 2 * (width + height) + DistanceX - DistanceY;
+        return limit < MaximumSteps ? limit : MaximumSteps;
+    }
+}
