@@ -5,7 +5,7 @@ public class RedstoneWorkspace {
     private CellBoard _board = new CellBoard();
     private PistonMotionSystem? _motion = null;
     private ItemTransferSystem? _inventory = null;
-    private NestedWireSystem? _nested = null;
+    private NestedAluSystem? _nested = null;
     private i32[] _inventoryBack = new i32[0];
     private i32[] _sources = new i32[0];
     private i32[] _outputRanks = new i32[0];
@@ -117,9 +117,14 @@ public class RedstoneWorkspace {
         return true;
     }
 
-    // Internal direct full-tick route for nested wire-only boards. No
-    // resident checkpoint or settle budget until recursive chip state exists.
+    // Internal direct full-tick route. No nested resident checkpoint or
+    // settle budget until the complete recursive state can be restored.
     public bool InitializeNestedWires(i32 size, in i32[] indices, in i32[] state, in i32[] alus, in i32[] routes) {
+        let children = new i32[0];
+        return this.InitializeNestedChips(size, in indices, in state, in alus, in routes, in children);
+    }
+
+    public bool InitializeNestedChips(i32 size, in i32[] indices, in i32[] state, in i32[] alus, in i32[] routes, in i32[] children) {
         let mut board = new CellBoard();
         if (!board.Initialize(size, in indices, in state)) { return false; }
         for (let mut rank = 0; rank < board.Count(); rank += 1) {
@@ -127,8 +132,8 @@ public class RedstoneWorkspace {
             if (!Supports(code) && code != BlockCode.Alu && code != BlockCode.Bus && code != BlockCode.Cable
                 && code != BlockCode.RedstonePort && code != BlockCode.RedstonePort + 256) { return false; }
         }
-        let mut nested = new NestedWireSystem();
-        if (!nested.Initialize(in board, in alus, in routes)) { return false; }
+        let mut nested = new NestedAluSystem();
+        if (!nested.Initialize(in board, in alus, in routes, in children)) { return false; }
         if (!this.Rebuild(in board, false)) { return false; }
         this._nested = move nested; this._board = move board;
         this._motion = null; this._inventory = null; this._inventoryBack = new i32[0];
@@ -147,6 +152,27 @@ public class RedstoneWorkspace {
         if (!this._ready || this._nested == null) { return false; }
         let rank = this._board.Geometry.Rank(index);
         return rank >= 0 && this._nested.Pending(rank);
+    }
+
+    public readonly bool NestedUnstable(i32 index) {
+        if (!this._ready || this._nested == null) { return false; }
+        let rank = this._board.Geometry.Rank(index);
+        return rank >= 0 && this._nested.Unstable(rank);
+    }
+
+    public readonly i32 NestedChildCount() => !this._ready || this._nested == null ? 0 : this._nested.ChildCount();
+    public readonly i32[] InspectNestedChild(i32 ordinal) =>
+        !this._ready || this._nested == null ? new i32[0] : this._nested.InspectChild(ordinal);
+
+    // Independent child budgets reset on a server tick, not on a VM step.
+    public void NewNestedTick() {
+        if (this._ready && this._nested != null) { this._nested.NewTick(); }
+    }
+
+    public void ResumeLeafClock(bool hasTicked, bool quiet) {
+        if (!this._ready || this._motion != null || this._inventory != null || this._nested != null) { return; }
+        this.ResumeClock(hasTicked);
+        this._quiet = quiet;
     }
 
     public readonly i64 InventoryRandomState() => this._inventory == null ? 0 : this._inventory.RandomState();
@@ -226,7 +252,7 @@ public class RedstoneWorkspace {
         return true;
     }
 
-    public i32 PortOutput(i32 cellIndex) {
+    public readonly i32 PortOutput(i32 cellIndex) {
         if (!this._ready) { return 0; }
         let rank = this._board.Geometry.Rank(cellIndex);
         if (rank < 0 || !IsOutputPort(this._board.Columns.Codes[rank])) { return 0; }
@@ -265,8 +291,8 @@ public class RedstoneWorkspace {
         }
         if (!this._components.CalculateInventory(in this._board.Columns.Codes, in this._board.Columns.Powers, in this._board.Columns.Timers, in this._board.Columns.Watched,
             in this._electrical, in this._board.Geometry, in this._preparation, in this._reception, this._tick > 1 ? 2 : 1, in this._inventoryBack)) { return false; }
-        if (this._nested != null) {
-            this._nested.Prepare(in this._board, in this._electrical, in this._preparation, in this._reception);
+        if (this._nested != null && !this._nested.Prepare(in this._board, in this._electrical, in this._preparation, in this._reception)) {
+            this.Invalidate(); return false;
         }
         for (let mut i = 0; i < count; i += 1) {
             this._board.Columns.Codes[i] = this._components.NextCode(i); this._board.Columns.Powers[i] = this._components.NextPower(i);

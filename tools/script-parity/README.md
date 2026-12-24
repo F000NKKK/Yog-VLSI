@@ -438,3 +438,15 @@ duplicate sinks, competing sources, disconnected runs, feedback and
 analog ALU faces. This is the direct, fixed-geometry route with no nested
 child chips or resident serialization. Existing static/motion/inventory
 routes reject these boards and continue running unchanged.
+
+## Nested child leaf circuits
+
+`bash tools/script-parity/run-nested-child-local.sh /tmp/vlsi-nested-child`
+compares the real native VM-mode parent and independently stepped child
+VMs to compiled JVM. It checks every parent cell field, channel and
+pending/unstable bit, child VM cell words, quiet/clock facts, remaining
+per-server-tick budget and settled-on input snapshot. Multiple sibling
+inputs are sampled before any child executes; outputs become visible
+after the whole sibling phase. The importer accepts fresh fixed-geometry
+static leaves, not arbitrary recursive checkpoints or native lookup tables.
+The production selector and service guards still exclude nested ALUs.

@@ -133,7 +133,7 @@ fn words_pin(out: &mut Vec<u8>, pin: &NestedPin) {
     }
 }
 
-fn cell_state(out: &mut Vec<u8>, vm: &RedstoneVM) {
+pub(super) fn cell_state(out: &mut Vec<u8>, vm: &RedstoneVM) {
     for &index in &vm.active {
         let c = vm.get(index);
         for value in [
@@ -151,7 +151,7 @@ fn cell_state(out: &mut Vec<u8>, vm: &RedstoneVM) {
     }
 }
 
-fn bus_state(out: &mut Vec<u8>, vm: &RedstoneVM, alus: &[u32], channels: &[u16]) {
+pub(super) fn bus_state(out: &mut Vec<u8>, vm: &RedstoneVM, alus: &[u32], channels: &[u16]) {
     let buses = vm.buses.as_ref().unwrap();
     for &index in alus {
         word(out, u32::from(vm.dirty.contains(&index)));

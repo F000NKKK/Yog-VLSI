@@ -1,0 +1,145 @@
+// One child circuit and its independent native-tier budget. A parent run
+// samples inputs for every child before any child executes.
+public sealed class NestedChipInstance {
+    private RedstoneWorkspace _workspace = new RedstoneWorkspace();
+    private i32 _budget = 0;
+    private i32 _left = 0;
+    private bool _pending = true;
+    private bool _settled = false;
+    private i32[] _inputs = new i32[0];
+    private i32[] _outputs = new i32[0];
+    private i32[] _outputLevels = new i32[0];
+    private bool _publish = false;
+    private i32[] _sources = new i32[0];
+    private i32[] _sample = new i32[0];
+    private i32[] _settledOn = new i32[0];
+
+    // Import one detached leaf: owner ID, budget, size, cells, inputs,
+    // outputs, hasTicked, quiet, indices, eight cell words each, port IDs.
+    // The owner handles grouping; return the next offset on success.
+    public i32 Import(in i32[] frame, i32 offset) {
+        if (offset < 0 || offset > frame.Length - 8) { return -1; }
+        let budget = frame[offset + 1]; let size = frame[offset + 2];
+        let count = frame[offset + 3]; let inputCount = frame[offset + 4]; let outputCount = frame[offset + 5];
+        let ticked = frame[offset + 6]; let quiet = frame[offset + 7];
+        let end = (i64)offset + 8 + (i64)count * 9 + inputCount + outputCount;
+        if (budget < 0 || count < 0 || inputCount < 0 || outputCount < 0 || end > frame.Length
+            || ticked < 0 || ticked > 1 || quiet < 0 || quiet > 1) { return -1; }
+        let mut indices = new i32[count];
+        let mut state = new i32[count * 8];
+        let mut inputs = new i32[inputCount];
+        let mut outputs = new i32[outputCount];
+        let start = offset + 8;
+        for (let mut i = 0; i < count; i += 1) { indices[i] = frame[start + i]; }
+        for (let mut i = 0; i < state.Length; i += 1) { state[i] = frame[start + count + i]; }
+        let ports = start + count + state.Length;
+        for (let mut i = 0; i < inputCount; i += 1) {
+            inputs[i] = frame[ports + i];
+            if (!this.ValidPort(in indices, in state, inputs[i], true)) { return -1; }
+        }
+        for (let mut i = 0; i < outputCount; i += 1) {
+            outputs[i] = frame[ports + inputCount + i];
+            if (!this.ValidPort(in indices, in state, outputs[i], false)) { return -1; }
+        }
+        let mut workspace = new RedstoneWorkspace();
+        if (!workspace.Initialize(size, in indices, in state)) { return -1; }
+        workspace.ResumeLeafClock(ticked != 0, quiet != 0);
+        this._workspace = move workspace;
+        this._inputs = move inputs; this._outputs = move outputs;
+        this._outputLevels = new i32[outputCount];
+        this._publish = true;
+        this.PublishOutputs();
+        this._sources = new i32[inputCount];
+        this._sample = new i32[inputCount];
+        this._settledOn = new i32[inputCount];
+        for (let mut i = 0; i < inputCount; i += 1) { this._sources[i] = -1; }
+        this._budget = budget; this._left = budget; this._pending = true; this._settled = false;
+        return (i32)end;
+    }
+
+    private readonly bool ValidPort(in i32[] indices, in i32[] state, i32 index, bool input) {
+        let mut low = 0;
+        let mut high = indices.Length;
+        while (low < high) {
+            let mid = low + (high - low) / 2;
+            if (indices[mid] < index) { low = mid + 1; } else { high = mid; }
+        }
+        if (low >= indices.Length || indices[low] != index) { return false; }
+        let code = state[low * 8];
+        return BlockCode.Kind(code) == BlockCode.Port
+            && (input ? BlockCode.PortMode(code) != BlockCode.OutputPort : BlockCode.PortMode(code) != BlockCode.InputPort);
+    }
+
+    public readonly i32 InputCount() => this._inputs.Length;
+    public readonly i32 OutputCount() => this._outputs.Length;
+    public readonly i32 Source(i32 port) => this._sources[port];
+    public void Bind(i32 port, i32 route) { this._sources[port] = route; }
+    public readonly i32 Output(i32 port) => this._outputLevels[port];
+    public readonly bool Pending() => this._pending;
+
+    public void NewTick() { this._left = this._budget; }
+    public void Sample(i32 port, i32 level) {
+        if (this._sample[port] != level) {
+            this._sample[port] = level;
+            this._pending = true;
+        }
+    }
+
+    // Child outputs are published after every pending child has run. Mark
+    // consumers now, without replacing their pre-step input sample.
+    public void Observe(i32 port, i32 level) {
+        if (this._sample[port] != level) { this._pending = true; }
+    }
+
+    private readonly bool SettledOnSample() {
+        if (!this._settled) { return false; }
+        for (let mut port = 0; port < this._sample.Length; port += 1) {
+            if (this._sample[port] != this._settledOn[port]) { return false; }
+        }
+        return true;
+    }
+
+    public bool Run() {
+        if (!this._pending) { return true; }
+        this._pending = false;
+        if (this.SettledOnSample()) { return true; }
+        for (let mut port = 0; port < this._inputs.Length; port += 1) {
+            if (!this._workspace.SetPortInput(this._inputs[port], this._sample[port])) { return false; }
+        }
+        // Inputs are written even when no steps remain this server tick.
+        if (this._left == 0) { this._pending = true; return true; }
+        let result = this._workspace.SettleBudget(this._left);
+        if (result.Length != 2 || result[0] < 0 || result[0] > this._left) { return false; }
+        this._publish = true;
+        this._settled = result[0] < this._left;
+        this._left -= result[0];
+        if (this._settled) {
+            for (let mut port = 0; port < this._sample.Length; port += 1) { this._settledOn[port] = this._sample[port]; }
+        } else { this._pending = true; }
+        return true;
+    }
+
+    // The parent publishes output slots only after every child has run.
+    // Reuse a dense port cache; sibling wiring never looks up cell ranks.
+    public void PublishOutputs() {
+        if (!this._publish) { return; }
+        for (let mut port = 0; port < this._outputs.Length; port += 1) {
+            this._outputLevels[port] = this._workspace.PortOutput(this._outputs[port]);
+        }
+        this._publish = false;
+    }
+
+    // Detached inspection for native parity, not a recovery/save format.
+    public readonly i32[] Inspect() {
+        let state = this._workspace.Checkpoint();
+        let mut reply = new i32[4 + (this._settled ? this._settledOn.Length : 0) + state.Length];
+        reply[0] = this._left;
+        reply[1] = this._pending ? 1 : 0;
+        reply[2] = this._settled ? 1 : 0;
+        reply[3] = this._settled ? this._settledOn.Length : 0;
+        for (let mut i = 0; i < reply[3]; i += 1) { reply[4 + i] = this._settledOn[i]; }
+        let start = 4 + reply[3];
+        for (let mut i = 0; i < state.Length; i += 1) { reply[start + i] = state[i]; }
+        return reply;
+    }
+}
