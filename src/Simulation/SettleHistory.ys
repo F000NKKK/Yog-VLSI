@@ -5,26 +5,26 @@ public class SettleHistory {
     private i32[] _indices = new i32[0];
     private bool _untimedChanged = false;
     public SettleHistory(i32 count) {
-        this._previous = new i32[count * 6];
+        _previous = new i32[count * 6];
     }
 
     public bool Update(in i32[] codes, in i32[] powers, in i32[] strong, in i32[] weak,
         in i32[] timers, in i32[] watched) {
-        let mut changed = false; this._untimedChanged = false;
+        let mut changed = false; _untimedChanged = false;
         for (let mut rank = 0; rank < codes.Length; rank += 1) {
             let at = rank * 6;
-            let untimed = this._previous[at] != codes[rank] || this._previous[at + 1] != powers[rank]
-                || this._previous[at + 2] != strong[rank] || this._previous[at + 3] != weak[rank]
-                || this._previous[at + 5] != watched[rank];
-            if (untimed) { this._untimedChanged = true; }
-            if (untimed || this._previous[at + 4] != timers[rank]) {
+            let untimed = _previous[at] != codes[rank] || _previous[at + 1] != powers[rank]
+                || _previous[at + 2] != strong[rank] || _previous[at + 3] != weak[rank]
+                || _previous[at + 5] != watched[rank];
+            if (untimed) { _untimedChanged = true; }
+            if (untimed || _previous[at + 4] != timers[rank]) {
                 changed = true;
-                this._previous[at] = codes[rank];
-                this._previous[at + 1] = powers[rank];
-                this._previous[at + 2] = strong[rank];
-                this._previous[at + 3] = weak[rank];
-                this._previous[at + 4] = timers[rank];
-                this._previous[at + 5] = watched[rank];
+                _previous[at] = codes[rank];
+                _previous[at + 1] = powers[rank];
+                _previous[at + 2] = strong[rank];
+                _previous[at + 3] = weak[rank];
+                _previous[at + 4] = timers[rank];
+                _previous[at + 5] = watched[rank];
             }
         }
         return changed;
@@ -35,21 +35,21 @@ public class SettleHistory {
     // across a topology rebuild; resize only when the active count changes.
     public bool UpdateMotion(in CellBoard board) {
         let count = board.Count;
-        let mut changed = this._indices.Length != count;
+        let mut changed = _indices.Length != count;
         if (changed) {
-            this._indices = new i32[count];
-            this._previous = new i32[count * 6];
+            _indices = new i32[count];
+            _previous = new i32[count * 6];
         }
         for (let mut i = 0; i < count; i += 1) {
             let index = board.Index(i);
-            if (this._indices[i] != index) {
-                this._indices[i] = index;
+            if (_indices[i] != index) {
+                _indices[i] = index;
                 changed = true;
             }
         }
-        let fieldsChanged = this.Update(in board.Columns.Codes, in board.Columns.Powers, in board.Columns.Strong,
+        let fieldsChanged = Update(in board.Columns.Codes, in board.Columns.Powers, in board.Columns.Strong,
             in board.Columns.Weak, in board.Columns.Timers, in board.Columns.Watched);
-        this._untimedChanged = this._untimedChanged || changed;
+        _untimedChanged = _untimedChanged || changed;
         return changed || fieldsChanged;
     }
 
@@ -63,20 +63,20 @@ public class SettleHistory {
     // contents and RNG from the electrical fingerprint. Direct Step never
     // skips; only the ordinary settle budget consumes these timer steps.
     public i32 SkipInventoryTimers(ref CellBoard board, i32 limit) {
-        if (this._untimedChanged || limit <= 0) { return 0; }
+        if (_untimedChanged || limit <= 0) { return 0; }
         let mut minimum = 0;
         for (let mut rank = 0; rank < board.Count; rank += 1) {
             let timer = board.Columns.Timers[rank];
-            if (timer != 0 && this.HasTimer(board.Columns.Codes[rank]) && (minimum == 0 || timer < minimum)) { minimum = timer; }
+            if (timer != 0 && HasTimer(board.Columns.Codes[rank]) && (minimum == 0 || timer < minimum)) { minimum = timer; }
         }
         if (minimum <= 1) { return 0; }
         let skip = Math.Min(minimum - 1, limit);
         for (let mut rank = 0; rank < board.Count; rank += 1) {
-            if (board.Columns.Timers[rank] != 0 && this.HasTimer(board.Columns.Codes[rank])) {
+            if (board.Columns.Timers[rank] != 0 && HasTimer(board.Columns.Codes[rank])) {
                 board.Columns.Timers[rank] -= skip;
             }
         }
-        this.UpdateMotion(in board);
+        UpdateMotion(in board);
         return skip;
     }
 

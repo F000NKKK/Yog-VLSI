@@ -60,9 +60,9 @@ public sealed class InventoryCheckpoint {
         for (let mut i = 0; i < capacities; i += 1) { dictionary[i] = frame[start + i]; }
         for (let mut i = 0; i < items.Length; i += 1) { items[i] = frame[start + capacities + i]; }
         // Bit patterns, not signed arithmetic; preserve the complete LCG.
-        this.RandomState = (i64)(((u64)(i64)frame[8] << 32) | ((u64)(i64)frame[7] & 4294967295u64));
-        this.Size = frame[3]; this.Quiet = frame[1] == 1; this.HasTicked = frame[2] == 1;
-        this.Indices = move indices; this.Cells = move cells; this.Capacities = move dictionary; this.Slots = move items;
+        RandomState = (i64)(((u64)(i64)frame[8] << 32) | ((u64)(i64)frame[7] & 4294967295u64));
+        Size = frame[3]; Quiet = frame[1] == 1; HasTicked = frame[2] == 1;
+        Indices = move indices; Cells = move cells; Capacities = move dictionary; Slots = move items;
         return true;
     }
 }

@@ -16,149 +16,149 @@ public sealed class DigitalBusChannels {
     private bool[] _pending;
 
     public DigitalBusChannels(i32 contacts, i32 alus) {
-        this._pending = new bool[alus];
-        this._slotKeys = new i64[contacts * 2];
-        this._levels = new i32[contacts * 2];
-        this._driverHead = new i32[contacts * 2];
-        this._readerHead = new i32[contacts * 2];
-        this._changed = new bool[contacts * 2];
-        this._driverSlot = new i32[contacts];
-        this._driverNext = new i32[contacts];
-        this._driverPower = new i32[contacts];
-        this._readerNext = new i32[contacts];
-        this._readerAlu = new i32[contacts];
-        for (let mut i = 0; i < contacts; i += 1) { this._driverSlot[i] = -1; }
+        _pending = new bool[alus];
+        _slotKeys = new i64[contacts * 2];
+        _levels = new i32[contacts * 2];
+        _driverHead = new i32[contacts * 2];
+        _readerHead = new i32[contacts * 2];
+        _changed = new bool[contacts * 2];
+        _driverSlot = new i32[contacts];
+        _driverNext = new i32[contacts];
+        _driverPower = new i32[contacts];
+        _readerNext = new i32[contacts];
+        _readerAlu = new i32[contacts];
+        for (let mut i = 0; i < contacts; i += 1) { _driverSlot[i] = -1; }
     }
 
     private readonly i64 Key(i32 run, i32 channel) => (i64)run * 65536 + channel;
     private i32 Register(i32 run, i32 channel) {
         if (run < 0) { return -1; }
-        let key = this.Key(run, channel);
-        let existing = this._slots.TryGetValue(key);
+        let key = Key(run, channel);
+        let existing = _slots.TryGetValue(key);
         if (existing != null) { return existing!; }
-        let slot = this._count;
-        this._count += 1;
-        this._slots.Add(key, slot);
-        this._slotKeys[slot] = key;
-        this._driverHead[slot] = -1;
-        this._readerHead[slot] = -1;
+        let slot = _count;
+        _count += 1;
+        _slots.Add(key, slot);
+        _slotKeys[slot] = key;
+        _driverHead[slot] = -1;
+        _readerHead[slot] = -1;
         return slot;
     }
 
     public i32 ConnectReader(i32 contact, i32 alu, i32 run, i32 channel) {
-        let slot = this.Register(run, channel);
+        let slot = Register(run, channel);
         if (slot >= 0) {
-            this._readerAlu[contact] = alu;
-            this._readerNext[contact] = this._readerHead[slot];
-            this._readerHead[slot] = contact;
+            _readerAlu[contact] = alu;
+            _readerNext[contact] = _readerHead[slot];
+            _readerHead[slot] = contact;
         }
         return slot;
     }
 
     public void ConnectDriver(i32 contact, i32 run, i32 channel) {
-        let slot = this.Register(run, channel);
+        let slot = Register(run, channel);
         if (slot >= 0) {
-            this._driverSlot[contact] = slot;
-            this._driverNext[contact] = this._driverHead[slot];
-            this._driverHead[slot] = contact;
+            _driverSlot[contact] = slot;
+            _driverNext[contact] = _driverHead[slot];
+            _driverHead[slot] = contact;
         }
     }
 
-    public readonly i32 Level(i32 slot) => slot < 0 ? 0 : this._levels[slot];
+    public readonly i32 Level(i32 slot) => slot < 0 ? 0 : _levels[slot];
     public readonly i32 DriverLevel(i32 contact) =>
-        this._driverSlot[contact] < 0 ? 0 : this._driverPower[contact];
-    public readonly i32 DrivenChannel(i32 contact) => this.Level(this._driverSlot[contact]);
+        _driverSlot[contact] < 0 ? 0 : _driverPower[contact];
+    public readonly i32 DrivenChannel(i32 contact) => Level(_driverSlot[contact]);
     public readonly i32 Read(i32 run, i32 channel) {
-        let slot = this._slots.TryGetValue(this.Key(run, channel));
-        return slot == null ? 0 : this.Level(slot!);
+        let slot = _slots.TryGetValue(Key(run, channel));
+        return slot == null ? 0 : Level(slot!);
     }
 
-    public void Mark(i32 alu) { this._pending[alu] = true; }
-    public readonly bool Pending(i32 alu) => this._pending[alu];
+    public void Mark(i32 alu) { _pending[alu] = true; }
+    public readonly bool Pending(i32 alu) => _pending[alu];
     public bool Take(i32 alu) {
-        let pending = this._pending[alu];
-        this._pending[alu] = false;
+        let pending = _pending[alu];
+        _pending[alu] = false;
         return pending;
     }
 
     // Stage all contacts of one ALU before publishing any channel.
     public void Drive(i32 contact, i32 level) {
-        let slot = this._driverSlot[contact];
-        if (slot >= 0 && this._driverPower[contact] != level) {
-            this._driverPower[contact] = level;
-            this._changed[slot] = true;
+        let slot = _driverSlot[contact];
+        if (slot >= 0 && _driverPower[contact] != level) {
+            _driverPower[contact] = level;
+            _changed[slot] = true;
         }
     }
 
     public void Publish(i32 contact) {
-        let slot = this._driverSlot[contact];
-        if (slot < 0 || !this._changed[slot]) { return; }
-        this._changed[slot] = false;
+        let slot = _driverSlot[contact];
+        if (slot < 0 || !_changed[slot]) { return; }
+        _changed[slot] = false;
         let mut level = 0;
-        for (let mut at = this._driverHead[slot]; at >= 0; at = this._driverNext[at]) {
-            level = Math.Max(level, this._driverPower[at]);
+        for (let mut at = _driverHead[slot]; at >= 0; at = _driverNext[at]) {
+            level = Math.Max(level, _driverPower[at]);
         }
-        if (this._levels[slot] == level) { return; }
-        this._levels[slot] = level;
-        for (let mut at = this._readerHead[slot]; at >= 0; at = this._readerNext[at]) {
-            this._pending[this._readerAlu[at]] = true;
+        if (_levels[slot] == level) { return; }
+        _levels[slot] = level;
+        for (let mut at = _readerHead[slot]; at >= 0; at = _readerNext[at]) {
+            _pending[_readerAlu[at]] = true;
         }
     }
 
     // Slot identity, driver power and pending readers are authoritative at a
     // completed step. Changed flags are transient between Drive and Publish.
     public readonly void Capture(ref NestedCheckpoint checkpoint) {
-        checkpoint.Write(this._count);
-        checkpoint.WriteArray(in this._driverSlot);
-        checkpoint.WriteArray(in this._driverNext);
-        checkpoint.WriteArray(in this._readerNext);
-        checkpoint.WriteArray(in this._readerAlu);
-        for (let mut slot = 0; slot < this._count; slot += 1) {
-            let key = this._slotKeys[slot];
+        checkpoint.Write(_count);
+        checkpoint.WriteArray(in _driverSlot);
+        checkpoint.WriteArray(in _driverNext);
+        checkpoint.WriteArray(in _readerNext);
+        checkpoint.WriteArray(in _readerAlu);
+        for (let mut slot = 0; slot < _count; slot += 1) {
+            let key = _slotKeys[slot];
             checkpoint.Write((i32)key);
             checkpoint.Write((i32)(key >> 32));
-            checkpoint.Write(this._levels[slot]);
+            checkpoint.Write(_levels[slot]);
         }
-        for (let mut i = 0; i < this._driverPower.Length; i += 1) { checkpoint.Write(this._driverPower[i]); }
-        for (let mut i = 0; i < this._pending.Length; i += 1) { checkpoint.Write(this._pending[i] ? 1 : 0); }
+        for (let mut i = 0; i < _driverPower.Length; i += 1) { checkpoint.Write(_driverPower[i]); }
+        for (let mut i = 0; i < _pending.Length; i += 1) { checkpoint.Write(_pending[i] ? 1 : 0); }
     }
 
     public bool Restore(ref NestedCheckpoint checkpoint, bool apply) {
-        if (!checkpoint.Match(this._count) || !checkpoint.MatchArray(in this._driverSlot)
-            || !checkpoint.MatchArray(in this._driverNext) || !checkpoint.MatchArray(in this._readerNext)
-            || !checkpoint.MatchArray(in this._readerAlu)) { return false; }
-        let mut levels = new i32[this._count];
-        for (let mut slot = 0; slot < this._count; slot += 1) {
-            let key = this._slotKeys[slot];
+        if (!checkpoint.Match(_count) || !checkpoint.MatchArray(in _driverSlot)
+            || !checkpoint.MatchArray(in _driverNext) || !checkpoint.MatchArray(in _readerNext)
+            || !checkpoint.MatchArray(in _readerAlu)) { return false; }
+        let mut levels = new i32[_count];
+        for (let mut slot = 0; slot < _count; slot += 1) {
+            let key = _slotKeys[slot];
             if (!checkpoint.Match((i32)key) || !checkpoint.Match((i32)(key >> 32))) { return false; }
             let level = checkpoint.Read();
             if (level < 0 || level > 15) { return false; }
             levels[slot] = level;
         }
-        let mut power = new i32[this._driverPower.Length];
+        let mut power = new i32[_driverPower.Length];
         for (let mut i = 0; i < power.Length; i += 1) {
             let level = checkpoint.Read();
-            if (level < 0 || level > 15 || (this._driverSlot[i] < 0 && level != 0)) { return false; }
+            if (level < 0 || level > 15 || (_driverSlot[i] < 0 && level != 0)) { return false; }
             power[i] = level;
         }
-        for (let mut slot = 0; slot < this._count; slot += 1) {
+        for (let mut slot = 0; slot < _count; slot += 1) {
             let mut maximum = 0;
-            for (let mut at = this._driverHead[slot]; at >= 0; at = this._driverNext[at]) {
+            for (let mut at = _driverHead[slot]; at >= 0; at = _driverNext[at]) {
                 maximum = Math.Max(maximum, power[at]);
             }
             if (maximum != levels[slot]) { return false; }
         }
-        for (let mut i = 0; i < this._pending.Length; i += 1) {
+        for (let mut i = 0; i < _pending.Length; i += 1) {
             let pending = checkpoint.Read();
             if (pending < 0 || pending > 1) { return false; }
-            if (apply) { this._pending[i] = pending == 1; }
+            if (apply) { _pending[i] = pending == 1; }
         }
         if (apply) {
-            for (let mut slot = 0; slot < this._count; slot += 1) {
-                this._levels[slot] = levels[slot];
-                this._changed[slot] = false;
+            for (let mut slot = 0; slot < _count; slot += 1) {
+                _levels[slot] = levels[slot];
+                _changed[slot] = false;
             }
-            this._driverPower = move power;
+            _driverPower = move power;
         }
         return true;
     }

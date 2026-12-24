@@ -7,18 +7,18 @@ public sealed class PowerBeforeWire {
     private i32[] _wireSources;
 
     public PowerBeforeWire(i32 count) {
-        this._wirePoints = new i32[count];
-        this._solidStrong = new i32[count];
-        this._wireSources = new i32[count];
+        _wirePoints = new i32[count];
+        _solidStrong = new i32[count];
+        _wireSources = new i32[count];
     }
 
-    public i32 Count => this._wirePoints.Length;
-    public readonly i32 WirePoints(i32 rank) => this._wirePoints[rank];
-    public readonly i32 SolidStrong(i32 rank) => this._solidStrong[rank];
-    public readonly i32 WireSource(i32 rank) => this._wireSources[rank];
+    public i32 Count => _wirePoints.Length;
+    public readonly i32 WirePoints(i32 rank) => _wirePoints[rank];
+    public readonly i32 SolidStrong(i32 rank) => _solidStrong[rank];
+    public readonly i32 WireSource(i32 rank) => _wireSources[rank];
 
     public bool Calculate(in CellElectrical electrical, in BoardGeometry geometry) {
-        let count = this.Count;
+        let count = Count;
         if (count > 2147483647 / 8 || electrical.Count != count
             || geometry.Count != count) {
             return false;
@@ -26,17 +26,17 @@ public sealed class PowerBeforeWire {
         // Reset non-candidates too: a phase cannot expose previous cell kinds.
         for (let mut rank = 0; rank < count; rank += 1) {
             let points = electrical.IsWire(rank)
-                ? this.Shape(in electrical, in geometry, rank) : 0;
+                ? Shape(in electrical, in geometry, rank) : 0;
             let strong = electrical.IsSolid(rank)
-                ? this.StrongPower(in electrical, in geometry, rank) : 0;
-            this._wirePoints[rank] = points;
-            this._solidStrong[rank] = strong;
+                ? StrongPower(in electrical, in geometry, rank) : 0;
+            _wirePoints[rank] = points;
+            _solidStrong[rank] = strong;
         }
         // Strong power for every solid must precede all wire-source reads.
         for (let mut rank = 0; rank < count; rank += 1) {
             let seed = electrical.IsWire(rank)
-                ? this.WireSeed(in electrical, in geometry, rank) : 0;
-            this._wireSources[rank] = seed;
+                ? WireSeed(in electrical, in geometry, rank) : 0;
+            _wireSources[rank] = seed;
         }
         return true;
     }
@@ -60,7 +60,7 @@ public sealed class PowerBeforeWire {
         for (let mut face = 0; face < FaceDirection.Count; face += 1) {
             let neighbor = geometry.Neighbor(rank, face);
             if (neighbor < 0 || electrical.IsWire(neighbor)) { continue; }
-            let power = this.ExternalPower(in electrical, neighbor, face);
+            let power = ExternalPower(in electrical, neighbor, face);
             if (power > strongest) { strongest = power; }
         }
         return strongest;
@@ -68,7 +68,7 @@ public sealed class PowerBeforeWire {
 
     private readonly i32 ExternalPower(in CellElectrical electrical, i32 neighbor, i32 face) {
         if (electrical.IsSolid(neighbor)) {
-            return this._solidStrong[neighbor];
+            return _solidStrong[neighbor];
         }
         return electrical.WeakAt(neighbor, FaceDirection.Opposite(face));
     }
@@ -79,13 +79,13 @@ public sealed class PowerBeforeWire {
         let above = geometry.Neighbor(rank, FaceDirection.Up);
         let openAbove = !electrical.IsSolid(above);
         for (let mut face = 0; face < FaceDirection.HorizontalCount; face += 1) {
-            if (this.Connects(in electrical, in geometry, rank, face, openAbove)) {
+            if (Connects(in electrical, in geometry, rank, face, openAbove)) {
                 mask += FaceDirection.Bit(face);
                 connections += 1;
             }
         }
         if (connections == 0) { mask = FaceDirection.Horizontal; }
-        else if (connections == 1) { mask = this.StraightAxis(mask); }
+        else if (connections == 1) { mask = StraightAxis(mask); }
         return mask + FaceDirection.Bit(FaceDirection.Down);
     }
 

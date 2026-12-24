@@ -5,11 +5,11 @@ public sealed class WireTopology {
     private i32[] _offsets = new i32[1];
     private i32[] _links = new i32[0];
 
-    public i32 Count => this._cellRanks.Length;
-    public readonly i32 CellRank(i32 wire) => this._cellRanks[wire];
-    public i32 EdgeCount => this._offsets[this.Count];
-    public readonly i32 Offset(i32 wire) => this._offsets[wire];
-    public readonly i32 Target(i32 edge) => this._links[edge];
+    public i32 Count => _cellRanks.Length;
+    public readonly i32 CellRank(i32 wire) => _cellRanks[wire];
+    public i32 EdgeCount => _offsets[Count];
+    public readonly i32 Offset(i32 wire) => _offsets[wire];
+    public readonly i32 Target(i32 edge) => _links[edge];
     // Build an owned graph atomically. No packed intermediate or duplicate
     // mapping is needed by the resident simulation.
     public bool Build(in BoardGeometry geometry, in CellElectrical electrical) {
@@ -51,17 +51,17 @@ public sealed class WireTopology {
             }
             offsets[rank + 1] = edgeCount;
         }
-        this._cellRanks = move cellRanks;
-        this._offsets = move offsets;
+        _cellRanks = move cellRanks;
+        _offsets = move offsets;
         // Only the prefix through Offset(Count()) contains edges.
-        this._links = move links;
+        _links = move links;
         return true;
     }
 
     // Independent CSR input owns a detached copy; malformed replacements
     // leave the previous graph intact.
     public bool Replace(in i32[] offsets, in i32[] links) {
-        if (!this.Valid(in offsets, in links)) { return false; }
+        if (!Valid(in offsets, in links)) { return false; }
         let count = offsets.Length - 1;
         let mut cellRanks = new i32[count];
         let mut ownedOffsets = new i32[offsets.Length];
@@ -69,9 +69,9 @@ public sealed class WireTopology {
         for (let mut i = 0; i < count; i += 1) { cellRanks[i] = i; }
         for (let mut i = 0; i < offsets.Length; i += 1) { ownedOffsets[i] = offsets[i]; }
         for (let mut i = 0; i < links.Length; i += 1) { ownedLinks[i] = links[i]; }
-        this._cellRanks = move cellRanks;
-        this._offsets = move ownedOffsets;
-        this._links = move ownedLinks;
+        _cellRanks = move cellRanks;
+        _offsets = move ownedOffsets;
+        _links = move ownedLinks;
         return true;
     }
 

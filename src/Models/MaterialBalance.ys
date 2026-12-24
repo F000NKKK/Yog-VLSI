@@ -5,34 +5,34 @@ public sealed class MaterialBalance(decimal stored, decimal cost, decimal basis)
     private decimal _required = cost;
     private decimal _unit = basis;
 
-    public bool CostMet => this._stored >= this._required;
-    public string Stored => this.Format(this._stored);
-    public string Required => this.Format(this._required);
+    public bool CostMet => _stored >= _required;
+    public string Stored => Format(_stored);
+    public string Required => Format(_required);
 
     public readonly f32 Vial(f32 height, f32 fullLog10) {
-        let whole = decimal.Truncate(this._stored / this._unit);
+        let whole = decimal.Truncate(_stored / _unit);
         let n = (f32) f64.Parse(whole.ToString());
         let fraction = (f32) Math.Log10((f64)(n + 1.0f32)) / fullLog10;
         return height * (fraction > 1.0f32 ? 1.0f32 : fraction);
     }
 
     private readonly string Format(decimal amount) {
-        let whole = decimal.Truncate(amount / this._unit);
-        let tenth = decimal.Truncate((amount % this._unit) * 10 / this._unit);
+        let whole = decimal.Truncate(amount / _unit);
+        let tenth = decimal.Truncate((amount % _unit) * 10 / _unit);
         if (whole < 10 && tenth > 0) {
             return whole.ToString() + "." + tenth.ToString();
         }
         if (whole >= 1000000000000) {
-            return this.Compact(whole, 1000000000000, "t");
+            return Compact(whole, 1000000000000, "t");
         }
         if (whole >= 1000000000) {
-            return this.Compact(whole, 1000000000, "b");
+            return Compact(whole, 1000000000, "b");
         }
         if (whole >= 1000000) {
-            return this.Compact(whole, 1000000, "m");
+            return Compact(whole, 1000000, "m");
         }
         if (whole >= 1000) {
-            return this.Compact(whole, 1000, "k");
+            return Compact(whole, 1000, "k");
         }
         return whole.ToString();
     }

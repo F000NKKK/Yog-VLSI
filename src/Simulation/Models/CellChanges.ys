@@ -3,38 +3,38 @@
 public sealed class CellChanges {
     private CellChange[] _entries = new CellChange[0];
     private i32 _count = 0;
-    public i32 Count => this._count;
-    public readonly CellChange At(i32 rank) => this._entries[rank];
+    public i32 Count => _count;
+    public readonly CellChange At(i32 rank) => _entries[rank];
 
     public readonly i32 Find(i32 index) {
         let mut low = 0;
-        let mut high = this.Count;
+        let mut high = Count;
         while (low < high) {
             let mid = low + (high - low) / 2;
-            if (this._entries[mid].Index < index) { low = mid + 1; }
+            if (_entries[mid].Index < index) { low = mid + 1; }
             else { high = mid; }
         }
         return low;
     }
 
     public void Set(i32 index, CellState state) {
-        let rank = this.Find(index);
+        let rank = Find(index);
         let change = new CellChange(index, move state);
-        if (rank < this.Count && this._entries[rank].Index == index) {
-            this._entries[rank] = move change;
+        if (rank < Count && _entries[rank].Index == index) {
+            _entries[rank] = move change;
         } else {
-            if (this._count == this._entries.Length) { this.Grow(); }
-            for (let mut i = this._count; i > rank; i -= 1) { this._entries[i] = this._entries[i - 1]; }
-            this._entries[rank] = move change;
-            this._count += 1;
+            if (_count == _entries.Length) { Grow(); }
+            for (let mut i = _count; i > rank; i -= 1) { _entries[i] = _entries[i - 1]; }
+            _entries[rank] = move change;
+            _count += 1;
         }
     }
 
     private void Grow() {
-        let mut entries = new CellChange[this._count == 0 ? 1 : this._count * 2];
-        for (let mut i = 0; i < this._count; i += 1) { entries[i] = this._entries[i]; }
-        this._entries = move entries;
+        let mut entries = new CellChange[_count == 0 ? 1 : _count * 2];
+        for (let mut i = 0; i < _count; i += 1) { entries[i] = _entries[i]; }
+        _entries = move entries;
     }
 
-    public void Clear() { this._count = 0; }
+    public void Clear() { _count = 0; }
 }

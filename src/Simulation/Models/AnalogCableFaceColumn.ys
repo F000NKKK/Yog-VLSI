@@ -4,11 +4,11 @@ public sealed class AnalogCableFaceColumn {
     private readonly i32 _count;
 
     public AnalogCableFaceColumn(AnalogCableFace[] faces, i32 count) {
-        this._faces = move faces;
-        this._count = count;
+        _faces = move faces;
+        _count = count;
     }
 
-    public i32 Count => this._count;
+    public i32 Count => _count;
     public AnalogCableFace this[i32 index] {
-        get => this._faces[index]; }
+        get => _faces[index]; }
 }

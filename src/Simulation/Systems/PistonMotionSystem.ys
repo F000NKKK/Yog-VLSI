@@ -11,22 +11,22 @@ public sealed class PistonMotionSystem {
         if (BlockCode.Kind(code) != BlockCode.Piston) {
             return false;
         }
-        return this.Extended(code) ? this.Retract(ref board, piston) : this.Extend(ref board, piston);
+        return Extended(code) ? Retract(ref board, piston) : Extend(ref board, piston);
     }
 
     public bool Extend(ref CellBoard board, i32 piston) {
         let state = board.At(piston);
-        if (BlockCode.Kind(state.Code) != BlockCode.Piston || this.Extended(state.Code)) {
+        if (BlockCode.Kind(state.Code) != BlockCode.Piston || Extended(state.Code)) {
             return false;
         }
         let direction = BlockCode.Face(state.Code);
         let front = board.AdjacentCell(piston, direction);
-        if (front < 0 || !this._planner.Plan(in board, front, direction, piston)) {
+        if (front < 0 || !_planner.Plan(in board, front, direction, piston)) {
             return false;
         }
 
-        this.ApplyMoves(ref board);
-        let headCode = BlockCode.PistonHead + direction * 256 + (this.Sticky(state.Code) ? 4096 : 0);
+        ApplyMoves(ref board);
+        let headCode = BlockCode.PistonHead + direction * 256 + (Sticky(state.Code) ? 4096 : 0);
         board.Stage(front, new CellState(headCode, 0, 0, 0, 0, 0, 0, 0));
         board.Stage(piston, state.WithCode(state.Code + 8192));
         return board.Commit();
@@ -34,7 +34,7 @@ public sealed class PistonMotionSystem {
 
     public bool Retract(ref CellBoard board, i32 piston) {
         let state = board.At(piston);
-        if (BlockCode.Kind(state.Code) != BlockCode.Piston || !this.Extended(state.Code)) {
+        if (BlockCode.Kind(state.Code) != BlockCode.Piston || !Extended(state.Code)) {
             return false;
         }
         let direction = BlockCode.Face(state.Code);
@@ -44,11 +44,11 @@ public sealed class PistonMotionSystem {
             if (BlockCode.Kind(board.CodeAt(head)) == BlockCode.PistonHead) {
                 board.Stage(head, new CellState(BlockCode.Air, 0, 0, 0, 0, 0, 0, 0));
             }
-            if (this.Sticky(state.Code)) {
+            if (Sticky(state.Code)) {
                 let pulled = board.AdjacentCell(head, direction);
-                if (pulled >= 0 && this._planner.Reaction(board.CodeAt(pulled)) == PushReaction.Move
-                    && this._planner.Plan(in board, pulled, FaceDirection.Opposite(direction), piston)) {
-                    this.ApplyMoves(ref board);
+                if (pulled >= 0 && _planner.Reaction(board.CodeAt(pulled)) == PushReaction.Move
+                    && _planner.Plan(in board, pulled, FaceDirection.Opposite(direction), piston)) {
+                    ApplyMoves(ref board);
                 }
             }
         }
@@ -57,14 +57,14 @@ public sealed class PistonMotionSystem {
     }
 
     private void ApplyMoves(ref CellBoard board) {
-        for (let mut i = 0; i < this._planner.BreakCount; i += 1) {
-            board.Stage(this._planner.Broken(i), new CellState(BlockCode.Air, 0, 0, 0, 0, 0, 0, 0));
+        for (let mut i = 0; i < _planner.BreakCount; i += 1) {
+            board.Stage(_planner.Broken(i), new CellState(BlockCode.Air, 0, 0, 0, 0, 0, 0, 0));
         }
-        let mut moved = new CellState[this._planner.MoveCount];
-        for (let mut i = 0; i < this._planner.MoveCount; i += 1) {
-            moved[i] = board.At(this._planner.Source(i)); }
-        for (let mut i = 0; i < this._planner.MoveCount; i += 1) { board.Stage(this._planner.Source(i), new CellState(BlockCode.Air, 0, 0, 0, 0, 0, 0, 0)); }
-        for (let mut i = 0; i < this._planner.MoveCount; i += 1) { board.Stage(this._planner.Destination(i), moved[i]); }
+        let mut moved = new CellState[_planner.MoveCount];
+        for (let mut i = 0; i < _planner.MoveCount; i += 1) {
+            moved[i] = board.At(_planner.Source(i)); }
+        for (let mut i = 0; i < _planner.MoveCount; i += 1) { board.Stage(_planner.Source(i), new CellState(BlockCode.Air, 0, 0, 0, 0, 0, 0, 0)); }
+        for (let mut i = 0; i < _planner.MoveCount; i += 1) { board.Stage(_planner.Destination(i), moved[i]); }
     }
 
     private readonly bool Sticky(i32 code) => code / 4096 % 2 == 1;

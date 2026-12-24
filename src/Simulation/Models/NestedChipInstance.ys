@@ -36,120 +36,120 @@ public sealed class NestedChipInstance {
             }
             workspace.ResumeLeafClock(decoded.HasTicked, decoded.Quiet);
         }
-        this._nested = nested;
-        this._workspace = move workspace;
-        this._budget = decoded.Budget;
-        this._left = decoded.Budget;
-        this.BindPorts(move decoded.Inputs, move decoded.Outputs);
-        this._pending = true;
-        this._settled = false;
+        _nested = nested;
+        _workspace = move workspace;
+        _budget = decoded.Budget;
+        _left = decoded.Budget;
+        BindPorts(move decoded.Inputs, move decoded.Outputs);
+        _pending = true;
+        _settled = false;
         return end;
     }
 
     private void BindPorts(i32[] inputs, i32[] outputs) {
-        this._inputs = move inputs;
-        this._outputs = move outputs;
-        this._outputLevels = new i32[this._outputs.Length];
-        this._publish = true;
-        this.PublishOutputs();
-        this._sources = new i32[this._inputs.Length];
-        this._sample = new i32[this._inputs.Length];
-        this._settledOn = new i32[this._inputs.Length];
-        for (let mut i = 0; i < this._inputs.Length; i += 1) {
-            this._sources[i] = -1; }
+        _inputs = move inputs;
+        _outputs = move outputs;
+        _outputLevels = new i32[_outputs.Length];
+        _publish = true;
+        PublishOutputs();
+        _sources = new i32[_inputs.Length];
+        _sample = new i32[_inputs.Length];
+        _settledOn = new i32[_inputs.Length];
+        for (let mut i = 0; i < _inputs.Length; i += 1) {
+            _sources[i] = -1; }
     }
 
-    public i32 InputCount => this._inputs.Length;
-    public i32 OutputCount => this._outputs.Length;
-    public readonly i32 Source(i32 port) => this._sources[port];
-    public void Bind(i32 port, i32 route) { this._sources[port] = route; }
-    public readonly i32 Output(i32 port) => this._outputLevels[port];
-    public bool Pending => this._pending;
+    public i32 InputCount => _inputs.Length;
+    public i32 OutputCount => _outputs.Length;
+    public readonly i32 Source(i32 port) => _sources[port];
+    public void Bind(i32 port, i32 route) { _sources[port] = route; }
+    public readonly i32 Output(i32 port) => _outputLevels[port];
+    public bool Pending => _pending;
 
-    public void NewTick() { this._left = this._budget; if (this._nested) { this._workspace.NewNestedTick(); } }
+    public void NewTick() { _left = _budget; if (_nested) { _workspace.NewNestedTick(); } }
     public void Sample(i32 port, i32 level) {
-        if (this._sample[port] != level) {
-            this._sample[port] = level;
-            this._pending = true;
+        if (_sample[port] != level) {
+            _sample[port] = level;
+            _pending = true;
         }
     }
 
     // Child outputs are published after every pending child has run. Mark
     // consumers now, without replacing their pre-step input sample.
     public void Observe(i32 port, i32 level) {
-        if (this._sample[port] != level) { this._pending = true; }
+        if (_sample[port] != level) { _pending = true; }
     }
 
     private readonly bool SettledOnSample() {
-        if (!this._settled) { return false; }
-        for (let mut port = 0; port < this._sample.Length; port += 1) {
-            if (this._sample[port] != this._settledOn[port]) { return false; }
+        if (!_settled) { return false; }
+        for (let mut port = 0; port < _sample.Length; port += 1) {
+            if (_sample[port] != _settledOn[port]) { return false; }
         }
         return true;
     }
 
     public bool Run() {
-        if (!this._pending) { return true; }
-        this._pending = false;
-        if (this.SettledOnSample()) { return true; }
-        for (let mut port = 0; port < this._inputs.Length; port += 1) {
-            if (!this._workspace.SetPortInput(this._inputs[port], this._sample[port])) { return false; }
+        if (!_pending) { return true; }
+        _pending = false;
+        if (SettledOnSample()) { return true; }
+        for (let mut port = 0; port < _inputs.Length; port += 1) {
+            if (!_workspace.SetPortInput(_inputs[port], _sample[port])) { return false; }
         }
         // Inputs are written even when no steps remain this server tick.
-        if (this._left == 0) { this._pending = true; return true; }
-        let result = this._nested ? this._workspace.SettleNestedBudget(this._left) : this._workspace.SettleBudget(this._left);
-        if (result.Length != 2 || result[0] < 0 || result[0] > this._left) { return false; }
-        this._publish = true;
-        this._settled = result[0] < this._left;
-        this._left -= result[0];
-        if (this._settled) {
-            for (let mut port = 0; port < this._sample.Length; port += 1) { this._settledOn[port] = this._sample[port]; }
-        } else { this._pending = true; }
+        if (_left == 0) { _pending = true; return true; }
+        let result = _nested ? _workspace.SettleNestedBudget(_left) : _workspace.SettleBudget(_left);
+        if (result.Length != 2 || result[0] < 0 || result[0] > _left) { return false; }
+        _publish = true;
+        _settled = result[0] < _left;
+        _left -= result[0];
+        if (_settled) {
+            for (let mut port = 0; port < _sample.Length; port += 1) { _settledOn[port] = _sample[port]; }
+        } else { _pending = true; }
         return true;
     }
 
     // The parent publishes output slots only after every child has run.
     // Reuse a dense port cache; sibling wiring never looks up cell ranks.
     public void PublishOutputs() {
-        if (!this._publish) { return; }
-        for (let mut port = 0; port < this._outputs.Length; port += 1) {
-            this._outputLevels[port] = this._workspace.PortOutput(this._outputs[port]);
+        if (!_publish) { return; }
+        for (let mut port = 0; port < _outputs.Length; port += 1) {
+            _outputLevels[port] = _workspace.PortOutput(_outputs[port]);
         }
-        this._publish = false;
+        _publish = false;
     }
 
     // Detached inspection for native parity, not a recovery/save format.
-    public readonly i32[] InspectSubtree(in i32[] channels) => this._workspace.InspectNestedTree(in channels);
-    public readonly i32[] InspectResidentSubtree() => this._workspace.InspectResidentTree();
+    public readonly i32[] InspectSubtree(in i32[] channels) => _workspace.InspectNestedTree(in channels);
+    public readonly i32[] InspectResidentSubtree() => _workspace.InspectResidentTree();
 
     public readonly i32[] Inspect() {
-        let state = this._workspace.Snapshot();
-        let mut reply = new i32[6 + (this._settled ? this._settledOn.Length : 0) + state.Length];
-        reply[0] = this._left;
-        reply[1] = this._pending ? 1 : 0;
-        reply[2] = this._settled ? 1 : 0;
-        reply[3] = this._settled ? this._settledOn.Length : 0;
-        for (let mut i = 0; i < reply[3]; i += 1) { reply[4 + i] = this._settledOn[i]; }
+        let state = _workspace.Snapshot();
+        let mut reply = new i32[6 + (_settled ? _settledOn.Length : 0) + state.Length];
+        reply[0] = _left;
+        reply[1] = _pending ? 1 : 0;
+        reply[2] = _settled ? 1 : 0;
+        reply[3] = _settled ? _settledOn.Length : 0;
+        for (let mut i = 0; i < reply[3]; i += 1) { reply[4 + i] = _settledOn[i]; }
         let start = 4 + reply[3];
-        reply[start] = this._workspace.IsQuiet ? 1 : 0;
-        reply[start + 1] = this._workspace.HasTicked ? 1 : 0;
+        reply[start] = _workspace.IsQuiet ? 1 : 0;
+        reply[start + 1] = _workspace.HasTicked ? 1 : 0;
         for (let mut i = 0; i < state.Length; i += 1) { reply[start + i + 2] = state[i]; }
         return reply;
     }
 
     public readonly void Capture(ref NestedCheckpoint checkpoint) {
-        checkpoint.Write(this._budget);
-        checkpoint.WriteArray(in this._inputs);
-        checkpoint.WriteArray(in this._outputs);
-        checkpoint.WriteArray(in this._sources);
-        checkpoint.Write(this._left);
-        checkpoint.Write(this._pending ? 1 : 0);
-        checkpoint.Write(this._settled ? 1 : 0);
-        checkpoint.Write(this._publish ? 1 : 0);
-        checkpoint.WriteArray(in this._sample);
-        checkpoint.WriteArray(in this._settledOn);
-        checkpoint.WriteArray(in this._outputLevels);
-        this._workspace.CaptureState(ref checkpoint);
+        checkpoint.Write(_budget);
+        checkpoint.WriteArray(in _inputs);
+        checkpoint.WriteArray(in _outputs);
+        checkpoint.WriteArray(in _sources);
+        checkpoint.Write(_left);
+        checkpoint.Write(_pending ? 1 : 0);
+        checkpoint.Write(_settled ? 1 : 0);
+        checkpoint.Write(_publish ? 1 : 0);
+        checkpoint.WriteArray(in _sample);
+        checkpoint.WriteArray(in _settledOn);
+        checkpoint.WriteArray(in _outputLevels);
+        _workspace.CaptureState(ref checkpoint);
     }
 
     private bool RestoreLevels(ref NestedCheckpoint checkpoint, ref i32[] levels, bool apply) {
@@ -163,23 +163,23 @@ public sealed class NestedChipInstance {
     }
 
     public bool Restore(ref NestedCheckpoint checkpoint, bool apply) {
-        if (!checkpoint.Match(this._budget) || !checkpoint.MatchArray(in this._inputs)
-            || !checkpoint.MatchArray(in this._outputs) || !checkpoint.MatchArray(in this._sources)) { return false; }
+        if (!checkpoint.Match(_budget) || !checkpoint.MatchArray(in _inputs)
+            || !checkpoint.MatchArray(in _outputs) || !checkpoint.MatchArray(in _sources)) { return false; }
         let left = checkpoint.Read();
         let pending = checkpoint.Read();
         let settled = checkpoint.Read();
         let publish = checkpoint.Read();
-        if (left < 0 || left > this._budget || pending < 0 || pending > 1 || settled < 0 || settled > 1
+        if (left < 0 || left > _budget || pending < 0 || pending > 1 || settled < 0 || settled > 1
             || publish != 0) { return false; }
-        if (!this.RestoreLevels(ref checkpoint, ref this._sample, apply)
-            || !this.RestoreLevels(ref checkpoint, ref this._settledOn, apply)
-            || !this.RestoreLevels(ref checkpoint, ref this._outputLevels, apply)
-            || !this._workspace.RestoreState(ref checkpoint, apply)) { return false; }
+        if (!RestoreLevels(ref checkpoint, ref _sample, apply)
+            || !RestoreLevels(ref checkpoint, ref _settledOn, apply)
+            || !RestoreLevels(ref checkpoint, ref _outputLevels, apply)
+            || !_workspace.RestoreState(ref checkpoint, apply)) { return false; }
         if (apply) {
-            this._left = left;
-            this._pending = pending == 1;
-            this._settled = settled == 1;
-            this._publish = false;
+            _left = left;
+            _pending = pending == 1;
+            _settled = settled == 1;
+            _publish = false;
         }
         return true;
     }

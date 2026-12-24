@@ -4,44 +4,44 @@ public sealed class AnalogCableSystem {
     private i32[] _levels = new i32[0];
 
     public void Rebuild(in CellBoard board) {
-        this._topology = new AnalogCableTopology(in board.Geometry, in board.Columns.Codes);
-        this._levels = new i32[this._topology.RunCount];
+        _topology = new AnalogCableTopology(in board.Geometry, in board.Columns.Codes);
+        _levels = new i32[_topology.RunCount];
     }
 
-    public bool HasRuns => this._levels.Length != 0;
+    public bool HasRuns => _levels.Length != 0;
 
     // True when a directional emitter changed. Cable cells themselves do
     // not emit redstone; untouched output ports retain their previous power.
     public bool Advance(ref CellBoard board, in PowerReception reception, in CellElectrical electrical) {
-        this.SampleLevels(in reception, in electrical);
-        return this.PublishLevels(ref board);
+        SampleLevels(in reception, in electrical);
+        return PublishLevels(ref board);
     }
 
     private void SampleLevels(in PowerReception reception, in CellElectrical electrical) {
-        for (let mut i = 0; i < this._levels.Length; i += 1) {
-            let run = this._topology[i];
+        for (let mut i = 0; i < _levels.Length; i += 1) {
+            let run = _topology[i];
             let mut level = 0;
             for (let mut at = run.Inputs.Start; at < run.Inputs.End; at += 1) {
-                level = Math.Max(level, reception.Received(this._topology.Inputs[at]));
+                level = Math.Max(level, reception.Received(_topology.Inputs[at]));
             }
             for (let mut at = run.AluFaces.Start; at < run.AluFaces.End; at += 1) {
-                let contact = this._topology.AluFaces[at];
+                let contact = _topology.AluFaces[at];
                 level = Math.Max(level, electrical.WeakAt(contact.Rank, contact.Face));
             }
-            this._levels[i] = level;
+            _levels[i] = level;
         }
     }
 
     private bool PublishLevels(ref CellBoard board) {
         let mut changed = false;
-        for (let mut i = 0; i < this._levels.Length; i += 1) {
-            let run = this._topology[i];
-            let level = this._levels[i];
+        for (let mut i = 0; i < _levels.Length; i += 1) {
+            let run = _topology[i];
+            let level = _levels[i];
             for (let mut at = run.Cables.Start; at < run.Cables.End; at += 1) {
-                board.Columns.Powers[this._topology.Cables[at]] = level;
+                board.Columns.Powers[_topology.Cables[at]] = level;
             }
             for (let mut at = run.Outputs.Start; at < run.Outputs.End; at += 1) {
-                let rank = this._topology.Outputs[at];
+                let rank = _topology.Outputs[at];
                 if (board.Columns.Powers[rank] != level) {
                     board.Columns.Powers[rank] = level;
                     changed = true;

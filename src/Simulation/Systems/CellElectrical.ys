@@ -8,20 +8,20 @@ public sealed class CellElectrical {
     private i32[] _strong;
 
     public CellElectrical(i32 count) {
-        this._kinds = new i32[count];
-        this._connections = new i32[count];
-        this._weak = new i32[count];
-        this._strong = new i32[count];
+        _kinds = new i32[count];
+        _connections = new i32[count];
+        _weak = new i32[count];
+        _strong = new i32[count];
     }
 
-    public i32 Count => this._kinds.Length;
+    public i32 Count => _kinds.Length;
     // Kind is the compact topology code: non-conductor, wire or solid.
-    public readonly i32 Kind(i32 rank) => rank < 0 ? 0 : this._kinds[rank];
-    public readonly bool IsWire(i32 rank) => this.Kind(rank) == 1;
-    public readonly bool IsSolid(i32 rank) => this.Kind(rank) == 2;
-    public readonly bool Connects(i32 rank, i32 face) => rank >= 0 && FaceDirection.Points(this._connections[rank], face);
-    public readonly i32 WeakAt(i32 rank, i32 face) => this.Nibble(this._weak[rank], face);
-    public readonly i32 StrongAt(i32 rank, i32 face) => this.Nibble(this._strong[rank], face);
+    public readonly i32 Kind(i32 rank) => rank < 0 ? 0 : _kinds[rank];
+    public readonly bool IsWire(i32 rank) => Kind(rank) == 1;
+    public readonly bool IsSolid(i32 rank) => Kind(rank) == 2;
+    public readonly bool Connects(i32 rank, i32 face) => rank >= 0 && FaceDirection.Points(_connections[rank], face);
+    public readonly i32 WeakAt(i32 rank, i32 face) => Nibble(_weak[rank], face);
+    public readonly i32 StrongAt(i32 rank, i32 face) => Nibble(_strong[rank], face);
 
     private readonly i32 Classify(i32 code) {
         let kind = BlockCode.Kind(code);
@@ -91,13 +91,13 @@ public sealed class CellElectrical {
             return port;
         }
         if (kind == BlockCode.Alu) {
-            return this.Nibble(watched, to) * 17;
+            return Nibble(watched, to) * 17;
         }
         return 0;
     }
 
     public bool Calculate(in i32[] codes, in i32[] powers, in i32[] ports, in i32[] watched) {
-        let count = this.Count;
+        let count = Count;
         if (codes.Length != count || powers.Length != count || ports.Length != count || watched.Length != count
             || count > 2147483647 / 4) {
             return false;
@@ -110,19 +110,19 @@ public sealed class CellElectrical {
         }
         for (let mut i = 0; i < count; i += 1) {
             let code = codes[i];
-            this._kinds[i] = this.Classify(code);
-            this._connections[i] = this.ConnectionMask(code);
+            _kinds[i] = Classify(code);
+            _connections[i] = ConnectionMask(code);
             let mut factor = 1;
             let mut weak = 0;
             let mut strong = 0;
             for (let mut face = 0; face < FaceDirection.Count; face += 1) {
-                let value = this.Emit(code, powers[i], ports[i], watched[i], face);
+                let value = Emit(code, powers[i], ports[i], watched[i], face);
                 weak += (value % 16) * factor;
                 strong += (value / 16) * factor;
                 factor *= 16;
             }
-            this._weak[i] = weak;
-            this._strong[i] = strong;
+            _weak[i] = weak;
+            _strong[i] = strong;
         }
         return true;
     }

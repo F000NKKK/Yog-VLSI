@@ -31,44 +31,44 @@ public sealed class NestedAluSystem {
     // Kind 0 is an analog face; kind 1 a u16 digital channel; kind 2
     // is an ALU-local child ordinal and its ordered input/output port.
     public bool Initialize(in CellBoard board, in i32[] alus, in i32[] routes, in i32[] children) {
-        if (routes.Length % 7 != 0 || !this.BindAlus(in board, in alus) || !this.BindChildren(in alus, in children)) {
+        if (routes.Length % 7 != 0 || !BindAlus(in board, in alus) || !BindChildren(in alus, in children)) {
             return false;
         }
         let count = routes.Length / 7;
-        this._channels = new DigitalBusChannels(count, alus.Length);
-        this._topology.Build(in board.Geometry, in board.Columns.Codes);
-        this._ends = new i32[alus.Length + 1];
-        this._sourceFaces = new i32[count];
-        this._sourceSlots = new i32[count];
-        this._sourceChildren = new i32[count];
-        this._sourcePorts = new i32[count];
-        this._sinkFaces = new i32[count];
-        this._driveActive = new bool[count];
-        this._readsFaces = new bool[alus.Length];
-        this._always = new bool[alus.Length];
-        this._scheduled = new bool[alus.Length];
-        this._packed = new i32[alus.Length];
-        this._maximum = new i32[alus.Length];
+        _channels = new DigitalBusChannels(count, alus.Length);
+        _topology.Build(in board.Geometry, in board.Columns.Codes);
+        _ends = new i32[alus.Length + 1];
+        _sourceFaces = new i32[count];
+        _sourceSlots = new i32[count];
+        _sourceChildren = new i32[count];
+        _sourcePorts = new i32[count];
+        _sinkFaces = new i32[count];
+        _driveActive = new bool[count];
+        _readsFaces = new bool[alus.Length];
+        _always = new bool[alus.Length];
+        _scheduled = new bool[alus.Length];
+        _packed = new i32[alus.Length];
+        _maximum = new i32[alus.Length];
         let mut cursor = 0;
         for (let mut alu = 0; alu < alus.Length; alu += 1) {
             let start = cursor;
             while (cursor < count && routes[cursor * 7] == alus[alu]) { cursor += 1; }
-            this._ends[alu + 1] = cursor;
-            if (!this.BindRoutes(in board.Geometry, in routes, alu, start, cursor)) { return false; }
-            this._always[alu] = this._readsFaces[alu] && !this.Calm(in board, this._aluRanks[alu]);
+            _ends[alu + 1] = cursor;
+            if (!BindRoutes(in board.Geometry, in routes, alu, start, cursor)) { return false; }
+            _always[alu] = _readsFaces[alu] && !Calm(in board, _aluRanks[alu]);
         }
         return cursor == count;
     }
 
     private bool BindChildren(in i32[] alus, in i32[] frame) {
-        this._childEnds = new i32[alus.Length + 1];
-        this._unstable = new bool[alus.Length];
-        this._primed = false;
-        this._unstableCount = 0;
-        if (frame.Length == 0) { this._children = new NestedChipInstance[0]; return true; }
+        _childEnds = new i32[alus.Length + 1];
+        _unstable = new bool[alus.Length];
+        _primed = false;
+        _unstableCount = 0;
+        if (frame.Length == 0) { _children = new NestedChipInstance[0]; return true; }
         let count = frame[0];
         if (count < 0 || count > (frame.Length - 1) / 11) { return false; }
-        this._children = new NestedChipInstance[count];
+        _children = new NestedChipInstance[count];
         let mut cursor = 1;
         let mut child = 0;
         for (let mut alu = 0; alu < alus.Length; alu += 1) {
@@ -76,29 +76,29 @@ public sealed class NestedAluSystem {
                 let mut instance = new NestedChipInstance();
                 cursor = instance.Import(in frame, cursor);
                 if (cursor < 0) { return false; }
-                this._children[child] = move instance;
+                _children[child] = move instance;
                 child += 1;
             }
-            this._childEnds[alu + 1] = child;
+            _childEnds[alu + 1] = child;
         }
         return child == count && cursor == frame.Length;
     }
 
     private readonly i32 ChildIndex(i32 alu, i32 ordinal) {
-        let count = this._childEnds[alu + 1] - this._childEnds[alu];
-        return ordinal >= 0 && ordinal < count ? this._childEnds[alu] + ordinal : -1;
+        let count = _childEnds[alu + 1] - _childEnds[alu];
+        return ordinal >= 0 && ordinal < count ? _childEnds[alu] + ordinal : -1;
     }
 
     private bool BindAlus(in CellBoard board, in i32[] alus) {
-        this._aluRanks = new i32[alus.Length];
-        this._rankToAlu = new i32[board.Count];
+        _aluRanks = new i32[alus.Length];
+        _rankToAlu = new i32[board.Count];
         let mut next = 0;
         for (let mut rank = 0; rank < board.Count; rank += 1) {
-            this._rankToAlu[rank] = -1;
+            _rankToAlu[rank] = -1;
             if (board.Columns.Codes[rank] != BlockCode.Alu) { continue; }
             if (next >= alus.Length || board.Index(rank) != alus[next]) { return false; }
-            this._aluRanks[next] = rank;
-            this._rankToAlu[rank] = next;
+            _aluRanks[next] = rank;
+            _rankToAlu[rank] = next;
             next += 1;
         }
         return next == alus.Length;
@@ -109,18 +109,18 @@ public sealed class NestedAluSystem {
         && channel >= 0 && channel <= 65535 && (kind == 1 || channel == 0);
 
     private bool BindRoutes(in BoardGeometry geometry, in i32[] routes, i32 alu, i32 start, i32 end) {
-        let rank = this._aluRanks[alu];
+        let rank = _aluRanks[alu];
         let mut lastDrive = new Dictionary<i32, i32>();
         for (let mut route = start; route < end; route += 1) {
-            if (!this.BindSource(in geometry, in routes, alu, route) ||
-                !this.BindSink(in routes, alu, route, ref lastDrive)) { return false; }
+            if (!BindSource(in geometry, in routes, alu, route) ||
+                !BindSink(in routes, alu, route, ref lastDrive)) { return false; }
         }
         // Only the final route to each digital sink becomes a driver.
         for (let mut route = start; route < end; route += 1) {
-            if (this._driveActive[route]) {
+            if (_driveActive[route]) {
                 let at = route * 7;
-                let run = this._topology.FaceRun(rank, routes[at + 5], in geometry);
-                this._channels.ConnectDriver(route, run, routes[at + 6]);
+                let run = _topology.FaceRun(rank, routes[at + 5], in geometry);
+                _channels.ConnectDriver(route, run, routes[at + 6]);
             }
         }
         return true;
@@ -129,21 +129,21 @@ public sealed class NestedAluSystem {
     private bool BindSource(in BoardGeometry geometry, in i32[] routes, i32 alu, i32 route) {
         let at = route * 7;
         let kind = routes[at + 1]; let face = routes[at + 2]; let channel = routes[at + 3];
-        this._sourceFaces[route] = kind == 0 ? face : -1;
-        this._sourceSlots[route] = -1;
-        this._sourceChildren[route] = -1;
+        _sourceFaces[route] = kind == 0 ? face : -1;
+        _sourceSlots[route] = -1;
+        _sourceChildren[route] = -1;
         if (kind == 2) {
-            let child = this.ChildIndex(alu, face);
-            if (child < 0 || channel < 0 || channel >= this._children[child].OutputCount) { return false; }
-            this._sourceChildren[route] = child;
-            this._sourcePorts[route] = channel;
+            let child = ChildIndex(alu, face);
+            if (child < 0 || channel < 0 || channel >= _children[child].OutputCount) { return false; }
+            _sourceChildren[route] = child;
+            _sourcePorts[route] = channel;
             return true;
         }
-        if (!this.ValidPin(kind, face, channel)) { return false; }
-        if (kind == 0) { this._readsFaces[alu] = true; }
+        if (!ValidPin(kind, face, channel)) { return false; }
+        if (kind == 0) { _readsFaces[alu] = true; }
         else {
-            let run = this._topology.FaceRun(this._aluRanks[alu], face, in geometry);
-            this._sourceSlots[route] = this._channels.ConnectReader(route, alu, run, channel);
+            let run = _topology.FaceRun(_aluRanks[alu], face, in geometry);
+            _sourceSlots[route] = _channels.ConnectReader(route, alu, run, channel);
         }
         return true;
     }
@@ -151,20 +151,20 @@ public sealed class NestedAluSystem {
     private bool BindSink(in i32[] routes, i32 alu, i32 route, ref Dictionary<i32, i32> lastDrive) {
         let at = route * 7;
         let kind = routes[at + 4]; let face = routes[at + 5]; let channel = routes[at + 6];
-        this._sinkFaces[route] = kind == 0 ? face : -1;
+        _sinkFaces[route] = kind == 0 ? face : -1;
         if (kind == 2) {
-            let child = this.ChildIndex(alu, face);
-            if (child < 0 || channel < 0 || channel >= this._children[child].InputCount) { return false; }
-            this._children[child].Bind(channel, route);
+            let child = ChildIndex(alu, face);
+            if (child < 0 || channel < 0 || channel >= _children[child].InputCount) { return false; }
+            _children[child].Bind(channel, route);
             return true;
         }
-        if (!this.ValidPin(kind, face, channel)) { return false; }
+        if (!ValidPin(kind, face, channel)) { return false; }
         if (kind == 1) {
             let key = face * 65536 + channel;
             let previous = lastDrive.TryGetValue(key);
-            if (previous != null) { this._driveActive[previous!] = false; lastDrive.Remove(key); }
+            if (previous != null) { _driveActive[previous!] = false; lastDrive.Remove(key); }
             lastDrive.Add(key, route);
-            this._driveActive[route] = true;
+            _driveActive[route] = true;
         }
         return true;
     }
@@ -182,37 +182,37 @@ public sealed class NestedAluSystem {
     public void TouchAround(in BoardGeometry geometry, i32 rank) {
         for (let mut face = 0; face < FaceDirection.Count; face += 1) {
             let neighbor = geometry.Neighbor(rank, face);
-            if (neighbor >= 0 && this._rankToAlu[neighbor] >= 0) {
-                this._channels.Mark(this._rankToAlu[neighbor]);
+            if (neighbor >= 0 && _rankToAlu[neighbor] >= 0) {
+                _channels.Mark(_rankToAlu[neighbor]);
             }
         }
     }
 
     public readonly i32 BusLevel(in BoardGeometry geometry, i32 rank, i32 face, i32 channel) =>
-        this._channels.Read(this._topology.FaceRun(rank, face, in geometry), channel);
+        _channels.Read(_topology.FaceRun(rank, face, in geometry), channel);
     public readonly bool Pending(i32 rank) =>
-        this._rankToAlu[rank] >= 0 && this._channels.Pending(this._rankToAlu[rank]);
+        _rankToAlu[rank] >= 0 && _channels.Pending(_rankToAlu[rank]);
 
     // Native NestedAlu.stable starts false even though the unstable run
     // set is empty until its first evaluation. All are initially dirty.
-    public bool AnyUnstable => (!this._primed && this._aluRanks.Length != 0) || this._unstableCount != 0;
+    public bool AnyUnstable => (!_primed && _aluRanks.Length != 0) || _unstableCount != 0;
 
     public readonly i32[] InspectTree(in BoardGeometry geometry, in i32[] channels) {
         let mut words = new List<i32>();
-        words.Add(this._aluRanks.Length);
-        for (let mut alu = 0; alu < this._aluRanks.Length; alu += 1) {
-            let rank = this._aluRanks[alu];
+        words.Add(_aluRanks.Length);
+        for (let mut alu = 0; alu < _aluRanks.Length; alu += 1) {
+            let rank = _aluRanks[alu];
             words.Add(geometry.Index(rank));
-            words.Add(this._channels.Pending(alu) ? 1 : 0);
-            words.Add(this._unstable[alu] ? 1 : 0);
+            words.Add(_channels.Pending(alu) ? 1 : 0);
+            words.Add(_unstable[alu] ? 1 : 0);
             for (let mut face = 0; face < FaceDirection.Count; face += 1) {
                 for (let mut c = 0; c < channels.Length; c += 1) {
-                    words.Add(this.BusLevel(in geometry, rank, face, channels[c]));
+                    words.Add(BusLevel(in geometry, rank, face, channels[c]));
                 }
             }
         }
-        this.AppendChildStates(ref words, in channels, false);
-        return this.Detach(in words);
+        AppendChildStates(ref words, in channels, false);
+        return Detach(in words);
     }
 
     // One row per real route, not every ALU times every possible channel.
@@ -220,28 +220,28 @@ public sealed class NestedAluSystem {
     // even when a stronger driver masks them on their shared bus.
     public readonly i32[] InspectResidentTree(in BoardGeometry geometry) {
         let mut words = new List<i32>();
-        words.Add(this._aluRanks.Length);
-        for (let mut alu = 0; alu < this._aluRanks.Length; alu += 1) {
-            words.Add(geometry.Index(this._aluRanks[alu]));
-            words.Add(this._channels.Pending(alu) ? 1 : 0);
-            words.Add(this._unstable[alu] ? 1 : 0);
-            words.Add(this._ends[alu + 1] - this._ends[alu]);
-            for (let mut route = this._ends[alu]; route < this._ends[alu + 1]; route += 1) {
-                words.Add(this._channels.Level(this._sourceSlots[route]));
-                words.Add(this._driveActive[route] ? this._channels.DriverLevel(route) : 0);
-                words.Add(this._driveActive[route] ? this._channels.DrivenChannel(route) : 0);
+        words.Add(_aluRanks.Length);
+        for (let mut alu = 0; alu < _aluRanks.Length; alu += 1) {
+            words.Add(geometry.Index(_aluRanks[alu]));
+            words.Add(_channels.Pending(alu) ? 1 : 0);
+            words.Add(_unstable[alu] ? 1 : 0);
+            words.Add(_ends[alu + 1] - _ends[alu]);
+            for (let mut route = _ends[alu]; route < _ends[alu + 1]; route += 1) {
+                words.Add(_channels.Level(_sourceSlots[route]));
+                words.Add(_driveActive[route] ? _channels.DriverLevel(route) : 0);
+                words.Add(_driveActive[route] ? _channels.DrivenChannel(route) : 0);
             }
         }
         let noChannels = new i32[0];
-        this.AppendChildStates(ref words, in noChannels, true);
-        return this.Detach(in words);
+        AppendChildStates(ref words, in noChannels, true);
+        return Detach(in words);
     }
 
     private readonly void AppendChildStates(ref List<i32> words, in i32[] channels, bool resident) {
-        words.Add(this._children.Length);
-        for (let mut child = 0; child < this._children.Length; child += 1) {
-            let own = this._children[child].Inspect();
-            let subtree = resident ? this._children[child].InspectResidentSubtree() : this._children[child].InspectSubtree(in channels);
+        words.Add(_children.Length);
+        for (let mut child = 0; child < _children.Length; child += 1) {
+            let own = _children[child].Inspect();
+            let subtree = resident ? _children[child].InspectResidentSubtree() : _children[child].InspectSubtree(in channels);
             words.Add(own.Length);
             for (let mut i = 0; i < own.Length; i += 1) { words.Add(own[i]); }
             words.Add(subtree.Length);
@@ -256,103 +256,103 @@ public sealed class NestedAluSystem {
     }
 
     public readonly bool Unstable(i32 rank) =>
-        this._rankToAlu[rank] >= 0 && this._unstable[this._rankToAlu[rank]];
-    public i32 ChildCount => this._children.Length;
+        _rankToAlu[rank] >= 0 && _unstable[_rankToAlu[rank]];
+    public i32 ChildCount => _children.Length;
     public readonly i32[] InspectChild(i32 ordinal) =>
-        ordinal < 0 || ordinal >= this._children.Length ? new i32[0] : this._children[ordinal].Inspect();
+        ordinal < 0 || ordinal >= _children.Length ? new i32[0] : _children[ordinal].Inspect();
 
     public void NewTick() {
-        for (let mut i = 0; i < this._children.Length; i += 1) { this._children[i].NewTick(); }
+        for (let mut i = 0; i < _children.Length; i += 1) { _children[i].NewTick(); }
     }
 
     private readonly i32 SourceLevel(i32 route) {
         if (route < 0) { return 0; }
-        let child = this._sourceChildren[route];
-        if (child >= 0) { return this._children[child].Output(this._sourcePorts[route]); }
-        let source = this._sourceFaces[route];
-        return source >= 0 ? this._inputs[source] : this._channels.Level(this._sourceSlots[route]);
+        let child = _sourceChildren[route];
+        if (child >= 0) { return _children[child].Output(_sourcePorts[route]); }
+        let source = _sourceFaces[route];
+        return source >= 0 ? _inputs[source] : _channels.Level(_sourceSlots[route]);
     }
 
     private void SampleChildInputs(i32 start, i32 end) {
         // Freeze every input, including sibling outputs, before any child runs.
         for (let mut child = start; child < end; child += 1) {
-            for (let mut port = 0; port < this._children[child].InputCount; port += 1) {
-                let level = this.SourceLevel(this._children[child].Source(port));
-                this._children[child].Sample(port, level);
+            for (let mut port = 0; port < _children[child].InputCount; port += 1) {
+                let level = SourceLevel(_children[child].Source(port));
+                _children[child].Sample(port, level);
             }
         }
     }
 
     private bool RunChildren(i32 alu) {
-        let start = this._childEnds[alu]; let end = this._childEnds[alu + 1];
-        this.SampleChildInputs(start, end);
+        let start = _childEnds[alu]; let end = _childEnds[alu + 1];
+        SampleChildInputs(start, end);
         for (let mut child = start; child < end; child += 1) {
-            if (!this._children[child].Run()) { return false; }
+            if (!_children[child].Run()) { return false; }
         }
         // All child output slots become visible together.
-        for (let mut child = start; child < end; child += 1) { this._children[child].PublishOutputs(); }
-        this.MarkPendingChildren(alu, start, end);
+        for (let mut child = start; child < end; child += 1) { _children[child].PublishOutputs(); }
+        MarkPendingChildren(alu, start, end);
         return true;
     }
 
     private void MarkPendingChildren(i32 alu, i32 start, i32 end) {
-        let wasUnstable = this._unstable[alu];
-        this._unstable[alu] = false;
+        let wasUnstable = _unstable[alu];
+        _unstable[alu] = false;
         for (let mut child = start; child < end; child += 1) {
-            for (let mut port = 0; port < this._children[child].InputCount; port += 1) {
-                let level = this.SourceLevel(this._children[child].Source(port));
-                this._children[child].Observe(port, level);
+            for (let mut port = 0; port < _children[child].InputCount; port += 1) {
+                let level = SourceLevel(_children[child].Source(port));
+                _children[child].Observe(port, level);
             }
-            if (this._children[child].Pending) { this._unstable[alu] = true; }
+            if (_children[child].Pending) { _unstable[alu] = true; }
         }
-        if (this._unstable[alu] != wasUnstable) { this._unstableCount += this._unstable[alu] ? 1 : -1; }
+        if (_unstable[alu] != wasUnstable) { _unstableCount += _unstable[alu] ? 1 : -1; }
     }
 
     public bool Prepare(in CellBoard board, in CellElectrical electrical, in PowerBeforeWire before, in PowerReception reception) {
         // Freeze the sorted run set before any ALU drives a channel.
-        for (let mut alu = 0; alu < this._aluRanks.Length; alu += 1) {
-            let pending = this._channels.Take(alu);
-            this._scheduled[alu] = !this._primed || pending || this._always[alu] || this._unstable[alu];
+        for (let mut alu = 0; alu < _aluRanks.Length; alu += 1) {
+            let pending = _channels.Take(alu);
+            _scheduled[alu] = !_primed || pending || _always[alu] || _unstable[alu];
         }
-        for (let mut alu = 0; alu < this._aluRanks.Length; alu += 1) {
-            if (this._scheduled[alu] && !this.Evaluate(alu, in board, in electrical, in before, in reception)) { return false; }
+        for (let mut alu = 0; alu < _aluRanks.Length; alu += 1) {
+            if (_scheduled[alu] && !Evaluate(alu, in board, in electrical, in before, in reception)) { return false; }
         }
-        this._primed = true;
+        _primed = true;
         return true;
     }
 
     private bool Evaluate(i32 alu, in CellBoard board, in CellElectrical electrical, in PowerBeforeWire before, in PowerReception reception) {
-        this.SampleFaces(alu, in board, in electrical, in before, in reception);
-        if (!this.RunChildren(alu)) { return false; }
-        this.StageRoutes(alu);
-        this.PublishDigital(alu);
-        this.StageAnalog(alu);
+        SampleFaces(alu, in board, in electrical, in before, in reception);
+        if (!RunChildren(alu)) { return false; }
+        StageRoutes(alu);
+        PublishDigital(alu);
+        StageAnalog(alu);
         return true;
     }
 
     private void SampleFaces(i32 alu, in CellBoard board, in CellElectrical electrical, in PowerBeforeWire before, in PowerReception reception) {
-        let rank = this._aluRanks[alu];
+        let rank = _aluRanks[alu];
         for (let mut face = 0; face < FaceDirection.Count; face += 1) {
-            this._outputs[face] = 0;
+            _outputs[face] = 0;
             let neighbor = board.Geometry.Neighbor(rank, face);
-            this._inputs[face] = !this._readsFaces[alu] ? 0
+            _inputs[face] = !_readsFaces[alu] ? 0
                 : (neighbor >= 0 && board.Columns.Codes[neighbor] == BlockCode.Cable ? board.Columns.Powers[neighbor]
                     : reception.Input(in electrical, in board.Geometry, in before, in board.Columns.Powers, rank, face));
         }
     }
 
     private void StageRoutes(i32 alu) {
-        for (let mut route = this._ends[alu]; route < this._ends[alu + 1]; route += 1) {
-            let sink = this._sinkFaces[route];
-            if (sink >= 0) { this._outputs[sink] = this.SourceLevel(route); }
-            else if (this._driveActive[route]) { this._channels.Drive(route, this.SourceLevel(route)); }
+        for (let mut route = _ends[alu]; route < _ends[alu + 1]; route += 1) {
+            let sink = _sinkFaces[route];
+            if (sink >= 0) { _outputs[sink] = SourceLevel(route); }
+            else if (_driveActive[route]) { _channels.Drive(route, SourceLevel(route)); }
         }
     }
 
     // Digital channels are observable by the next already scheduled ALU.
     private void PublishDigital(i32 alu) {
-        for (let mut route = this._ends[alu]; route < this._ends[alu + 1]; route += 1) {
-            if (this._driveActive[route]) { this._channels.Publish(route); }
+        for (let mut route = _ends[alu]; route < _ends[alu + 1]; route += 1) {
+            if (_driveActive[route]) { _channels.Publish(route); }
         }
     }
 
@@ -361,21 +361,21 @@ public sealed class NestedAluSystem {
         let mut packed = 0;
         let mut maximum = 0;
         for (let mut face = 0; face < FaceDirection.Count; face += 1) {
-            packed |= this._outputs[face] << (face * 4);
-            maximum = Math.Max(maximum, this._outputs[face]);
+            packed |= _outputs[face] << (face * 4);
+            maximum = Math.Max(maximum, _outputs[face]);
         }
-        this._packed[alu] = packed;
-        this._maximum[alu] = maximum;
+        _packed[alu] = packed;
+        _maximum[alu] = maximum;
     }
 
     public void Publish(ref CellBoard board) {
-        for (let mut alu = 0; alu < this._aluRanks.Length; alu += 1) {
-            if (!this._scheduled[alu]) { continue; }
-            let rank = this._aluRanks[alu];
-            if (board.Columns.Watched[rank] != this._packed[alu]) {
-                board.Columns.Watched[rank] = this._packed[alu];
-                board.Columns.Powers[rank] = this._maximum[alu];
-                this.TouchAround(in board.Geometry, rank);
+        for (let mut alu = 0; alu < _aluRanks.Length; alu += 1) {
+            if (!_scheduled[alu]) { continue; }
+            let rank = _aluRanks[alu];
+            if (board.Columns.Watched[rank] != _packed[alu]) {
+                board.Columns.Watched[rank] = _packed[alu];
+                board.Columns.Powers[rank] = _maximum[alu];
+                TouchAround(in board.Geometry, rank);
             }
         }
     }
@@ -383,57 +383,57 @@ public sealed class NestedAluSystem {
     // Structural columns are compared exactly: same-sized boards with
     // different routes must not consume each other's scheduling state.
     private readonly void CaptureTopology(ref NestedCheckpoint checkpoint) {
-        checkpoint.WriteArray(in this._aluRanks);
-        checkpoint.WriteArray(in this._childEnds);
-        checkpoint.WriteArray(in this._ends);
-        checkpoint.WriteArray(in this._sourceChildren);
-        checkpoint.WriteArray(in this._sourcePorts);
-        checkpoint.WriteArray(in this._sourceFaces);
-        checkpoint.WriteArray(in this._sourceSlots);
-        checkpoint.WriteArray(in this._sinkFaces);
-        for (let mut route = 0; route < this._driveActive.Length; route += 1) {
-            checkpoint.Write(this._driveActive[route] ? 1 : 0);
+        checkpoint.WriteArray(in _aluRanks);
+        checkpoint.WriteArray(in _childEnds);
+        checkpoint.WriteArray(in _ends);
+        checkpoint.WriteArray(in _sourceChildren);
+        checkpoint.WriteArray(in _sourcePorts);
+        checkpoint.WriteArray(in _sourceFaces);
+        checkpoint.WriteArray(in _sourceSlots);
+        checkpoint.WriteArray(in _sinkFaces);
+        for (let mut route = 0; route < _driveActive.Length; route += 1) {
+            checkpoint.Write(_driveActive[route] ? 1 : 0);
         }
     }
 
     private bool MatchTopology(ref NestedCheckpoint checkpoint) {
-        if (!checkpoint.MatchArray(in this._aluRanks) || !checkpoint.MatchArray(in this._childEnds)
-            || !checkpoint.MatchArray(in this._ends) || !checkpoint.MatchArray(in this._sourceChildren)
-            || !checkpoint.MatchArray(in this._sourcePorts) || !checkpoint.MatchArray(in this._sourceFaces)
-            || !checkpoint.MatchArray(in this._sourceSlots) || !checkpoint.MatchArray(in this._sinkFaces)) { return false; }
-        for (let mut route = 0; route < this._driveActive.Length; route += 1) {
-            if (!checkpoint.Match(this._driveActive[route] ? 1 : 0)) { return false; }
+        if (!checkpoint.MatchArray(in _aluRanks) || !checkpoint.MatchArray(in _childEnds)
+            || !checkpoint.MatchArray(in _ends) || !checkpoint.MatchArray(in _sourceChildren)
+            || !checkpoint.MatchArray(in _sourcePorts) || !checkpoint.MatchArray(in _sourceFaces)
+            || !checkpoint.MatchArray(in _sourceSlots) || !checkpoint.MatchArray(in _sinkFaces)) { return false; }
+        for (let mut route = 0; route < _driveActive.Length; route += 1) {
+            if (!checkpoint.Match(_driveActive[route] ? 1 : 0)) { return false; }
         }
         return true;
     }
 
     public readonly void Capture(ref NestedCheckpoint checkpoint) {
-        this.CaptureTopology(ref checkpoint);
-        checkpoint.Write(this._primed ? 1 : 0);
-        for (let mut alu = 0; alu < this._unstable.Length; alu += 1) { checkpoint.Write(this._unstable[alu] ? 1 : 0); }
-        this._channels.Capture(ref checkpoint);
-        checkpoint.Write(this._children.Length);
-        for (let mut child = 0; child < this._children.Length; child += 1) { this._children[child].Capture(ref checkpoint); }
+        CaptureTopology(ref checkpoint);
+        checkpoint.Write(_primed ? 1 : 0);
+        for (let mut alu = 0; alu < _unstable.Length; alu += 1) { checkpoint.Write(_unstable[alu] ? 1 : 0); }
+        _channels.Capture(ref checkpoint);
+        checkpoint.Write(_children.Length);
+        for (let mut child = 0; child < _children.Length; child += 1) { _children[child].Capture(ref checkpoint); }
     }
 
     public bool Restore(ref NestedCheckpoint checkpoint, bool apply) {
-        if (!this.MatchTopology(ref checkpoint)) { return false; }
+        if (!MatchTopology(ref checkpoint)) { return false; }
         let primed = checkpoint.Read();
         if (primed < 0 || primed > 1) { return false; }
         let mut unstableCount = 0;
-        for (let mut alu = 0; alu < this._unstable.Length; alu += 1) {
+        for (let mut alu = 0; alu < _unstable.Length; alu += 1) {
             let unstable = checkpoint.Read();
             if (unstable < 0 || unstable > 1 || (primed == 0 && unstable != 0)) { return false; }
             if (unstable == 1) { unstableCount += 1; }
-            if (apply) { this._unstable[alu] = unstable == 1; }
+            if (apply) { _unstable[alu] = unstable == 1; }
         }
-        if (!this._channels.Restore(ref checkpoint, apply) || !checkpoint.Match(this._children.Length)) { return false; }
-        for (let mut child = 0; child < this._children.Length; child += 1) {
-            if (!this._children[child].Restore(ref checkpoint, apply)) { return false; }
+        if (!_channels.Restore(ref checkpoint, apply) || !checkpoint.Match(_children.Length)) { return false; }
+        for (let mut child = 0; child < _children.Length; child += 1) {
+            if (!_children[child].Restore(ref checkpoint, apply)) { return false; }
         }
         if (apply) {
-            this._primed = primed == 1;
-            this._unstableCount = unstableCount;
+            _primed = primed == 1;
+            _unstableCount = unstableCount;
         }
         return true;
     }

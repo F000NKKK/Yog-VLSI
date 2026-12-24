@@ -6,9 +6,9 @@ public sealed class InventoryLayout {
     private i32[] _offsets = new i32[0];
     private i32[] _partners = new i32[0];
 
-    public readonly i32 Start(i32 rank) => this._offsets[rank];
-    public readonly i32 End(i32 rank) => this._offsets[rank + 1];
-    public readonly i32 Partner(i32 rank) => this._partners[rank];
+    public readonly i32 Start(i32 rank) => _offsets[rank];
+    public readonly i32 End(i32 rank) => _offsets[rank + 1];
+    public readonly i32 Partner(i32 rank) => _partners[rank];
 
     private readonly bool IsInventory(i32 code) {
         let kind = BlockCode.Kind(code);
@@ -43,22 +43,22 @@ public sealed class InventoryLayout {
         if (codes.Length != geometry.Count) { return false; }
         let mut count = 0;
         for (let mut rank = 0; rank < codes.Length; rank += 1) {
-            if (this.IsInventory(codes[rank])) { count += 1; }
+            if (IsInventory(codes[rank])) { count += 1; }
         }
         let mut indices = new i32[count];
         let mut definitions = new i32[count];
         let mut next = 0;
         for (let mut rank = 0; rank < codes.Length; rank += 1) {
-            if (!this.IsInventory(codes[rank])) { continue; }
-            indices[next] = geometry.Index(rank); definitions[next] = this.Definition(codes[rank]); next += 1;
+            if (!IsInventory(codes[rank])) { continue; }
+            indices[next] = geometry.Index(rank); definitions[next] = Definition(codes[rank]); next += 1;
         }
-        if (!this.Bind(in geometry, in codes, in indices, in definitions, slots)) { return false; }
-        this._indices = move indices; this._codes = move definitions;
+        if (!Bind(in geometry, in codes, in indices, in definitions, slots)) { return false; }
+        _indices = move indices; _codes = move definitions;
         return true;
     }
 
     public bool Rebind(in BoardGeometry geometry, in i32[] codes, i32 slots) =>
-        this.Bind(in geometry, in codes, in this._indices, in this._codes, slots);
+        Bind(in geometry, in codes, in _indices, in _codes, slots);
 
     private bool Bind(in BoardGeometry geometry, in i32[] codes, in i32[] indices, in i32[] definitions, i32 slots) {
         let count = geometry.Count;
@@ -68,18 +68,18 @@ public sealed class InventoryLayout {
         let mut next = 0;
         for (let mut rank = 0; rank < count; rank += 1) {
             let code = codes[rank];
-            if (this.IsInventory(code)) {
+            if (IsInventory(code)) {
                 if (next >= indices.Length || geometry.Index(rank) != indices[next]
-                    || this.Definition(code) != definitions[next]) { return false; }
+                    || Definition(code) != definitions[next]) { return false; }
                 next += 1;
             }
-            let length = this.Slots(code);
+            let length = Slots(code);
             if (length > slots - offsets[rank]) { return false; }
             offsets[rank + 1] = offsets[rank] + length;
-            partners[rank] = this.PairedRank(rank, in geometry, in codes);
+            partners[rank] = PairedRank(rank, in geometry, in codes);
         }
         if (next != indices.Length || offsets[count] != slots) { return false; }
-        this._offsets = move offsets; this._partners = move partners;
+        _offsets = move offsets; _partners = move partners;
         return true;
     }
 }

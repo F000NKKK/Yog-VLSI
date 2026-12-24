@@ -21,7 +21,7 @@ public readonly sealed class ResidentSessions {
             return "";
         }
         workspace.ResumeClock(hasTicked);
-        return this.Register(owner, token, move workspace);
+        return Register(owner, token, move workspace);
     }
 
     public readonly string OpenMotion(string owner, string token, i32 size, in i32[] indices, in i32[] state, bool hasTicked, bool quiet) {
@@ -33,7 +33,7 @@ public readonly sealed class ResidentSessions {
             return "";
         }
         workspace.ResumeMotion(hasTicked, quiet);
-        return this.Register(owner, token, move workspace);
+        return Register(owner, token, move workspace);
     }
 
     public readonly string OpenInventory(string owner, string token, in i32[] frame) {
@@ -44,7 +44,7 @@ public readonly sealed class ResidentSessions {
         if (!workspace.RestoreInventory(in frame) || workspace.SettleInventoryBudget(0).Length != 2) {
             return "";
         }
-        return this.Register(owner, token, move workspace);
+        return Register(owner, token, move workspace);
     }
 
     public readonly string OpenNested(string owner, string token, i32 size, in i32[] indices,
@@ -57,7 +57,7 @@ public readonly sealed class ResidentSessions {
             || (checkpoint.Length != 0 && !workspace.RestoreNested(in checkpoint))) {
             return "";
         }
-        return this.Register(owner, token, move workspace);
+        return Register(owner, token, move workspace);
     }
 
     private readonly string Register(string owner, string token, RedstoneWorkspace workspace) {

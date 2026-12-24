@@ -16,56 +16,56 @@ public sealed class PistonMovementPlanner {
     private i32 _breakCount = 0;
     private bool _accepted = false;
 
-    public i32 MoveCount => this._accepted ? this._moveCount : 0;
-    public i32 BreakCount => this._accepted ? this._breakCount : 0;
-    public readonly i32 Source(i32 index) => index >= 0 && index < this.MoveCount ? this._moved[index] : -1;
-    public readonly i32 Destination(i32 index) => index >= 0 && index < this.MoveCount ? this._destinations[index] : -1;
-    public readonly i32 Broken(i32 index) => index >= 0 && index < this.BreakCount ? this._broken[index] : -1;
+    public i32 MoveCount => _accepted ? _moveCount : 0;
+    public i32 BreakCount => _accepted ? _breakCount : 0;
+    public readonly i32 Source(i32 index) => index >= 0 && index < MoveCount ? _moved[index] : -1;
+    public readonly i32 Destination(i32 index) => index >= 0 && index < MoveCount ? _destinations[index] : -1;
+    public readonly i32 Broken(i32 index) => index >= 0 && index < BreakCount ? _broken[index] : -1;
 
     public bool Plan(in CellBoard board, i32 start, i32 direction, i32 piston) {
-        this._accepted = false;
-        this._read = 0;
-        this._write = 0;
-        this._moveCount = 0;
-        this._breakCount = 0;
+        _accepted = false;
+        _read = 0;
+        _write = 0;
+        _moveCount = 0;
+        _breakCount = 0;
         if (!board.Contains(start) || !board.Contains(piston)
             || direction < 0 || direction >= FaceDirection.Count) { return false; }
-        this.Enqueue(start, true);
-        while (this._read < this._write) {
-            let cell = this._queueCells[this._read];
-            let forced = this._queueForced[this._read];
-            this._read += 1;
+        Enqueue(start, true);
+        while (_read < _write) {
+            let cell = _queueCells[_read];
+            let forced = _queueForced[_read];
+            _read += 1;
             let code = board.CodeAt(cell);
             let kind = BlockCode.Kind(code);
-            if (kind == BlockCode.Air || this.HasMoved(cell)) { continue; }
+            if (kind == BlockCode.Air || HasMoved(cell)) { continue; }
             if (cell == piston) {
                 if (forced) { return false; }
                 continue;
             }
-            let reaction = this.Reaction(code);
+            let reaction = Reaction(code);
             if (reaction == PushReaction.Stuck) {
                 if (forced) { return false; }
                 continue;
             }
             if (reaction == PushReaction.Break) {
-                if (forced) { this.MarkBroken(cell); }
+                if (forced) { MarkBroken(cell); }
                 continue;
             }
-            if (!this.ScheduleMove(in board, cell, direction)) { return false; }
-            if (this.IsSticky(kind)) { this.ScheduleAttachments(in board, cell, kind); }
+            if (!ScheduleMove(in board, cell, direction)) { return false; }
+            if (IsSticky(kind)) { ScheduleAttachments(in board, cell, kind); }
         }
-        this._accepted = true;
+        _accepted = true;
         return true;
     }
 
     private bool ScheduleMove(in CellBoard board, i32 cell, i32 direction) {
-        if (this._moveCount == PistonMovementPlanner.MoveLimit) { return false; }
+        if (_moveCount == PistonMovementPlanner.MoveLimit) { return false; }
         let destination = board.AdjacentCell(cell, direction);
         if (destination < 0) { return false; }
-        this._moved[this._moveCount] = cell;
-        this._destinations[this._moveCount] = destination;
-        this._moveCount += 1;
-        this.Enqueue(destination, true);
+        _moved[_moveCount] = cell;
+        _destinations[_moveCount] = destination;
+        _moveCount += 1;
+        Enqueue(destination, true);
         return true;
     }
 
@@ -74,31 +74,31 @@ public sealed class PistonMovementPlanner {
             let neighbor = board.AdjacentCell(cell, face);
             if (neighbor < 0) { continue; }
             let other = BlockCode.Kind(board.CodeAt(neighbor));
-            if (other != BlockCode.Air && (!this.IsSticky(other) || other == kind)) {
-                this.Enqueue(neighbor, false);
+            if (other != BlockCode.Air && (!IsSticky(other) || other == kind)) {
+                Enqueue(neighbor, false);
             }
         }
     }
 
     private void Enqueue(i32 cell, bool forced) {
-        this._queueCells[this._write] = cell;
-        this._queueForced[this._write] = forced;
-        this._write += 1;
+        _queueCells[_write] = cell;
+        _queueForced[_write] = forced;
+        _write += 1;
     }
 
     private readonly bool HasMoved(i32 cell) {
-        for (let mut i = 0; i < this._moveCount; i += 1) {
-            if (this._moved[i] == cell) { return true; }
+        for (let mut i = 0; i < _moveCount; i += 1) {
+            if (_moved[i] == cell) { return true; }
         }
         return false;
     }
 
     private void MarkBroken(i32 cell) {
-        for (let mut i = 0; i < this._breakCount; i += 1) {
-            if (this._broken[i] == cell) { return; }
+        for (let mut i = 0; i < _breakCount; i += 1) {
+            if (_broken[i] == cell) { return; }
         }
-        this._broken[this._breakCount] = cell;
-        this._breakCount += 1;
+        _broken[_breakCount] = cell;
+        _breakCount += 1;
     }
 
     private readonly bool IsSticky(i32 kind) => kind == BlockCode.Slime || kind == BlockCode.Honey;

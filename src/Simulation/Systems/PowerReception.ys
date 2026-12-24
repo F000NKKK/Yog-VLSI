@@ -6,16 +6,16 @@ public sealed class PowerReception {
     private i32[] _received;
 
     public PowerReception(i32 count) {
-        this._solidWeak = new i32[count];
-        this._received = new i32[count];
+        _solidWeak = new i32[count];
+        _received = new i32[count];
     }
 
-    public i32 Count => this._received.Length;
-    public readonly i32 SolidWeak(i32 rank) => this._solidWeak[rank];
-    public readonly i32 Received(i32 rank) => this._received[rank];
+    public i32 Count => _received.Length;
+    public readonly i32 SolidWeak(i32 rank) => _solidWeak[rank];
+    public readonly i32 Received(i32 rank) => _received[rank];
 
     public bool Calculate(in CellElectrical electrical, in BoardGeometry geometry, in PowerBeforeWire before, in i32[] powers) {
-        let count = this._received.Length;
+        let count = _received.Length;
         if (powers.Length != count || count > 2147483647 / 6
             || electrical.Count != count
             || geometry.Count != count
@@ -26,12 +26,12 @@ public sealed class PowerReception {
         // Overwrite non-solids too: the previous tick's data never survives.
         for (let mut rank = 0; rank < count; rank += 1) {
             let power = electrical.IsSolid(rank)
-                ? this.SolidPower(rank, in electrical, in geometry, in before, in powers) : 0;
-            this._solidWeak[rank] = power;
+                ? SolidPower(rank, in electrical, in geometry, in before, in powers) : 0;
+            _solidWeak[rank] = power;
         }
         for (let mut rank = 0; rank < count; rank += 1) {
-            let power = this.ReceivedNow(rank, in electrical, in geometry, in before, in powers);
-            this._received[rank] = power;
+            let power = ReceivedNow(rank, in electrical, in geometry, in before, in powers);
+            _received[rank] = power;
         }
         return true;
     }
@@ -42,7 +42,7 @@ public sealed class PowerReception {
         for (let mut face = 0; face < FaceDirection.Count; face += 1) {
             let neighbor = geometry.Neighbor(rank, face);
             if (!electrical.IsWire(neighbor)) { continue; }
-            let power = this.WirePower(neighbor, face, in before, in powers);
+            let power = WirePower(neighbor, face, in before, in powers);
             if (power > strongest) { strongest = power; }
         }
         return strongest;
@@ -54,7 +54,7 @@ public sealed class PowerReception {
         in PowerBeforeWire before, in i32[] powers) {
         let mut strongest = 0;
         for (let mut face = 0; face < FaceDirection.Count; face += 1) {
-            let power = this.Input(in electrical, in geometry, in before, in powers, rank, face);
+            let power = Input(in electrical, in geometry, in before, in powers, rank, face);
             if (power > strongest) { strongest = power; }
         }
         return strongest;
@@ -82,7 +82,7 @@ public sealed class PowerReception {
     // by the workspace; no input arrays are retained or exposed.
     public readonly i32 Input(in CellElectrical electrical, in BoardGeometry geometry, in PowerBeforeWire before,
         in i32[] powers, i32 rank, i32 face) {
-        return this.NeighborPower(in electrical, in before, in powers, geometry.Neighbor(rank, face), face);
+        return NeighborPower(in electrical, in before, in powers, geometry.Neighbor(rank, face), face);
     }
 
     // Quasi-connectivity samples the position above a piston even if it is air.
@@ -90,17 +90,17 @@ public sealed class PowerReception {
         in i32[] powers, i32 index, i32 face) {
         let adjacent = geometry.AdjacentCell(index, face);
         let neighbor = adjacent < 0 ? -1 : geometry.Rank(adjacent);
-        return this.NeighborPower(in electrical, in before, in powers, neighbor, face);
+        return NeighborPower(in electrical, in before, in powers, neighbor, face);
     }
 
     private readonly i32 NeighborPower(in CellElectrical electrical, in PowerBeforeWire before, in i32[] powers,
         i32 neighbor, i32 face) {
         if (neighbor < 0) { return 0; }
         if (electrical.IsWire(neighbor)) {
-            return this.WirePower(neighbor, face, in before, in powers);
+            return WirePower(neighbor, face, in before, in powers);
         }
         if (electrical.IsSolid(neighbor)) {
-            return this._solidWeak[neighbor];
+            return _solidWeak[neighbor];
         }
         return electrical.WeakAt(neighbor, FaceDirection.Opposite(face));
     }

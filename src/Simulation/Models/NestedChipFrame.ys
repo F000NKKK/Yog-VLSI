@@ -17,18 +17,18 @@ public sealed class NestedChipFrame {
     // quiet, ALU count, route words, descendant words; followed by indices,
     // eight cell words each, port IDs, ALU IDs, routes and descendants.
     public i32 Read(in i32[] frame, i32 offset) {
-        if (!this.ReadHeader(in frame, offset)) {
+        if (!ReadHeader(in frame, offset)) {
             return -1;
         }
         let mut start = offset + 11;
-        for (let mut i = 0; i < this.Indices.Length; i += 1) {
-            this.Indices[i] = frame[start + i]; }
-        start += this.Indices.Length;
-        for (let mut i = 0; i < this.Cells.Length; i += 1) { this.Cells[i] = frame[start + i]; }
-        start += this.Cells.Length;
-        if (!this.ReadPorts(in frame, start)) { return -1; }
-        start += this.Inputs.Length + this.Outputs.Length;
-        return this.ReadConnections(in frame, start);
+        for (let mut i = 0; i < Indices.Length; i += 1) {
+            Indices[i] = frame[start + i]; }
+        start += Indices.Length;
+        for (let mut i = 0; i < Cells.Length; i += 1) { Cells[i] = frame[start + i]; }
+        start += Cells.Length;
+        if (!ReadPorts(in frame, start)) { return -1; }
+        start += Inputs.Length + Outputs.Length;
+        return ReadConnections(in frame, start);
     }
 
     private bool ReadHeader(in i32[] frame, i32 offset) {
@@ -45,48 +45,48 @@ public sealed class NestedChipFrame {
             || ticked < 0 || ticked > 1 || quiet < 0 || quiet > 1
             || (aluCount == 0 && (routeWords != 0 || childWords != 0))
             || (aluCount > 0 && (ticked != 0 || quiet != 0))) { return false; }
-        this.Budget = budget; this.Size = size;
-        this.HasTicked = ticked != 0; this.Quiet = quiet != 0;
-        this.Indices = new i32[count]; this.Cells = new i32[count * 8];
-        this.Inputs = new i32[inputCount]; this.Outputs = new i32[outputCount];
-        this.Alus = new i32[aluCount]; this.Routes = new i32[routeWords];
-        this.Descendants = new i32[childWords];
+        Budget = budget; Size = size;
+        HasTicked = ticked != 0; Quiet = quiet != 0;
+        Indices = new i32[count]; Cells = new i32[count * 8];
+        Inputs = new i32[inputCount]; Outputs = new i32[outputCount];
+        Alus = new i32[aluCount]; Routes = new i32[routeWords];
+        Descendants = new i32[childWords];
         return true;
     }
 
     private bool ReadPorts(in i32[] frame, i32 offset) {
-        for (let mut i = 0; i < this.Inputs.Length; i += 1) {
+        for (let mut i = 0; i < Inputs.Length; i += 1) {
             let index = frame[offset + i];
-            if (!this.ValidPort(index, true)) { return false; }
-            this.Inputs[i] = index;
+            if (!ValidPort(index, true)) { return false; }
+            Inputs[i] = index;
         }
-        let start = offset + this.Inputs.Length;
-        for (let mut i = 0; i < this.Outputs.Length; i += 1) {
+        let start = offset + Inputs.Length;
+        for (let mut i = 0; i < Outputs.Length; i += 1) {
             let index = frame[start + i];
-            if (!this.ValidPort(index, false)) { return false; }
-            this.Outputs[i] = index;
+            if (!ValidPort(index, false)) { return false; }
+            Outputs[i] = index;
         }
         return true;
     }
 
     private i32 ReadConnections(in i32[] frame, i32 offset) {
-        for (let mut i = 0; i < this.Alus.Length; i += 1) { this.Alus[i] = frame[offset + i]; }
-        let mut start = offset + this.Alus.Length;
-        for (let mut i = 0; i < this.Routes.Length; i += 1) { this.Routes[i] = frame[start + i]; }
-        start += this.Routes.Length;
-        for (let mut i = 0; i < this.Descendants.Length; i += 1) { this.Descendants[i] = frame[start + i]; }
-        return start + this.Descendants.Length;
+        for (let mut i = 0; i < Alus.Length; i += 1) { Alus[i] = frame[offset + i]; }
+        let mut start = offset + Alus.Length;
+        for (let mut i = 0; i < Routes.Length; i += 1) { Routes[i] = frame[start + i]; }
+        start += Routes.Length;
+        for (let mut i = 0; i < Descendants.Length; i += 1) { Descendants[i] = frame[start + i]; }
+        return start + Descendants.Length;
     }
 
     private readonly bool ValidPort(i32 index, bool input) {
         let mut low = 0;
-        let mut high = this.Indices.Length;
+        let mut high = Indices.Length;
         while (low < high) {
             let mid = low + (high - low) / 2;
-            if (this.Indices[mid] < index) { low = mid + 1; } else { high = mid; }
+            if (Indices[mid] < index) { low = mid + 1; } else { high = mid; }
         }
-        if (low >= this.Indices.Length || this.Indices[low] != index) { return false; }
-        let code = this.Cells[low * 8];
+        if (low >= Indices.Length || Indices[low] != index) { return false; }
+        let code = Cells[low * 8];
         return BlockCode.Kind(code) == BlockCode.Port
             && (input ? BlockCode.PortMode(code) != BlockCode.OutputPort : BlockCode.PortMode(code) != BlockCode.InputPort);
     }
