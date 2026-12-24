@@ -22,6 +22,8 @@ target = "jvm"
 "src/Graphics/Models/MeshBufferWindow.ys" = "rust"
 "src/Graphics/Models/RasterSegment.ys" = "rust"
 "src/Graphics/Models/RasterTriangle.ys" = "rust"
+"src/Graphics/Models/ViewVertex.ys" = "rust"
+"src/Graphics/Models/FaceLighting.ys" = "rust"
 "src/Simulation/Models/Compilation/TableInputMask.ys" = "rust"
 "src/Simulation/Models/Compilation/TableTransition.ys" = "rust"
 

@@ -31,6 +31,8 @@ pub mod mode;
 pub mod reg;
 
 #[cfg(test)]
+mod lighting_tests;
+#[cfg(test)]
 mod mesh_window_tests;
 #[cfg(test)]
 mod raster_tests;
@@ -330,13 +332,6 @@ const TURN: f32 = 256.0;
 const SCALE_ONE: f32 = 16.0;
 /// How far back the eye stands from a default-sized screen.
 const EYE: f32 = 600.0;
-/// Where the light falls from (up, right, toward the viewer), and the
-/// light a face turned away still gets.
-const LIGHT: [f32; 3] = [-0.4, 0.6, 0.7];
-const AMBIENT: f32 = 0.3;
-/// The shortest normal a face is lit by (a degenerate one isn't).
-const MIN_NORMAL: f32 = 1e-6;
-
 /// A draw's vertices turned (`turn` in 256ths of a turn) and scaled: x
 /// right, y up, z toward the viewer.
 fn transform(d: &Draw, turn: [f32; 3]) -> Vec<[f32; 3]> {
@@ -388,12 +383,6 @@ pub fn render(ops: &[Op], ticks: f32) -> (u16, u16, Vec<u8>) {
     (w, h, r.px.into_iter().flatten().collect())
 }
 
-/// The direction the light falls from, of length 1.
-fn light() -> [f32; 3] {
-    let n = LIGHT.iter().map(|v| v * v).sum::<f32>().sqrt();
-    LIGHT.map(|v| v / n)
-}
-
 impl Raster {
     /// A draw `ticks` after it was shown: turned by its spin, seen from the
     /// eye, drawn as its mode says.
@@ -437,7 +426,7 @@ impl Raster {
 
     /// A draw's triangles that face the eye, lit by how they face the light.
     fn faces(&mut self, d: &Draw, view: &[[f32; 3]], screen: &[[f32; 3]]) {
-        let light = light();
+        let lighting = yog_script_native::YsFaceLighting::new();
         let at = |i: u16| {
             Some((
                 screen.get(i as usize).copied()?,
@@ -453,18 +442,8 @@ impl Raster {
             if facing >= 0.0 {
                 continue;
             }
-            let (u, v) = (
-                [0, 1, 2].map(|i| vb[i] - va[i]),
-                [0, 1, 2].map(|i| vc[i] - va[i]),
-            );
-            let n = [
-                u[1] * v[2] - u[2] * v[1],
-                u[2] * v[0] - u[0] * v[2],
-                u[0] * v[1] - u[1] * v[0],
-            ];
-            let len = n.iter().map(|x| x * x).sum::<f32>().sqrt().max(MIN_NORMAL);
-            let lit = n.iter().zip(light).map(|(n, l)| n * l).sum::<f32>() / len;
-            let shade = AMBIENT + (1.0 - AMBIENT) * lit.max(0.0);
+            let vertex = |p: [f32; 3]| yog_script_native::YsViewVertex::new(p[0], p[1], p[2]);
+            let shade = lighting.ys_Shade(vertex(va), vertex(vb), vertex(vc));
             self.triangle([a, b, c], rgba(d.color, shade));
         }
     }
