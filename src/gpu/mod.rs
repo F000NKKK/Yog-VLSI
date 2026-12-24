@@ -22,7 +22,7 @@ pub const MAX_SIZE: u16 = 1024;
 /// A new screen's width and height.
 pub const DEFAULT_SIZE: u16 = 256;
 /// Vertices and indices the buffers hold.
-pub const BUFFER: usize = 4096;
+pub const BUFFER: usize = yog_script_native::YsMeshBufferWindow::k_Capacity as usize;
 /// Draw calls a frame keeps (a program that never clears stops adding).
 const MAX_OPS: usize = 1024;
 
@@ -30,6 +30,8 @@ pub mod cmd;
 pub mod mode;
 pub mod reg;
 
+#[cfg(test)]
+mod mesh_window_tests;
 #[cfg(test)]
 mod raster_tests;
 #[cfg(test)]
@@ -161,6 +163,55 @@ impl Gpu {
         }
     }
 
+    /// Copy the two checked contiguous spans from the existing u16 buffer.
+    #[inline(always)]
+    fn draw_indices(&self) -> Vec<u16> {
+        let window = yog_script_native::YsMeshBufferWindow::new(
+            i32::from(self.r(reg::FIRST)),
+            i32::from(self.r(reg::COUNT)),
+        );
+        let count = window.ys_Count() as usize;
+        // For a few words, scalar indexed loads beat two memcpy calls.
+        const DIRECT_INDEX_LIMIT: usize = 4;
+        if count <= DIRECT_INDEX_LIMIT {
+            return (0..count)
+                .map(|offset| self.indices[window.ys_get_Item(offset as i32) as usize])
+                .collect();
+        }
+        let mut indices = Vec::with_capacity(count);
+        let start = window.ys_Start() as usize;
+        let first = window.ys_FirstLength() as usize;
+        let second = window.ys_SecondLength() as usize;
+        indices.extend_from_slice(&self.indices[start..start + first]);
+        indices.extend_from_slice(&self.indices[..second]);
+        indices
+    }
+
+    /// Captures only referenced vertices and renumbers indices for transport.
+    fn snapshot_draw(&self, indices: Vec<u16>) -> Draw {
+        // Only the vertices it uses, renumbered.
+        let mut used = indices.clone();
+        used.sort_unstable();
+        used.dedup();
+        Draw {
+            mode: self.r(reg::MODE),
+            color: self.r(reg::COLOR) as u8,
+            turn: [self.r(reg::YAW), self.r(reg::PITCH), self.r(reg::ROLL)],
+            spin: [
+                self.r(reg::SPIN_YAW) as i16,
+                self.r(reg::SPIN_PITCH) as i16,
+                self.r(reg::SPIN_ROLL) as i16,
+            ],
+            scale: self.r(reg::SCALE),
+            vertices: used.iter().map(|&v| self.vertices[v as usize]).collect(),
+            // Every index is among `used`, made of them.
+            indices: indices
+                .iter()
+                .filter_map(|i| used.binary_search(i).ok().map(|k| k as u16))
+                .collect(),
+        }
+    }
+
     fn command(&mut self, c: u16) {
         let op = match c {
             cmd::CLEAR => {
@@ -172,34 +223,7 @@ impl Gpu {
                     height: size(reg::HEIGHT),
                 }
             }
-            cmd::DRAW => {
-                let first = self.r(reg::FIRST) as usize;
-                let count = (self.r(reg::COUNT) as usize).min(BUFFER);
-                let indices: Vec<u16> = (first..first + count)
-                    .map(|i| self.indices[i % BUFFER])
-                    .collect();
-                // Only the vertices it uses, renumbered.
-                let mut used = indices.clone();
-                used.sort_unstable();
-                used.dedup();
-                Op::Draw(Draw {
-                    mode: self.r(reg::MODE),
-                    color: self.r(reg::COLOR) as u8,
-                    turn: [self.r(reg::YAW), self.r(reg::PITCH), self.r(reg::ROLL)],
-                    spin: [
-                        self.r(reg::SPIN_YAW) as i16,
-                        self.r(reg::SPIN_PITCH) as i16,
-                        self.r(reg::SPIN_ROLL) as i16,
-                    ],
-                    scale: self.r(reg::SCALE),
-                    vertices: used.iter().map(|&v| self.vertices[v as usize]).collect(),
-                    // Every index is among `used`, made of them.
-                    indices: indices
-                        .iter()
-                        .filter_map(|i| used.binary_search(i).ok().map(|k| k as u16))
-                        .collect(),
-                })
-            }
+            cmd::DRAW => Op::Draw(self.snapshot_draw(self.draw_indices())),
             cmd::SWAP => {
                 self.front = self.back.clone();
                 self.version += 1;

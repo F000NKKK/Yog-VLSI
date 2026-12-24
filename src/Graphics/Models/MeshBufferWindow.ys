@@ -1,0 +1,22 @@
+// A range of indices in the circular GPU mesh buffer. A draw visits at
+// most one full turn and consists of at most two contiguous spans.
+public sealed class MeshBufferWindow {
+    public const i32 Capacity = 4096;
+
+    private readonly i32 _first;
+    private readonly i32 _requested;
+
+    public MeshBufferWindow(i32 first, i32 requested) {
+        _first = first;
+        _requested = requested;
+    }
+
+    public i32 Start => _first % Capacity;
+    public i32 Count => _requested < Capacity ? _requested : Capacity;
+    private i32 Available => Capacity - Start;
+    public i32 FirstLength => Count < Available ? Count : Available;
+    public i32 SecondLength => Count - FirstLength;
+
+    public i32 this[i32 offset] {
+        get => (_first + offset) % Capacity; }
+}
