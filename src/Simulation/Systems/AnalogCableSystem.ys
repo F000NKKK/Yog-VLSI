@@ -1,4 +1,4 @@
-// Board-owned analog propagation for non-nested circuits. Read all runs
+// Board-owned analog propagation including ALU face sources. Read all runs
 // from the pre-publication reception snapshot, then publish in native order.
 public sealed class AnalogCableSystem {
     private AnalogCableTopology _topology = new AnalogCableTopology();
@@ -13,11 +13,14 @@ public sealed class AnalogCableSystem {
 
     // True when a directional emitter changed. Cable cells themselves do
     // not emit redstone; untouched output ports retain their previous power.
-    public bool Advance(ref CellBoard board, in PowerReception reception) {
+    public bool Advance(ref CellBoard board, in PowerReception reception, in CellElectrical electrical) {
         for (let mut run = 0; run < this._levels.Length; run += 1) {
             let mut level = 0;
             for (let mut at = this._topology.InputStart(run); at < this._topology.InputEnd(run); at += 1) {
                 level = Math.Max(level, reception.Received(this._topology.Input(at)));
+            }
+            for (let mut at = this._topology.AluStart(run); at < this._topology.AluEnd(run); at += 1) {
+                level = Math.Max(level, electrical.WeakAt(this._topology.AluRank(at), this._topology.AluFace(at)));
             }
             this._levels[run] = level;
         }

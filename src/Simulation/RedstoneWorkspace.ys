@@ -1,10 +1,11 @@
-// Resident JVM simulation of the supported static redstone subset. No
-// world calls or JNI within a step. Unsupported block kinds are rejected
-// on initialization; the native VM remains the route for those circuits.
+// Owns JVM simulation phases. No world calls or JNI within a step.
+// Each initialization mode validates its supported domain; the native VM
+// remains authoritative where the resident protocol is incomplete.
 public class RedstoneWorkspace {
     private CellBoard _board = new CellBoard();
     private PistonMotionSystem? _motion = null;
     private ItemTransferSystem? _inventory = null;
+    private NestedWireSystem? _nested = null;
     private i32[] _inventoryBack = new i32[0];
     private i32[] _sources = new i32[0];
     private i32[] _outputRanks = new i32[0];
@@ -77,7 +78,7 @@ public class RedstoneWorkspace {
         if (!this.Rebuild(in board, motion)) { return false; }
         this._board = move board;
         this._motion = motion ? new PistonMotionSystem() : null;
-        this._inventory = null; this._inventoryBack = new i32[0];
+        this._inventory = null; this._nested = null; this._inventoryBack = new i32[0];
         this._history = new SettleHistory(count);
         this._tick = 0; this._ready = true; this._quiet = false;
         return true;
@@ -109,11 +110,43 @@ public class RedstoneWorkspace {
         let mut inventory = new ItemTransferSystem();
         if (!inventory.Initialize(in board.Geometry, in board.Columns.Codes, in capacities, in slots, randomState)) { return false; }
         if (!this.Rebuild(in board, true)) { return false; }
-        this._inventory = move inventory; this._inventoryBack = new i32[board.Count()];
+        this._inventory = move inventory; this._nested = null; this._inventoryBack = new i32[board.Count()];
         this._board = move board; this._motion = new PistonMotionSystem();
         this._history = new SettleHistory(this._board.Count());
         this._tick = 0; this._ready = true; this._quiet = false;
         return true;
+    }
+
+    // Internal direct full-tick route for nested wire-only boards. No
+    // resident checkpoint or settle budget until recursive chip state exists.
+    public bool InitializeNestedWires(i32 size, in i32[] indices, in i32[] state, in i32[] alus, in i32[] routes) {
+        let mut board = new CellBoard();
+        if (!board.Initialize(size, in indices, in state)) { return false; }
+        for (let mut rank = 0; rank < board.Count(); rank += 1) {
+            let code = board.Columns.Codes[rank];
+            if (!Supports(code) && code != BlockCode.Alu && code != BlockCode.Bus && code != BlockCode.Cable
+                && code != BlockCode.RedstonePort && code != BlockCode.RedstonePort + 256) { return false; }
+        }
+        let mut nested = new NestedWireSystem();
+        if (!nested.Initialize(in board, in alus, in routes)) { return false; }
+        if (!this.Rebuild(in board, false)) { return false; }
+        this._nested = move nested; this._board = move board;
+        this._motion = null; this._inventory = null; this._inventoryBack = new i32[0];
+        this._history = new SettleHistory(this._board.Count());
+        this._tick = 0; this._ready = true; this._quiet = false;
+        return true;
+    }
+
+    public readonly i32 NestedBusLevel(i32 index, i32 face, i32 channel) {
+        if (!this._ready || this._nested == null || face < 0 || face >= FaceDirection.Count || channel < 0 || channel > 65535) { return 0; }
+        let rank = this._board.Geometry.Rank(index);
+        return rank < 0 ? 0 : this._nested.BusLevel(in this._board.Geometry, rank, face, channel);
+    }
+
+    public readonly bool NestedPending(i32 index) {
+        if (!this._ready || this._nested == null) { return false; }
+        let rank = this._board.Geometry.Rank(index);
+        return rank >= 0 && this._nested.Pending(rank);
     }
 
     public readonly i64 InventoryRandomState() => this._inventory == null ? 0 : this._inventory.RandomState();
@@ -164,6 +197,7 @@ public class RedstoneWorkspace {
         if (this._board.Columns.Ports[rank] != power) {
             this._board.Columns.Ports[rank] = power;
             this._quiet = false;
+            if (this._nested != null) { this._nested.TouchAround(in this._board.Geometry, rank); }
         }
     }
 
@@ -223,7 +257,7 @@ public class RedstoneWorkspace {
         // The native cable phase follows lamp/port reception and precedes
         // component decisions. Wire shapes and solid weak power stay frozen
         // until the next tick; only directional emissions are refreshed.
-        if (this._cables.HasRuns() && this._cables.Advance(ref this._board, in this._reception)) {
+        if (this._cables.HasRuns() && this._cables.Advance(ref this._board, in this._reception, in this._electrical)) {
             if (!this._electrical.Calculate(in this._board.Columns.Codes, in this._board.Columns.Powers, in this._board.Columns.Ports, in this._board.Columns.Watched)) { return false; }
         }
         if (this._inventory != null) {
@@ -231,10 +265,14 @@ public class RedstoneWorkspace {
         }
         if (!this._components.CalculateInventory(in this._board.Columns.Codes, in this._board.Columns.Powers, in this._board.Columns.Timers, in this._board.Columns.Watched,
             in this._electrical, in this._board.Geometry, in this._preparation, in this._reception, this._tick > 1 ? 2 : 1, in this._inventoryBack)) { return false; }
+        if (this._nested != null) {
+            this._nested.Prepare(in this._board, in this._electrical, in this._preparation, in this._reception);
+        }
         for (let mut i = 0; i < count; i += 1) {
             this._board.Columns.Codes[i] = this._components.NextCode(i); this._board.Columns.Powers[i] = this._components.NextPower(i);
             this._board.Columns.Timers[i] = this._components.NextTimer(i); this._board.Columns.Watched[i] = this._components.NextWatched(i);
         }
+        if (this._nested != null) { this._nested.Publish(ref this._board); }
         if (this._motion != null) {
             let mut changed = false;
             for (let mut i = 0; i < this._components.PistonCount(); i += 1) {
@@ -275,7 +313,7 @@ public class RedstoneWorkspace {
     // block code, power, strong/weak, timer and watched for each active cell.
     // The port inputs and wire shape are deliberately excluded.
     public i32[] SettleBudget(i32 budget) {
-        if (this._motion != null || this._inventory != null) { return new i32[0]; }
+        if (this._motion != null || this._inventory != null || this._nested != null) { return new i32[0]; }
         return this.Settle(budget);
     }
 
@@ -319,7 +357,7 @@ public class RedstoneWorkspace {
     // The resident request path sends only changed inputs, then returns
     // [steps, quiet, outputIndex, level, ...] in packed-index order.
     public i32[] Advance(in i32[] updates, i32 budget) {
-        if (this._motion != null || this._inventory != null || budget < 0 || !this.ApplyPortInputs(in updates)) { return new i32[0]; }
+        if (this._motion != null || this._inventory != null || this._nested != null || budget < 0 || !this.ApplyPortInputs(in updates)) { return new i32[0]; }
         let status = this.SettleBudget(budget);
         return this.Project(in status);
     }
@@ -354,7 +392,7 @@ public class RedstoneWorkspace {
     // Explicit checkpoint only: quiet/clock facts followed by the detached
     // cells. Native restoration replays its authoritative input journal.
     public readonly i32[] Checkpoint() {
-        if (!this._ready || this._motion != null || this._inventory != null) { return new i32[0]; }
+        if (!this._ready || this._motion != null || this._inventory != null || this._nested != null) { return new i32[0]; }
         let state = this.Snapshot();
         let mut reply = new i32[state.Length + 2];
         reply[0] = this._quiet ? 1 : 0;

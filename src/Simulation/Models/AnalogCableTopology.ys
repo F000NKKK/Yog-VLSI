@@ -3,6 +3,8 @@
 public sealed class AnalogCableTopology {
     private i32[] _cables = new i32[0];
     private i32[] _inputs = new i32[0];
+    private i32[] _aluFaces = new i32[0];
+    private i32[] _aluEnds = new i32[0];
     private i32[] _outputs = new i32[0];
     private i32[] _cableEnds = new i32[0];
     private i32[] _inputEnds = new i32[0];
@@ -14,6 +16,10 @@ public sealed class AnalogCableTopology {
     public readonly i32 CableEnd(i32 run) => this._cableEnds[run + 1];
     public readonly i32 InputStart(i32 run) => this._inputEnds[run];
     public readonly i32 InputEnd(i32 run) => this._inputEnds[run + 1];
+    public readonly i32 AluStart(i32 run) => this._aluEnds[run];
+    public readonly i32 AluEnd(i32 run) => this._aluEnds[run + 1];
+    public readonly i32 AluRank(i32 offset) => this._aluFaces[offset] / FaceDirection.Count;
+    public readonly i32 AluFace(i32 offset) => this._aluFaces[offset] % FaceDirection.Count;
     public readonly i32 OutputStart(i32 run) => this._outputEnds[run];
     public readonly i32 OutputEnd(i32 run) => this._outputEnds[run + 1];
     public readonly i32 Cable(i32 offset) => this._cables[offset];
@@ -22,13 +28,17 @@ public sealed class AnalogCableTopology {
 
     public void Build(in BoardGeometry geometry, in i32[] codes) {
         let mut count = 0;
+        let mut aluCells = 0;
         for (let mut rank = 0; rank < codes.Length; rank += 1) {
             if (BlockCode.Kind(codes[rank]) == BlockCode.Cable) { count += 1; }
+            else if (BlockCode.Kind(codes[rank]) == BlockCode.Alu) { aluCells += 1; }
         }
         this._runs = 0;
         this._cables = new i32[count];
         this._inputs = new i32[count * FaceDirection.Count];
         this._outputs = new i32[count * FaceDirection.Count];
+        this._aluFaces = new i32[Math.Min(count, aluCells) * FaceDirection.Count];
+        this._aluEnds = new i32[count + 1];
         this._cableEnds = new i32[count + 1];
         this._inputEnds = new i32[count + 1];
         this._outputEnds = new i32[count + 1];
@@ -37,6 +47,7 @@ public sealed class AnalogCableTopology {
         let mut cableCount = 0;
         let mut inputCount = 0;
         let mut outputCount = 0;
+        let mut aluCount = 0;
         for (let mut start = 0; start < codes.Length; start += 1) {
             if (visited[start] || BlockCode.Kind(codes[start]) != BlockCode.Cable) { continue; }
             let mut cursor = cableCount;
@@ -55,6 +66,9 @@ public sealed class AnalogCableTopology {
                         visited[neighbor] = true;
                         this._cables[cableCount] = neighbor;
                         cableCount += 1;
+                    } else if (kind == BlockCode.Alu) {
+                        this._aluFaces[aluCount] = neighbor * FaceDirection.Count + FaceDirection.Opposite(face);
+                        aluCount += 1;
                     } else if (kind == BlockCode.RedstonePort) {
                         if (BlockCode.Flag(code)) {
                             this._outputs[outputCount] = neighbor;
@@ -70,6 +84,7 @@ public sealed class AnalogCableTopology {
             this._cableEnds[this._runs] = cableCount;
             this._inputEnds[this._runs] = inputCount;
             this._outputEnds[this._runs] = outputCount;
+            this._aluEnds[this._runs] = aluCount;
         }
     }
 }

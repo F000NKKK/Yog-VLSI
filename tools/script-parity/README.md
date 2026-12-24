@@ -426,3 +426,15 @@ cable/port movement. The typed process and installed-selector lifecycle tests
 also exercise the extended inventory frames. This does not enable nested
 ALU/bus simulation or change the default native backend, nor does it
 measure actual JNI or render Minecraft gameplay.
+
+## Wire-only nested ALUs and digital bus channels
+
+Run `bash tools/script-parity/run-nested-wire-local.sh /tmp/vlsi-nested-wire`
+with the same verified loader JAR and local JDK. The real Rust VM exports
+the initial board, grouped ALU wires, input changes, all cell words, every
+queried channel level and the native pending ALU set. Generated JVM scripts
+are compared after each complete tick, including high u16 channels,
+duplicate sinks, competing sources, disconnected runs, feedback and
+analog ALU faces. This is the direct, fixed-geometry route with no nested
+child chips or resident serialization. Existing static/motion/inventory
+routes reject these boards and continue running unchanged.

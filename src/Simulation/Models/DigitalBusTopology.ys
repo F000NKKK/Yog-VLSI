@@ -1,0 +1,40 @@
+// A connected digital bus is identified by its first ascending packed cell.
+// The dense run column is read directly from the neighboring ALU face.
+public sealed class DigitalBusTopology {
+    private i32[] _runs = new i32[0];
+
+    public void Build(in BoardGeometry geometry, in i32[] codes) {
+        this._runs = new i32[codes.Length];
+        let mut count = 0;
+        for (let mut rank = 0; rank < codes.Length; rank += 1) {
+            this._runs[rank] = -1;
+            if (codes[rank] == BlockCode.Bus) { count += 1; }
+        }
+        let mut queue = new i32[count];
+        let mut run = 0;
+        for (let mut start = 0; start < codes.Length; start += 1) {
+            if (codes[start] != BlockCode.Bus || this._runs[start] >= 0) { continue; }
+            let mut first = 0;
+            let mut end = 1;
+            queue[0] = start;
+            this._runs[start] = run;
+            while (first < end) {
+                let rank = queue[first];
+                first += 1;
+                for (let mut face = 0; face < FaceDirection.Count; face += 1) {
+                    let neighbor = geometry.Neighbor(rank, face);
+                    if (neighbor >= 0 && codes[neighbor] == BlockCode.Bus && this._runs[neighbor] < 0) {
+                        this._runs[neighbor] = run;
+                        queue[end] = neighbor;
+                        end += 1;
+                    }
+                }
+            }
+            run += 1;
+        }
+    }
+
+    public readonly i32 Run(i32 rank) => rank < 0 ? -1 : this._runs[rank];
+    public readonly i32 FaceRun(i32 rank, i32 face, in BoardGeometry geometry) =>
+        this.Run(geometry.Neighbor(rank, face));
+}

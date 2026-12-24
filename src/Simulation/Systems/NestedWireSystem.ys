@@ -1,0 +1,180 @@
+// Fixed-geometry nested ALUs containing board wires only (no child chips).
+// Bus changes publish immediately between scheduled ALUs; face emissions
+// publish together after all component decisions. No transport in this phase.
+public sealed class NestedWireSystem {
+    private DigitalBusTopology _topology = new DigitalBusTopology();
+    private DigitalBusChannels _channels = new DigitalBusChannels(0, 0);
+    private i32[] _aluRanks = new i32[0];
+    private i32[] _rankToAlu = new i32[0];
+    private i32[] _ends = new i32[0];
+    private i32[] _sourceFaces = new i32[0];
+    private i32[] _sourceSlots = new i32[0];
+    private i32[] _sinkFaces = new i32[0];
+    private bool[] _driveActive = new bool[0];
+    private bool[] _readsFaces = new bool[0];
+    private bool[] _always = new bool[0];
+    private bool[] _scheduled = new bool[0];
+    private i32[] _packed = new i32[0];
+    private i32[] _maximum = new i32[0];
+    private i32[] _inputs = new i32[6];
+    private i32[] _outputs = new i32[6];
+
+    // The detached import consists of sorted ALU IDs and grouped routes:
+    // [ALU ID, source kind, face, channel, sink kind, face, channel].
+    // Kind 0 is an analog face; kind 1 a u16 digital channel.
+    public bool Initialize(in CellBoard board, in i32[] alus, in i32[] routes) {
+        if (routes.Length % 7 != 0 || !this.BindAlus(in board, in alus)) { return false; }
+        let count = routes.Length / 7;
+        this._channels = new DigitalBusChannels(count, alus.Length);
+        this._topology.Build(in board.Geometry, in board.Columns.Codes);
+        this._ends = new i32[alus.Length + 1];
+        this._sourceFaces = new i32[count];
+        this._sourceSlots = new i32[count];
+        this._sinkFaces = new i32[count];
+        this._driveActive = new bool[count];
+        this._readsFaces = new bool[alus.Length];
+        this._always = new bool[alus.Length];
+        this._scheduled = new bool[alus.Length];
+        this._packed = new i32[alus.Length];
+        this._maximum = new i32[alus.Length];
+        let mut cursor = 0;
+        for (let mut alu = 0; alu < alus.Length; alu += 1) {
+            let start = cursor;
+            while (cursor < count && routes[cursor * 7] == alus[alu]) { cursor += 1; }
+            this._ends[alu + 1] = cursor;
+            if (!this.BindRoutes(in board.Geometry, in routes, alu, start, cursor)) { return false; }
+            this._always[alu] = this._readsFaces[alu] && !this.Calm(in board, this._aluRanks[alu]);
+            this._channels.Mark(alu);
+        }
+        return cursor == count;
+    }
+
+    private bool BindAlus(in CellBoard board, in i32[] alus) {
+        this._aluRanks = new i32[alus.Length];
+        this._rankToAlu = new i32[board.Count()];
+        let mut next = 0;
+        for (let mut rank = 0; rank < board.Count(); rank += 1) {
+            this._rankToAlu[rank] = -1;
+            if (board.Columns.Codes[rank] != BlockCode.Alu) { continue; }
+            if (next >= alus.Length || board.Index(rank) != alus[next]) { return false; }
+            this._aluRanks[next] = rank;
+            this._rankToAlu[rank] = next;
+            next += 1;
+        }
+        return next == alus.Length;
+    }
+
+    private readonly bool ValidPin(i32 kind, i32 face, i32 channel) =>
+        (kind == 0 || kind == 1) && face >= 0 && face < FaceDirection.Count
+        && channel >= 0 && channel <= 65535 && (kind == 1 || channel == 0);
+
+    private bool BindRoutes(in BoardGeometry geometry, in i32[] routes, i32 alu, i32 start, i32 end) {
+        let rank = this._aluRanks[alu];
+        let mut lastDrive = new Dictionary<i32, i32>();
+        for (let mut route = start; route < end; route += 1) {
+            let at = route * 7;
+            let sourceKind = routes[at + 1]; let sourceFace = routes[at + 2]; let sourceChannel = routes[at + 3];
+            let sinkKind = routes[at + 4]; let sinkFace = routes[at + 5]; let sinkChannel = routes[at + 6];
+            if (!this.ValidPin(sourceKind, sourceFace, sourceChannel) || !this.ValidPin(sinkKind, sinkFace, sinkChannel)) { return false; }
+            this._sourceFaces[route] = sourceKind == 0 ? sourceFace : -1;
+            this._sourceSlots[route] = -1;
+            if (sourceKind == 0) { this._readsFaces[alu] = true; }
+            else {
+                let run = this._topology.FaceRun(rank, sourceFace, in geometry);
+                this._sourceSlots[route] = this._channels.ConnectReader(route, alu, run, sourceChannel);
+            }
+            this._sinkFaces[route] = sinkKind == 0 ? sinkFace : -1;
+            if (sinkKind == 1) {
+                let key = sinkFace * 65536 + sinkChannel;
+                let previous = lastDrive.TryGetValue(key);
+                if (previous != null) { this._driveActive[previous!] = false; lastDrive.Remove(key); }
+                lastDrive.Add(key, route);
+                this._driveActive[route] = true;
+            }
+        }
+        for (let mut route = start; route < end; route += 1) {
+            if (this._driveActive[route]) {
+                let at = route * 7;
+                let run = this._topology.FaceRun(rank, routes[at + 5], in geometry);
+                this._channels.ConnectDriver(route, run, routes[at + 6]);
+            }
+        }
+        return true;
+    }
+
+    private readonly bool Calm(in CellBoard board, i32 rank) {
+        for (let mut face = 0; face < FaceDirection.Count; face += 1) {
+            let neighbor = board.Geometry.Neighbor(rank, face);
+            if (neighbor < 0) { continue; }
+            let kind = BlockCode.Kind(board.Columns.Codes[neighbor]);
+            if (kind != BlockCode.Alu && kind != BlockCode.Bus && kind != BlockCode.Port) { return false; }
+        }
+        return true;
+    }
+
+    public void TouchAround(in BoardGeometry geometry, i32 rank) {
+        for (let mut face = 0; face < FaceDirection.Count; face += 1) {
+            let neighbor = geometry.Neighbor(rank, face);
+            if (neighbor >= 0 && this._rankToAlu[neighbor] >= 0) {
+                this._channels.Mark(this._rankToAlu[neighbor]);
+            }
+        }
+    }
+
+    public readonly i32 BusLevel(in BoardGeometry geometry, i32 rank, i32 face, i32 channel) =>
+        this._channels.Read(this._topology.FaceRun(rank, face, in geometry), channel);
+    public readonly bool Pending(i32 rank) =>
+        this._rankToAlu[rank] >= 0 && this._channels.Pending(this._rankToAlu[rank]);
+
+    public void Prepare(in CellBoard board, in CellElectrical electrical, in PowerBeforeWire before, in PowerReception reception) {
+        // Freeze the sorted run set before any ALU drives a channel.
+        for (let mut alu = 0; alu < this._aluRanks.Length; alu += 1) {
+            let pending = this._channels.Take(alu);
+            this._scheduled[alu] = pending || this._always[alu];
+        }
+        for (let mut alu = 0; alu < this._aluRanks.Length; alu += 1) {
+            if (this._scheduled[alu]) { this.Evaluate(alu, in board, in electrical, in before, in reception); }
+        }
+    }
+
+    private void Evaluate(i32 alu, in CellBoard board, in CellElectrical electrical, in PowerBeforeWire before, in PowerReception reception) {
+        let rank = this._aluRanks[alu];
+        for (let mut face = 0; face < FaceDirection.Count; face += 1) {
+            this._outputs[face] = 0;
+            let neighbor = board.Geometry.Neighbor(rank, face);
+            this._inputs[face] = !this._readsFaces[alu] ? 0
+                : (neighbor >= 0 && board.Columns.Codes[neighbor] == BlockCode.Cable ? board.Columns.Powers[neighbor]
+                    : reception.Input(in electrical, in board.Geometry, in before, in board.Columns.Powers, rank, face));
+        }
+        for (let mut route = this._ends[alu]; route < this._ends[alu + 1]; route += 1) {
+            let source = this._sourceFaces[route];
+            let level = source >= 0 ? this._inputs[source] : this._channels.Level(this._sourceSlots[route]);
+            let sink = this._sinkFaces[route];
+            if (sink >= 0) { this._outputs[sink] = level; }
+            else if (this._driveActive[route]) { this._channels.Drive(route, level); }
+        }
+        for (let mut route = this._ends[alu]; route < this._ends[alu + 1]; route += 1) {
+            if (this._driveActive[route]) { this._channels.Publish(route); }
+        }
+        let mut packed = 0;
+        let mut maximum = 0;
+        for (let mut face = 0; face < FaceDirection.Count; face += 1) {
+            packed |= this._outputs[face] << (face * 4);
+            maximum = Math.Max(maximum, this._outputs[face]);
+        }
+        this._packed[alu] = packed;
+        this._maximum[alu] = maximum;
+    }
+
+    public void Publish(ref CellBoard board) {
+        for (let mut alu = 0; alu < this._aluRanks.Length; alu += 1) {
+            if (!this._scheduled[alu]) { continue; }
+            let rank = this._aluRanks[alu];
+            if (board.Columns.Watched[rank] != this._packed[alu]) {
+                board.Columns.Watched[rank] = this._packed[alu];
+                board.Columns.Powers[rank] = this._maximum[alu];
+                this.TouchAround(in board.Geometry, rank);
+            }
+        }
+    }
+}
