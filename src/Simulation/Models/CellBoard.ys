@@ -22,14 +22,14 @@ public sealed class CellBoard {
         return true;
     }
 
-    public readonly i32 Count() => this.Geometry.Count();
-    public readonly i32 Size() => this._size;
+    public i32 Count => this.Geometry.Count;
+    public i32 Size => this._size;
     public readonly i32 Index(i32 rank) => this.Geometry.Index(rank);
     public readonly bool Contains(i32 index) => this.Geometry.Contains(index);
     public readonly i32 AdjacentCell(i32 index, i32 face) => this.Geometry.AdjacentCell(index, face);
     public readonly i32 CodeAt(i32 index) {
         let edit = this._changes.Find(index);
-        if (edit < this._changes.Count() && this._changes.At(edit).Index == index) {
+        if (edit < this._changes.Count && this._changes.At(edit).Index == index) {
             return this._changes.At(edit).State.Code;
         }
         let rank = this.Geometry.Rank(index);
@@ -38,7 +38,7 @@ public sealed class CellBoard {
 
     public readonly CellState At(i32 index) {
         let edit = this._changes.Find(index);
-        if (edit < this._changes.Count() && this._changes.At(edit).Index == index) {
+        if (edit < this._changes.Count && this._changes.At(edit).Index == index) {
             return this._changes.At(edit).State;
         }
         let rank = this.Geometry.Rank(index);
@@ -58,8 +58,8 @@ public sealed class CellBoard {
     // Merge the small sorted write set with the sorted active ranks. No
     // per-cell object allocation and exactly one topology rebuild per commit.
     public bool Commit() {
-        let mut count = this.Count();
-        for (let mut e = 0; e < this._changes.Count(); e += 1) {
+        let mut count = this.Count;
+        for (let mut e = 0; e < this._changes.Count; e += 1) {
             let change = this._changes.At(e);
             if (!this.Contains(change.Index)) {
                 this.Discard();
@@ -83,15 +83,15 @@ public sealed class CellBoard {
         let mut old = 0;
         let mut edit = 0;
         let mut next = 0;
-        while (old < this.Count() || edit < this._changes.Count()) {
-            if (edit == this._changes.Count() || (old < this.Count() && this.Index(old) < this._changes.At(edit).Index)) {
+        while (old < this.Count || edit < this._changes.Count) {
+            if (edit == this._changes.Count || (old < this.Count && this.Index(old) < this._changes.At(edit).Index)) {
                 indices[next] = this.Index(old);
                 columns.Copy(next, in this.Columns, old);
                 old += 1;
                 next += 1;
             } else {
                 let change = this._changes.At(edit);
-                if (old < this.Count() && this.Index(old) == change.Index) { old += 1; }
+                if (old < this.Count && this.Index(old) == change.Index) { old += 1; }
                 if (change.State.Code != BlockCode.Air) {
                     indices[next] = change.Index;
                     columns.Set(next, in change.State);

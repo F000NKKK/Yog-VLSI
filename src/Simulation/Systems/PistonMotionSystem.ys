@@ -57,14 +57,14 @@ public sealed class PistonMotionSystem {
     }
 
     private void ApplyMoves(ref CellBoard board) {
-        for (let mut i = 0; i < this._planner.BreakCount(); i += 1) {
+        for (let mut i = 0; i < this._planner.BreakCount; i += 1) {
             board.Stage(this._planner.Broken(i), new CellState(BlockCode.Air, 0, 0, 0, 0, 0, 0, 0));
         }
-        let mut moved = new CellState[this._planner.MoveCount()];
-        for (let mut i = 0; i < this._planner.MoveCount(); i += 1) {
+        let mut moved = new CellState[this._planner.MoveCount];
+        for (let mut i = 0; i < this._planner.MoveCount; i += 1) {
             moved[i] = board.At(this._planner.Source(i)); }
-        for (let mut i = 0; i < this._planner.MoveCount(); i += 1) { board.Stage(this._planner.Source(i), new CellState(BlockCode.Air, 0, 0, 0, 0, 0, 0, 0)); }
-        for (let mut i = 0; i < this._planner.MoveCount(); i += 1) { board.Stage(this._planner.Destination(i), moved[i]); }
+        for (let mut i = 0; i < this._planner.MoveCount; i += 1) { board.Stage(this._planner.Source(i), new CellState(BlockCode.Air, 0, 0, 0, 0, 0, 0, 0)); }
+        for (let mut i = 0; i < this._planner.MoveCount; i += 1) { board.Stage(this._planner.Destination(i), moved[i]); }
     }
 
     private readonly bool Sticky(i32 code) => code / 4096 % 2 == 1;

@@ -14,7 +14,7 @@ public sealed class CellElectrical {
         this._strong = new i32[count];
     }
 
-    public readonly i32 Count() => this._kinds.Length;
+    public i32 Count => this._kinds.Length;
     // Kind is the compact topology code: non-conductor, wire or solid.
     public readonly i32 Kind(i32 rank) => rank < 0 ? 0 : this._kinds[rank];
     public readonly bool IsWire(i32 rank) => this.Kind(rank) == 1;
@@ -97,7 +97,7 @@ public sealed class CellElectrical {
     }
 
     public bool Calculate(in i32[] codes, in i32[] powers, in i32[] ports, in i32[] watched) {
-        let count = this.Count();
+        let count = this.Count;
         if (codes.Length != count || powers.Length != count || ports.Length != count || watched.Length != count
             || count > 2147483647 / 4) {
             return false;

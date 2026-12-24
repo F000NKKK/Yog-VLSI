@@ -21,7 +21,7 @@ public sealed class ComponentTick {
     }
 
     public void EnablePistons(i32 count) { this._pistons = new i32[count]; }
-    public readonly i32 PistonCount() => this._pistonCount;
+    public i32 PistonCount => this._pistonCount;
     public readonly i32 PistonIndex(i32 rank) => this._pistons[rank];
 
     public readonly i32 NextCode(i32 rank) => this._nextCode[rank];
@@ -41,8 +41,8 @@ public sealed class ComponentTick {
         let count = this._readerPower.Length;
         if (inventoryBack.Length != 0 && inventoryBack.Length != count) { return false; }
         if (count > 2147483647 / 6 || codes.Length != count || powers.Length != count
-            || timers.Length != count || watched.Length != count || electrical.Count() != count
-            || geometry.Count() != count || before.Count() != count || reception.Count() != count) {
+            || timers.Length != count || watched.Length != count || electrical.Count != count
+            || geometry.Count != count || before.Count != count || reception.Count != count) {
             return false;
         }
         this._pistonCount = 0;

@@ -22,7 +22,7 @@ public sealed class InventoryFixture {
     public void SetTimer(i32 rank, i32 timer) { this._timers[rank] = timer; }
     public bool Advance(in i32[] received) => this._system.Advance(in this._geometry, in this._codes, ref this._timers, in received);
     public readonly i32 Timer(i32 rank) => this._timers[rank];
-    public readonly i64 RandomState() => this._system.RandomState();
+    public i64 RandomState => this._system.RandomState;
     public readonly i32 SlotCount(i32 rank) => this._system.SlotCount(rank);
     public readonly i32 Item(i32 rank, i32 slot) => this._system.Item(rank, slot);
     public readonly i32 Quantity(i32 rank, i32 slot) => this._system.Quantity(rank, slot);

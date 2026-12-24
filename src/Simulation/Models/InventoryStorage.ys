@@ -45,8 +45,8 @@ public sealed class InventoryStorage {
     public bool Rebind(in BoardGeometry geometry, in i32[] codes) =>
         this._layout.Rebind(in geometry, in codes, this._items.Length);
 
-    public readonly i32 CapacityCount() => this._capacities.Length;
-    public readonly i32 TotalSlots() => this._items.Length;
+    public i32 CapacityCount => this._capacities.Length;
+    public i32 TotalSlots => this._items.Length;
 
     // Detached transport only; never hand native code mutable references
     // to the live slot or item dictionary columns.

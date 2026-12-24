@@ -12,15 +12,15 @@ public sealed class PowerBeforeWire {
         this._wireSources = new i32[count];
     }
 
-    public readonly i32 Count() => this._wirePoints.Length;
+    public i32 Count => this._wirePoints.Length;
     public readonly i32 WirePoints(i32 rank) => this._wirePoints[rank];
     public readonly i32 SolidStrong(i32 rank) => this._solidStrong[rank];
     public readonly i32 WireSource(i32 rank) => this._wireSources[rank];
 
     public bool Calculate(in CellElectrical electrical, in BoardGeometry geometry) {
-        let count = this.Count();
-        if (count > 2147483647 / 8 || electrical.Count() != count
-            || geometry.Count() != count) {
+        let count = this.Count;
+        if (count > 2147483647 / 8 || electrical.Count != count
+            || geometry.Count != count) {
             return false;
         }
         // Reset non-candidates too: a phase cannot expose previous cell kinds.

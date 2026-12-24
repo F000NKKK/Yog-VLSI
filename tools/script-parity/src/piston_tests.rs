@@ -38,10 +38,10 @@ bool Smoke() {
     state[0] = 18; state[8] = 1; state[16] = 1; state[24] = 3;
     if (!board.Initialize(4, in cells, in state)) { return false; }
     if (!planner.Plan(in board, 1, FaceDirection.East, 0)) { return false; }
-    if (planner.MoveCount() != 2 || planner.BreakCount() != 1
+    if (planner.MoveCount != 2 || planner.BreakCount != 1
         || planner.Source(0) != 1 || planner.Destination(1) != 3 || planner.Broken(0) != 3) { return false; }
     if (planner.Plan(in board, 1, FaceDirection.West, 0)) { return false; }
-    return planner.MoveCount() == 0 && planner.BreakCount() == 0 && planner.Source(0) == -1;
+    return planner.MoveCount == 0 && planner.BreakCount == 0 && planner.Source(0) == -1;
 }
 bool MotionSmoke() {
     let mut motion = new PistonMotionFixture();
@@ -51,8 +51,8 @@ bool MotionSmoke() {
     state[13] = 12; state[14] = -1; state[15] = 63;
     if (!motion.Initialize(4, in cells, in state) || !motion.Extend(0)) { return false; }
     let pushed = motion.At(2);
-    if (motion.Count() != 3 || pushed.Code != 1 || pushed.Power != 7 || pushed.Watched != -1) { return false; }
-    if (!motion.Retract(0) || motion.Count() != 2) { return false; }
+    if (motion.Count != 3 || pushed.Code != 1 || pushed.Power != 7 || pushed.Watched != -1) { return false; }
+    if (!motion.Retract(0) || motion.Count != 2) { return false; }
     let pulled = motion.At(1);
     return pulled.Code == 1 && pulled.Power == 7 && pulled.Strong == 8 && pulled.Weak == 9
         && pulled.Timer == 11 && pulled.Port == 12 && pulled.Watched == -1 && pulled.Points == 63

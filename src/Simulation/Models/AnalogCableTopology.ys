@@ -1,90 +1,36 @@
-// Connected cable runs in ascending packed-cell order. A port adjacent to
-// two disconnected runs belongs to both; native publication is last-run-wins.
+// Immutable connected runs in ascending packed-cell order. A port adjacent
+// to two disconnected runs belongs to both; native publication is last-run-wins.
 public sealed class AnalogCableTopology {
-    private i32[] _cables = new i32[0];
-    private i32[] _inputs = new i32[0];
-    private i32[] _aluFaces = new i32[0];
-    private i32[] _aluEnds = new i32[0];
-    private i32[] _outputs = new i32[0];
-    private i32[] _cableEnds = new i32[0];
-    private i32[] _inputEnds = new i32[0];
-    private i32[] _outputEnds = new i32[0];
-    private i32 _runs = 0;
+    private readonly AnalogCableRun[] _runs;
+    private readonly i32 _count;
+    private readonly CellRankColumn _cables;
+    private readonly CellRankColumn _inputs;
+    private readonly CellRankColumn _outputs;
+    private readonly AnalogCableFaceColumn _aluFaces;
 
-    public readonly i32 RunCount() => this._runs;
-    public readonly i32 CableStart(i32 run) => this._cableEnds[run];
-    public readonly i32 CableEnd(i32 run) => this._cableEnds[run + 1];
-    public readonly i32 InputStart(i32 run) => this._inputEnds[run];
-    public readonly i32 InputEnd(i32 run) => this._inputEnds[run + 1];
-    public readonly i32 AluStart(i32 run) => this._aluEnds[run];
-    public readonly i32 AluEnd(i32 run) => this._aluEnds[run + 1];
-    public readonly i32 AluRank(i32 offset) => this._aluFaces[offset] / FaceDirection.Count;
-    public readonly i32 AluFace(i32 offset) => this._aluFaces[offset] % FaceDirection.Count;
-    public readonly i32 OutputStart(i32 run) => this._outputEnds[run];
-    public readonly i32 OutputEnd(i32 run) => this._outputEnds[run + 1];
-    public readonly i32 Cable(i32 offset) => this._cables[offset];
-    public readonly i32 Input(i32 offset) => this._inputs[offset];
-    public readonly i32 Output(i32 offset) => this._outputs[offset];
-
-    public void Build(in BoardGeometry geometry, in i32[] codes) {
-        let mut count = 0;
-        let mut aluCells = 0;
-        for (let mut rank = 0; rank < codes.Length; rank += 1) {
-            if (BlockCode.Kind(codes[rank]) == BlockCode.Cable) { count += 1; }
-            else if (BlockCode.Kind(codes[rank]) == BlockCode.Alu) { aluCells += 1; }
-        }
-        this._runs = 0;
-        this._cables = new i32[count];
-        this._inputs = new i32[count * FaceDirection.Count];
-        this._outputs = new i32[count * FaceDirection.Count];
-        this._aluFaces = new i32[Math.Min(count, aluCells) * FaceDirection.Count];
-        this._aluEnds = new i32[count + 1];
-        this._cableEnds = new i32[count + 1];
-        this._inputEnds = new i32[count + 1];
-        this._outputEnds = new i32[count + 1];
-        if (count == 0) { return; }
-        let mut visited = new bool[codes.Length];
-        let mut cableCount = 0;
-        let mut inputCount = 0;
-        let mut outputCount = 0;
-        let mut aluCount = 0;
-        for (let mut start = 0; start < codes.Length; start += 1) {
-            if (visited[start] || BlockCode.Kind(codes[start]) != BlockCode.Cable) { continue; }
-            let mut cursor = cableCount;
-            this._cables[cableCount] = start;
-            cableCount += 1;
-            visited[start] = true;
-            while (cursor < cableCount) {
-                let rank = this._cables[cursor];
-                cursor += 1;
-                for (let mut face = 0; face < FaceDirection.Count; face += 1) {
-                    let neighbor = geometry.Neighbor(rank, face);
-                    if (neighbor < 0) { continue; }
-                    let code = codes[neighbor];
-                    let kind = BlockCode.Kind(code);
-                    if (kind == BlockCode.Cable && !visited[neighbor]) {
-                        visited[neighbor] = true;
-                        this._cables[cableCount] = neighbor;
-                        cableCount += 1;
-                    } else if (kind == BlockCode.Alu) {
-                        this._aluFaces[aluCount] = neighbor * FaceDirection.Count + FaceDirection.Opposite(face);
-                        aluCount += 1;
-                    } else if (kind == BlockCode.RedstonePort) {
-                        if (BlockCode.Flag(code)) {
-                            this._outputs[outputCount] = neighbor;
-                            outputCount += 1;
-                        } else {
-                            this._inputs[inputCount] = neighbor;
-                            inputCount += 1;
-                        }
-                    }
-                }
-            }
-            this._runs += 1;
-            this._cableEnds[this._runs] = cableCount;
-            this._inputEnds[this._runs] = inputCount;
-            this._outputEnds[this._runs] = outputCount;
-            this._aluEnds[this._runs] = aluCount;
-        }
+    public AnalogCableTopology() {
+        this._runs = new AnalogCableRun[0];
+        this._count = 0;
+        this._cables = new CellRankColumn(new i32[0], 0);
+        this._inputs = new CellRankColumn(new i32[0], 0);
+        this._outputs = new CellRankColumn(new i32[0], 0);
+        this._aluFaces = new AnalogCableFaceColumn(new AnalogCableFace[0], 0);
     }
+
+    public AnalogCableTopology(AnalogCableRun[] runs, i32 count, CellRankColumn cables,
+        CellRankColumn inputs, CellRankColumn outputs, AnalogCableFaceColumn aluFaces) {
+        this._runs = move runs;
+        this._count = count;
+        this._cables = move cables;
+        this._inputs = move inputs;
+        this._outputs = move outputs;
+        this._aluFaces = move aluFaces;
+    }
+
+    public CellRankColumn Cables => this._cables;
+    public CellRankColumn Inputs => this._inputs;
+    public CellRankColumn Outputs => this._outputs;
+    public AnalogCableFaceColumn AluFaces => this._aluFaces;
+    public i32 RunCount => this._count;
+    public AnalogCableRun this[i32 run] { get => this._runs[run]; }
 }

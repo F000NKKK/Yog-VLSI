@@ -118,7 +118,7 @@ fn install(
     vm.set_nested(x, 2, 3, NestedAlu::new(chips, wires));
 }
 
-fn circuit(case: u32) -> RedstoneVM {
+pub(super) fn circuit(case: u32) -> RedstoneVM {
     use Facing::{East, North, South, West};
     let mut vm = RedstoneVM::new(SIZE);
     for x in 3..=6 {
@@ -203,6 +203,34 @@ fn pin_words(out: &mut Vec<u8>, alu: &NestedAlu, pin: &NestedPin, source: bool) 
     }
 }
 
+pub(super) fn definitions(vm: &mut RedstoneVM) -> (Vec<u32>, Vec<u8>, Vec<u8>) {
+    let mut alus: Vec<_> = vm.nested.keys().copied().collect();
+    alus.sort_unstable();
+    let mut routes = Vec::new();
+    let mut children = Vec::new();
+    if alus.is_empty() {
+        return (alus, routes, children);
+    }
+    for &index in &alus {
+        let alu = &vm.nested[&index];
+        for (src, sink) in &alu.wires {
+            word(&mut routes, index);
+            pin_words(&mut routes, alu, src, true);
+            pin_words(&mut routes, alu, sink, false);
+        }
+    }
+    word(
+        &mut children,
+        vm.nested.values().map(|a| a.chips.len() as u32).sum(),
+    );
+    for &index in &alus {
+        for child in &mut vm.nested.get_mut(&index).unwrap().chips {
+            child_frame(&mut children, index, child);
+        }
+    }
+    (alus, routes, children)
+}
+
 fn child_frame(out: &mut Vec<u8>, owner: u32, child: &mut NestedChip) {
     let vm = child.sim.vm_mut();
     let inputs: Vec<_> = child
@@ -217,6 +245,7 @@ fn child_frame(out: &mut Vec<u8>, owner: u32, child: &mut NestedChip) {
         .filter(|p| p.mode.outputs())
         .map(|p| vm.idx(p.x, p.y, p.z))
         .collect();
+    let (alus, routes, descendants) = definitions(vm);
     for x in [
         owner,
         child.budget,
@@ -226,6 +255,9 @@ fn child_frame(out: &mut Vec<u8>, owner: u32, child: &mut NestedChip) {
         outputs.len() as u32,
         u32::from(vm.tick != 0),
         u32::from(vm.quiet),
+        alus.len() as u32,
+        (routes.len() / 4) as u32,
+        (descendants.len() / 4) as u32,
     ] {
         word(out, x);
     }
@@ -236,9 +268,14 @@ fn child_frame(out: &mut Vec<u8>, owner: u32, child: &mut NestedChip) {
     for index in inputs.into_iter().chain(outputs) {
         word(out, index);
     }
+    for index in alus {
+        word(out, index);
+    }
+    out.extend(routes);
+    out.extend(descendants);
 }
 
-fn child_state(out: &mut Vec<u8>, child: &mut NestedChip, pending: bool) {
+pub(super) fn child_state(out: &mut Vec<u8>, child: &mut NestedChip, pending: bool) {
     let settled = child.settled_on.as_deref();
     let inputs = settled.unwrap_or_default();
     let vm = child.sim.vm_mut();

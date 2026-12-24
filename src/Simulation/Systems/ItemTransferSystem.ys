@@ -45,14 +45,14 @@ public sealed class ItemTransferSystem {
         this._movers = move movers; this._comparators = move comparators; this._count = codes.Length;
     }
 
-    public readonly i64 RandomState() => this._randomState;
+    public i64 RandomState => this._randomState;
     public readonly i32 SlotCount(i32 rank) => this._storage.Count(rank);
     public readonly i32 Item(i32 rank, i32 slot) => this._storage.Item(rank, slot);
     public readonly i32 Quantity(i32 rank, i32 slot) => this._storage.Quantity(rank, slot);
     public readonly i32 Fill(i32 rank) => this._storage.Fill(rank);
 
-    public readonly i32 CapacityCount() => this._storage.CapacityCount();
-    public readonly i32 TotalSlots() => this._storage.TotalSlots();
+    public i32 CapacityCount => this._storage.CapacityCount;
+    public i32 TotalSlots => this._storage.TotalSlots;
     public readonly void WriteCheckpoint(ref i32[] frame, i32 offset) => this._storage.WriteCheckpoint(ref frame, offset);
 
     // Every reachable dropper has at most one remaining step after the
@@ -130,7 +130,7 @@ public sealed class ItemTransferSystem {
 
     // Test boundary that supplies the native electrical snapshot directly.
     public bool Advance(in BoardGeometry geometry, in i32[] codes, ref i32[] timers, in i32[] received) {
-        if (geometry.Count() != this._count || codes.Length != this._count
+        if (geometry.Count != this._count || codes.Length != this._count
             || timers.Length != this._count || received.Length != this._count) { return false; }
         for (let mut i = 0; i < this._movers.Length; i += 1) {
             let rank = this._movers[i];

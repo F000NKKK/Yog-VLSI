@@ -10,16 +10,16 @@ public sealed class PowerReception {
         this._received = new i32[count];
     }
 
-    public readonly i32 Count() => this._received.Length;
+    public i32 Count => this._received.Length;
     public readonly i32 SolidWeak(i32 rank) => this._solidWeak[rank];
     public readonly i32 Received(i32 rank) => this._received[rank];
 
     public bool Calculate(in CellElectrical electrical, in BoardGeometry geometry, in PowerBeforeWire before, in i32[] powers) {
         let count = this._received.Length;
         if (powers.Length != count || count > 2147483647 / 6
-            || electrical.Count() != count
-            || geometry.Count() != count
-            || before.Count() != count) {
+            || electrical.Count != count
+            || geometry.Count != count
+            || before.Count != count) {
             return false;
         }
         // Every solid is complete before any neighbor reads its weak power.

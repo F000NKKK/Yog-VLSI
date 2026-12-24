@@ -2,6 +2,7 @@
 // samples inputs for every child before any child executes.
 public sealed class NestedChipInstance {
     private RedstoneWorkspace _workspace = new RedstoneWorkspace();
+    private bool _nested = false;
     private i32 _budget = 0;
     private i32 _left = 0;
     private bool _pending = true;
@@ -14,72 +15,48 @@ public sealed class NestedChipInstance {
     private i32[] _sample = new i32[0];
     private i32[] _settledOn = new i32[0];
 
-    // Import one detached leaf: owner ID, budget, size, cells, inputs,
-    // outputs, hasTicked, quiet, indices, eight cell words each, port IDs.
-    // The owner handles grouping; return the next offset on success.
+    // A validated initialization tree replaces the isolated child only
+    // after its complete workspace has been constructed successfully.
     public i32 Import(in i32[] frame, i32 offset) {
-        if (offset < 0 || offset > frame.Length - 8) {
-            return -1;
-        }
-        let budget = frame[offset + 1]; let size = frame[offset + 2];
-        let count = frame[offset + 3]; let inputCount = frame[offset + 4]; let outputCount = frame[offset + 5];
-        let ticked = frame[offset + 6]; let quiet = frame[offset + 7];
-        let end = (i64)offset + 8 + (i64)count * 9 + inputCount + outputCount;
-        if (budget < 0 || count < 0 || inputCount < 0 || outputCount < 0 || end > frame.Length
-            || ticked < 0 || ticked > 1 || quiet < 0 || quiet > 1) { return -1; }
-        let mut indices = new i32[count];
-        let mut state = new i32[count * 8];
-        let mut inputs = new i32[inputCount];
-        let mut outputs = new i32[outputCount];
-        let start = offset + 8;
-        for (let mut i = 0; i < count; i += 1) { indices[i] = frame[start + i]; }
-        for (let mut i = 0; i < state.Length; i += 1) { state[i] = frame[start + count + i]; }
-        let ports = start + count + state.Length;
-        for (let mut i = 0; i < inputCount; i += 1) {
-            inputs[i] = frame[ports + i];
-            if (!this.ValidPort(in indices, in state, inputs[i], true)) { return -1; }
-        }
-        for (let mut i = 0; i < outputCount; i += 1) {
-            outputs[i] = frame[ports + inputCount + i];
-            if (!this.ValidPort(in indices, in state, outputs[i], false)) { return -1; }
-        }
+        let mut decoded = new NestedChipFrame();
+        let end = decoded.Read(in frame, offset);
+        if (end < 0) { return -1; }
         let mut workspace = new RedstoneWorkspace();
-        if (!workspace.Initialize(size, in indices, in state)) { return -1; }
-        workspace.ResumeLeafClock(ticked != 0, quiet != 0);
+        let nested = decoded.Alus.Length != 0;
+        if (nested) {
+            if (!workspace.InitializeNestedChips(decoded.Size, in decoded.Indices, in decoded.Cells,
+                in decoded.Alus, in decoded.Routes, in decoded.Descendants)) { return -1; }
+        } else {
+            if (!workspace.Initialize(decoded.Size, in decoded.Indices, in decoded.Cells)) { return -1; }
+            workspace.ResumeLeafClock(decoded.HasTicked, decoded.Quiet);
+        }
+        this._nested = nested;
         this._workspace = move workspace;
+        this._budget = decoded.Budget; this._left = decoded.Budget;
+        this.BindPorts(move decoded.Inputs, move decoded.Outputs);
+        this._pending = true; this._settled = false;
+        return end;
+    }
+
+    private void BindPorts(i32[] inputs, i32[] outputs) {
         this._inputs = move inputs; this._outputs = move outputs;
-        this._outputLevels = new i32[outputCount];
+        this._outputLevels = new i32[this._outputs.Length];
         this._publish = true;
         this.PublishOutputs();
-        this._sources = new i32[inputCount];
-        this._sample = new i32[inputCount];
-        this._settledOn = new i32[inputCount];
-        for (let mut i = 0; i < inputCount; i += 1) { this._sources[i] = -1; }
-        this._budget = budget; this._left = budget; this._pending = true; this._settled = false;
-        return (i32)end;
+        this._sources = new i32[this._inputs.Length];
+        this._sample = new i32[this._inputs.Length];
+        this._settledOn = new i32[this._inputs.Length];
+        for (let mut i = 0; i < this._inputs.Length; i += 1) { this._sources[i] = -1; }
     }
 
-    private readonly bool ValidPort(in i32[] indices, in i32[] state, i32 index, bool input) {
-        let mut low = 0;
-        let mut high = indices.Length;
-        while (low < high) {
-            let mid = low + (high - low) / 2;
-            if (indices[mid] < index) { low = mid + 1; } else { high = mid; }
-        }
-        if (low >= indices.Length || indices[low] != index) { return false; }
-        let code = state[low * 8];
-        return BlockCode.Kind(code) == BlockCode.Port
-            && (input ? BlockCode.PortMode(code) != BlockCode.OutputPort : BlockCode.PortMode(code) != BlockCode.InputPort);
-    }
-
-    public readonly i32 InputCount() => this._inputs.Length;
-    public readonly i32 OutputCount() => this._outputs.Length;
+    public i32 InputCount => this._inputs.Length;
+    public i32 OutputCount => this._outputs.Length;
     public readonly i32 Source(i32 port) => this._sources[port];
     public void Bind(i32 port, i32 route) { this._sources[port] = route; }
     public readonly i32 Output(i32 port) => this._outputLevels[port];
-    public readonly bool Pending() => this._pending;
+    public bool Pending => this._pending;
 
-    public void NewTick() { this._left = this._budget; }
+    public void NewTick() { this._left = this._budget; if (this._nested) { this._workspace.NewNestedTick(); } }
     public void Sample(i32 port, i32 level) {
         if (this._sample[port] != level) {
             this._sample[port] = level;
@@ -110,7 +87,7 @@ public sealed class NestedChipInstance {
         }
         // Inputs are written even when no steps remain this server tick.
         if (this._left == 0) { this._pending = true; return true; }
-        let result = this._workspace.SettleBudget(this._left);
+        let result = this._nested ? this._workspace.SettleNestedBudget(this._left) : this._workspace.SettleBudget(this._left);
         if (result.Length != 2 || result[0] < 0 || result[0] > this._left) { return false; }
         this._publish = true;
         this._settled = result[0] < this._left;
@@ -132,16 +109,20 @@ public sealed class NestedChipInstance {
     }
 
     // Detached inspection for native parity, not a recovery/save format.
+    public readonly i32[] InspectSubtree(in i32[] channels) => this._workspace.InspectNestedTree(in channels);
+
     public readonly i32[] Inspect() {
-        let state = this._workspace.Checkpoint();
-        let mut reply = new i32[4 + (this._settled ? this._settledOn.Length : 0) + state.Length];
+        let state = this._workspace.Snapshot();
+        let mut reply = new i32[6 + (this._settled ? this._settledOn.Length : 0) + state.Length];
         reply[0] = this._left;
         reply[1] = this._pending ? 1 : 0;
         reply[2] = this._settled ? 1 : 0;
         reply[3] = this._settled ? this._settledOn.Length : 0;
         for (let mut i = 0; i < reply[3]; i += 1) { reply[4 + i] = this._settledOn[i]; }
         let start = 4 + reply[3];
-        for (let mut i = 0; i < state.Length; i += 1) { reply[start + i] = state[i]; }
+        reply[start] = this._workspace.IsQuiet ? 1 : 0;
+        reply[start + 1] = this._workspace.HasTicked ? 1 : 0;
+        for (let mut i = 0; i < state.Length; i += 1) { reply[start + i + 2] = state[i]; }
         return reply;
     }
 }

@@ -22,11 +22,11 @@ public sealed class WireWorkspace {
     }
 
     private void Adopt(WireTopology topology) {
-        this._scratch = new WireScratch(topology.Count());
+        this._scratch = new WireScratch(topology.Count);
         this._topology = move topology;
     }
 
-    public readonly i32 Count() => this._topology.Count();
+    public i32 Count => this._topology.Count;
     public readonly i32 CellRank(i32 wire) => this._topology.CellRank(wire);
 
     public bool Settle(in i32[] sources) {
@@ -38,7 +38,7 @@ public sealed class WireWorkspace {
     }
 
     private readonly bool ValidSources(in i32[] sources) {
-        if (sources.Length != this.Count()) {
+        if (sources.Length != this.Count) {
             return false;
         }
         for (let mut i = 0; i < sources.Length; i += 1) {

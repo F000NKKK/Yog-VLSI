@@ -13,9 +13,9 @@ public sealed class InventoryCheckpoint {
     // [version, quiet, hasTicked, size, cells, capacities, slots, RNG lo,
     // RNG hi], then (index + 8 fields) per cell, capacities, item/count.
     public readonly i32[] Capture(in CellBoard board, in ItemTransferSystem inventory, bool quiet, bool hasTicked) {
-        let count = board.Count();
-        let capacities = inventory.CapacityCount();
-        let slots = inventory.TotalSlots();
+        let count = board.Count;
+        let capacities = inventory.CapacityCount;
+        let slots = inventory.TotalSlots;
         let length = 9i64 + (i64)count * 9 + capacities + (i64)slots * 2;
         if (length > 2147483647i64) {
             return new i32[0];
@@ -24,11 +24,11 @@ public sealed class InventoryCheckpoint {
         frame[0] = 1;
         frame[1] = quiet ? 1 : 0;
         frame[2] = hasTicked ? 1 : 0;
-        frame[3] = board.Size();
+        frame[3] = board.Size;
         frame[4] = count;
         frame[5] = capacities;
         frame[6] = slots;
-        let rng = (u64)inventory.RandomState();
+        let rng = (u64)inventory.RandomState;
         frame[7] = (i32)rng;
         frame[8] = (i32)(rng >> 32);
         for (let mut i = 0; i < count; i += 1) {

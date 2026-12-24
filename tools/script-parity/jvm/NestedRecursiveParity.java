@@ -1,0 +1,147 @@
+package vlsi.parity;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import vlsi.parity.RedstoneWorkspaceScript.RedstoneWorkspace;
+
+/** Native settle and complete diagnostic tree, including nested VM budgets. */
+public final class NestedRecursiveParity {
+    private static int[] read(ByteBuffer input, int length) {
+        int[] words = new int[length];
+        for (int i = 0; i < length; i++) words[i] = input.getInt();
+        return words;
+    }
+
+    private static void equal(int expected, int actual, String label) {
+        if (expected != actual) throw new AssertionError(label + ": " + expected + " != " + actual);
+    }
+
+    private static void words(int[] expected, int[] actual, String label) {
+        equal(expected.length, actual.length, label + " length");
+        for (int i = 0; i < expected.length; i++) equal(expected[i], actual[i], label + " word " + i);
+    }
+
+    // Every nonempty subtree denotes a real nested board. The node format
+    // includes each child's independent state followed by a subtree length.
+    private static int depth(int[] tree, int start, int end, int channels) {
+        if (start == end) return 0;
+        int at = start;
+        int alus = tree[at++];
+        at += alus * (3 + 6 * channels);
+        int children = tree[at++];
+        int depth = 1;
+        for (int i = 0; i < children; i++) {
+            int own = tree[at++];
+            at += own;
+            int subtree = tree[at++];
+            depth = Math.max(depth, 1 + depth(tree, at, at + subtree, channels));
+            at += subtree;
+        }
+        equal(end, at, "tree boundary");
+        return depth;
+    }
+
+    private static int activeDepth(int[] tree, int start, int end, int channels) {
+        if (start == end) return 0;
+        int at = start;
+        int alus = tree[at++];
+        at += alus * (3 + 6 * channels);
+        int children = tree[at++];
+        int depth = 1;
+        for (int i = 0; i < children; i++) {
+            int own = tree[at++];
+            int hasTicked = tree[at + 4 + tree[at + 3] + 1];
+            at += own;
+            int subtree = tree[at++];
+            if (hasTicked != 0 && subtree > 0) {
+                depth = Math.max(depth, 1 + activeDepth(tree, at, at + subtree, channels));
+            }
+            at += subtree;
+        }
+        return depth;
+    }
+
+    public static void main(String[] args) throws Exception {
+        ByteBuffer input = ByteBuffer.wrap(Files.readAllBytes(Path.of(args[0]))).order(ByteOrder.LITTLE_ENDIAN);
+        equal(0x52534c56, input.getInt(), "magic");
+        equal(1, input.getInt(), "version");
+        var workspace = new RedstoneWorkspace();
+        int boards = 0, batches = 0, serverTicks = 0, quiet = 0, zero = 0, exhausted = 0, maxDepth = 0, maxActiveDepth = 0, deepQuiet = 0;
+        long cells = 0, treeFields = 0, stepsTotal = 0;
+        while (input.hasRemaining()) {
+            int size = input.getInt();
+            int[] indices = read(input, input.getInt());
+            int[] initial = read(input, indices.length * 8);
+            int[] alus = read(input, input.getInt());
+            int[] routes = read(input, input.getInt());
+            int[] childFrame = read(input, input.getInt());
+            int[] channels = read(input, input.getInt());
+            if (!workspace.InitializeNestedChips(size, indices, initial, alus, routes, childFrame))
+                throw new AssertionError("initial " + boards);
+            if (workspace.Checkpoint().length != 0 || workspace.CheckpointMotion().length != 0
+                || workspace.CheckpointInventory().length != 0 || workspace.Advance(new int[0], 0).length != 0
+                || workspace.SettleBudget(1).length != 0 || workspace.SettleNestedBudget(-1).length != 0)
+                throw new AssertionError("incomplete recursive state exposed");
+            int[] bad = childFrame.clone();
+            bad[bad.length - 1] = Integer.MAX_VALUE;
+            if (workspace.InitializeNestedChips(size, indices, initial, alus, routes, bad)
+                || !Arrays.equals(initial, workspace.Snapshot()))
+                throw new AssertionError("late invalid descendant escaped");
+            int count = input.getInt();
+            for (int batch = 0; batch < count; batch++) {
+                String label = "case " + boards + " batch " + batch;
+                if (input.getInt() != 0) {
+                    workspace.NewNestedTick();
+                    serverTicks++;
+                }
+                int budget = input.getInt();
+                int changes = input.getInt();
+                for (int i = 0; i < changes; i++)
+                    if (!workspace.SetPortInput(input.getInt(), input.getInt())) throw new AssertionError(label + " input");
+                int[] status = workspace.SettleNestedBudget(budget);
+                equal(2, status.length, label + " status size");
+                int expectedSteps = input.getInt(), expectedQuiet = input.getInt(), expectedClock = input.getInt();
+                equal(expectedSteps, status[0], label + " steps");
+                equal(expectedQuiet, status[1], label + " quiet");
+                equal(expectedQuiet, workspace.NestedQuiet() ? 1 : 0, label + " stored quiet");
+                equal(expectedClock, workspace.HasTicked() ? 1 : 0, label + " clock");
+                int[] expected = read(input, indices.length * 8);
+                words(expected, workspace.Snapshot(), label + " outer cells");
+                int[] tree = read(input, input.getInt());
+                int[] actualTree = workspace.InspectNestedTree(channels);
+                words(tree, actualTree, label + " recursive tree");
+                int boardDepth = depth(tree, 0, tree.length, channels.length);
+                maxDepth = Math.max(maxDepth, boardDepth);
+                maxActiveDepth = Math.max(maxActiveDepth, activeDepth(tree, 0, tree.length, channels.length));
+                if (boardDepth == 3 && expectedQuiet == 1) deepQuiet++;
+                if (batch % 17 == 4) {
+                    if (workspace.InitializeNestedChips(size, indices, initial, alus, routes, bad)
+                        || !Arrays.equals(expected, workspace.Snapshot())
+                        || !Arrays.equals(tree, workspace.InspectNestedTree(channels)))
+                        throw new AssertionError(label + " invalid live replacement");
+                }
+                if (expectedQuiet == 1) quiet++;
+                if (budget == 0) zero++;
+                if (budget > 0 && expectedSteps == budget && expectedQuiet == 0) exhausted++;
+                stepsTotal += expectedSteps;
+                cells += expected.length;
+                treeFields += tree.length;
+                batches++;
+            }
+            boards++;
+        }
+        equal(60, boards, "boards");
+        equal(3600, batches, "batches");
+        equal(3, maxDepth, "actual max nested board depth");
+        equal(3, maxActiveDepth, "executed nested board depth");
+        if (quiet == 0 || zero == 0 || exhausted == 0 || deepQuiet == 0 || serverTicks == batches) throw new AssertionError("missing settle coverage");
+        if (!workspace.Initialize(4, new int[]{0}, new int[]{1,0,0,0,0,0,0,0})
+            || workspace.InspectNestedTree(new int[]{0}).length != 0 || workspace.SettleNestedBudget(1).length != 0)
+            throw new AssertionError("recursive state leaked into static workspace");
+        System.out.printf("Recursive settle parity: %d boards, %d batches, %d outer steps, %d server ticks, depth %d (active %d), %d quiet (%d deep), %d zero, %d exhausted, %d parent fields, %d recursive tree fields%n",
+            boards, batches, stepsTotal, serverTicks, maxDepth, maxActiveDepth, quiet, deepQuiet, zero, exhausted, cells, treeFields);
+    }
+}

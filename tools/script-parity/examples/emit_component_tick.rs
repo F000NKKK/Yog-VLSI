@@ -4,6 +4,34 @@ fn main() {
     let output = PathBuf::from(std::env::args_os().nth(1).expect("Java output directory"));
     let sources = [
         (
+            "AnalogCableRange.ys",
+            include_str!("../../../src/Simulation/Models/AnalogCableRange.ys"),
+        ),
+        (
+            "AnalogCableRun.ys",
+            include_str!("../../../src/Simulation/Models/AnalogCableRun.ys"),
+        ),
+        (
+            "AnalogCableFace.ys",
+            include_str!("../../../src/Simulation/Models/AnalogCableFace.ys"),
+        ),
+        (
+            "CellRankColumn.ys",
+            include_str!("../../../src/Simulation/Models/CellRankColumn.ys"),
+        ),
+        (
+            "AnalogCableFaceColumn.ys",
+            include_str!("../../../src/Simulation/Models/AnalogCableFaceColumn.ys"),
+        ),
+        (
+            "AnalogCableTopologyBuilder.ys",
+            include_str!("../../../src/Simulation/Models/AnalogCableTopologyBuilder.ys"),
+        ),
+        (
+            "NestedChipFrame.ys",
+            include_str!("../../../src/Simulation/Models/NestedChipFrame.ys"),
+        ),
+        (
             "NestedChipInstance.ys",
             include_str!("../../../src/Simulation/Models/NestedChipInstance.ys"),
         ),

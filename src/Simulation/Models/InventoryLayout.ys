@@ -40,7 +40,7 @@ public sealed class InventoryLayout {
     }
 
     public bool Initialize(in BoardGeometry geometry, in i32[] codes, i32 slots) {
-        if (codes.Length != geometry.Count()) { return false; }
+        if (codes.Length != geometry.Count) { return false; }
         let mut count = 0;
         for (let mut rank = 0; rank < codes.Length; rank += 1) {
             if (this.IsInventory(codes[rank])) { count += 1; }
@@ -61,7 +61,7 @@ public sealed class InventoryLayout {
         this.Bind(in geometry, in codes, in this._indices, in this._codes, slots);
 
     private bool Bind(in BoardGeometry geometry, in i32[] codes, in i32[] indices, in i32[] definitions, i32 slots) {
-        let count = geometry.Count();
+        let count = geometry.Count;
         if (codes.Length != count || count == 2147483647) { return false; }
         let mut offsets = new i32[count + 1];
         let mut partners = new i32[count];

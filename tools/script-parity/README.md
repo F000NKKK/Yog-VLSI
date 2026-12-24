@@ -450,3 +450,14 @@ inputs are sampled before any child executes; outputs become visible
 after the whole sibling phase. The importer accepts fresh fixed-geometry
 static leaves, not arbitrary recursive checkpoints or native lookup tables.
 The production selector and service guards still exclude nested ALUs.
+
+## Recursive fixed-geometry nested settle
+
+`bash tools/script-parity/run-nested-recursive-local.sh /tmp/vlsi-recursive`
+checks native settle budgets versus the compiled recursive JVM route,
+including truly executed three-level boards that become quiet and wake
+again after input changes. The diagnostics recursively compare all
+queried channel levels, pending/unstable, child budgets, settled-on
+inputs, clock/quiet and every cell word. The nested initialization tree
+is validated separately from runtime state and is not a restore format.
+The resident protocol and default native backend are unchanged.

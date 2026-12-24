@@ -9,7 +9,7 @@ public sealed class BoardGeometry {
     private i32[] _above = new i32[0];
     private i32[] _below = new i32[0];
 
-    public readonly i32 Count() => this._indices.Length;
+    public i32 Count => this._indices.Length;
     public readonly i32 Index(i32 rank) => this._indices[rank];
     public readonly i32 Rank(i32 index) => this.Find(in this._indices, index);
     // A movement may pass through air: a valid packed ID is not a dense rank.

@@ -5,16 +5,16 @@ public sealed class WireTopology {
     private i32[] _offsets = new i32[1];
     private i32[] _links = new i32[0];
 
-    public readonly i32 Count() => this._cellRanks.Length;
+    public i32 Count => this._cellRanks.Length;
     public readonly i32 CellRank(i32 wire) => this._cellRanks[wire];
-    public readonly i32 EdgeCount() => this._offsets[this.Count()];
+    public i32 EdgeCount => this._offsets[this.Count];
     public readonly i32 Offset(i32 wire) => this._offsets[wire];
     public readonly i32 Target(i32 edge) => this._links[edge];
     // Build an owned graph atomically. No packed intermediate or duplicate
     // mapping is needed by the resident simulation.
     public bool Build(in BoardGeometry geometry, in CellElectrical electrical) {
-        let count = geometry.Count();
-        if (electrical.Count() != count) { return false; }
+        let count = geometry.Count;
+        if (electrical.Count != count) { return false; }
         let mut wireCount = 0;
         let mut ranks = new i32[count];
         for (let mut i = 0; i < count; i += 1) {

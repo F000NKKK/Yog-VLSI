@@ -16,11 +16,11 @@ public sealed class PistonMovementPlanner {
     private i32 _breakCount = 0;
     private bool _accepted = false;
 
-    public readonly i32 MoveCount() => this._accepted ? this._moveCount : 0;
-    public readonly i32 BreakCount() => this._accepted ? this._breakCount : 0;
-    public readonly i32 Source(i32 index) => index >= 0 && index < this.MoveCount() ? this._moved[index] : -1;
-    public readonly i32 Destination(i32 index) => index >= 0 && index < this.MoveCount() ? this._destinations[index] : -1;
-    public readonly i32 Broken(i32 index) => index >= 0 && index < this.BreakCount() ? this._broken[index] : -1;
+    public i32 MoveCount => this._accepted ? this._moveCount : 0;
+    public i32 BreakCount => this._accepted ? this._breakCount : 0;
+    public readonly i32 Source(i32 index) => index >= 0 && index < this.MoveCount ? this._moved[index] : -1;
+    public readonly i32 Destination(i32 index) => index >= 0 && index < this.MoveCount ? this._destinations[index] : -1;
+    public readonly i32 Broken(i32 index) => index >= 0 && index < this.BreakCount ? this._broken[index] : -1;
 
     public bool Plan(in CellBoard board, i32 start, i32 direction, i32 piston) {
         this._accepted = false;

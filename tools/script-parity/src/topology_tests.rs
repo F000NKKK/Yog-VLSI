@@ -33,7 +33,7 @@ i32[] BuildTopology(i32 size, in i32[] cells, in i32[] kinds) {
 i32[] BuildNeighborhood(i32 size, in i32[] cells) {
     let mut geometry = new BoardGeometry();
     if (!geometry.Replace(size, in cells)) { return new i32[0]; }
-    let count = geometry.Count();
+    let count = geometry.Count;
     let mut result = new i32[count * 14];
     for (let mut i = 0; i < count; i += 1) {
         for (let mut d = 0; d < 6; d += 1) { result[i * 6 + d] = geometry.Neighbor(i, d); }
