@@ -144,8 +144,9 @@ that a modpack can change.
    Fabric, Forge or NeoForge (Minecraft 1.20.1, 1.21.1 or 26.2).
 2. Put yog-vlsi.yog into the yog-mods folder of your game directory.
 
-To build it yourself, run `yog build` in this folder; the package appears in
-bin/. The mod is edited in [Yog IDLE](https://github.com/F000NKKK/Yog-IDLE),
+To build the current source, use the [mixed-target toolchain](docs/script-migration.md#native-fabrication-quote) (CLI 0.63 source until that SDK is published).
+Run `yog-script-compiler build` in this folder; the package appears in `bin/`.
+The mod is edited in [Yog IDLE](https://github.com/F000NKKK/Yog-IDLE),
 which shows its screens, blocks, recipes and tables visually.
 
 ## 🤝 Contributing

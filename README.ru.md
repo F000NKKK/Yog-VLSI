@@ -114,8 +114,9 @@ YOG-8 — 8-битный компьютер примерно из 2 500 вент
    Fabric, Forge или NeoForge (Minecraft 1.20.1, 1.21.1 или 26.2).
 2. Положите yog-vlsi.yog в папку yog-mods в папке игры.
 
-Чтобы собрать мод самому, выполните `yog build` в этой папке — пакет появится
-в bin/. Мод редактируется в [Yog IDLE](https://github.com/F000NKKK/Yog-IDLE),
+Для сборки текущего исходника нужен [компилятор со смешанными целями](docs/script-migration.md#native-fabrication-quote) (исходники CLI 0.63 до публикации этого SDK).
+Выполните `yog-script-compiler build` в этой папке; пакет появится в `bin/`.
+Мод редактируется в [Yog IDLE](https://github.com/F000NKKK/Yog-IDLE),
 где его экраны, блоки, рецепты и таблицы видны наглядно.
 
 ## 🤝 Участие

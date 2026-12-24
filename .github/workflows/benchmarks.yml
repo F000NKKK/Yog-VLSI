@@ -28,11 +28,18 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.100.0"
-      - name: Install exact published Yog CLI
-        run: cargo install --locked --debug --version 0.60.0 yog-cli
+      # The current source uses per-file native compilation. Until its SDK
+      # is published, test against the exact compiler source that provides it.
+      - uses: actions/checkout@v7
+        with:
+          repository: F000NKKK/Yog-Mod-Loader
+          ref: d348f4f35574d481e701e6d7709492d5d06ee7ac
+          path: toolchain/Yog-Mod-Loader
+      - name: Build exact Yog compiler
+        run: cargo build --manifest-path toolchain/Yog-Mod-Loader/rust/Cargo.toml --locked -p yog-script-compiler
       - name: Validate scripts and run Rust host tests
         run: |
-          yog check
+          toolchain/Yog-Mod-Loader/rust/target/debug/yog-script-compiler check
           cargo test --manifest-path obj/Cargo.toml --locked --lib
       - name: Smoke-test benchmark harness without timing
-        run: yog bench --test
+        run: toolchain/Yog-Mod-Loader/rust/target/debug/yog-script-compiler bench --test

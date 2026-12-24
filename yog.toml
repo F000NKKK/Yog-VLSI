@@ -11,6 +11,12 @@ edition     = "2024"
 # The boards' screens ask the server for what to show and send it edits.
 to_server = true
 
+[script]
+target = "jvm"
+
+[script.files]
+"src/FabricationQuote.ys" = "rust"
+
 [dependencies]
 base64     = "0.22"
 miniz_oxide = "0.8"

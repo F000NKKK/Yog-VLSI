@@ -176,7 +176,7 @@ pub fn circuit_cost(
     charged(total)
 }
 
-// Bound the temporary Script message, not billable design size. Larger
+// Bound the temporary quote buffer, not billable design size. Larger
 // designs continue in the same order with the streaming Rust calculation.
 const MAX_SCRIPT_ROWS: usize = 1024;
 
@@ -201,6 +201,23 @@ impl QuoteTerms {
     fn push(&mut self, depth: u32, cost: CraftSubtotal) {
         self.depths.push(depth as i32);
         self.subtotals.extend(cost);
+    }
+
+    /// The script is now compiled into this mod's native library. Move owned
+    /// inputs into its generated API, retaining the original terms for fallback.
+    fn native_quote(&self) -> Option<Amounts> {
+        let rounded: CraftSubtotal = yog_script_native::ys_Calculate(
+            self.depths.clone(),
+            self.subtotals.clone(),
+            self.print_share,
+            self.max_depth,
+        )
+        .try_into()
+        .ok()?;
+        rounded
+            .iter()
+            .all(|n| n.is_finite() && *n >= 0.0 && n.fract() == 0.0)
+            .then(|| rounded.map(|n| n as u64))
     }
 
     fn total(&self) -> CraftSubtotal {
@@ -235,16 +252,9 @@ pub fn fabrication_cost(
     if let Some(total) = streamed {
         return charged(total);
     }
-    yog_api::call_export::<_, CraftSubtotal>("yog-vlsi", "fabrication_quote", &terms)
-        .filter(|reply| {
-            reply
-                .iter()
-                .all(|n| n.is_finite() && *n >= 0.0 && n.fract() == 0.0)
-        })
-        .map_or_else(
-            || charged(terms.total()),
-            |rounded| rounded.map(|n| n as u64),
-        )
+    terms
+        .native_quote()
+        .unwrap_or_else(|| charged(terms.total()))
 }
 
 /// Adds what `n` of item/block `id` takes in crafting to `total`
@@ -376,7 +386,7 @@ mod tests {
     }
 
     #[test]
-    fn quote_fallback_keeps_the_depth_cutoff_and_skips_missing_chips() {
+    fn native_quote_keeps_the_depth_cutoff_and_skips_missing_chips() {
         let circuit = cost_fixture(["loop", "missing"]);
         let load = |id: &str| (id == "loop").then(|| circuit.clone());
         assert_eq!(
@@ -387,6 +397,18 @@ mod tests {
             fabrication_cost(&circuit, &load)[Resource::Redstone.index()],
             15
         );
+    }
+
+    #[test]
+    fn native_quote_rejects_malformed_or_nonfinite_results() {
+        let mut terms = QuoteTerms::new();
+        terms.push(0, [1.0; 6]);
+        assert_eq!(terms.native_quote(), None);
+        terms.depths[0] = 1;
+        terms.subtotals[0] = f64::INFINITY;
+        assert_eq!(terms.native_quote(), None);
+        terms.subtotals[0] = 3.0;
+        assert_eq!(terms.native_quote(), Some(charged(terms.total())));
     }
 
     #[test]

@@ -29,6 +29,7 @@ pub struct YogVlsi;
 impl Mod for YogVlsi {
     fn register(registry: &mut Registry) {
         info!("[yog-vlsi] initializing VLSI microchip system...");
+        yog_script_native::register(registry);
         editor_dimension(registry);
         item_texts(registry);
         workbench::setup(registry);

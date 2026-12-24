@@ -962,3 +962,64 @@ restore остаются независимыми; native owner больше н�
 проекция вместо двух. Паритет поведения есть, скоростного паритета
 через JNI нет. Default остаётся Rust. Следующий приоритет —
 компиляция исходной Yog Script VM непосредственно в Rust.
+
+## Native fabrication quote
+
+`src/FabricationQuote.ys` compiles to Rust through the per-file
+`[script.files]` override in `yog.toml`; the remaining scripts default to JVM.
+The generated Rust module keeps the public `ys_Calculate` entry point and
+registers the same `yog-vlsi:fabrication_quote` provider. Existing external
+callers still use the same bus contract. Internal Rust billing calls the
+generated function directly, without serialization, a JNI crossing or a
+second provider lookup. Inputs are copied into owned vectors so the existing
+streaming calculation remains available for invalid results and large quotes.
+No billing limit is introduced.
+
+Until the mixed-target SDK is published, build from the exact Loader
+source used by verification (Rust 1.100.0, installed Loader SDK and suitable JDK):
+
+```sh
+git clone https://github.com/F000NKKK/Yog-Mod-Loader.git /tmp/yog-toolchain
+git -C /tmp/yog-toolchain checkout --detach d348f4f35574d481e701e6d7709492d5d06ee7ac
+cargo build --manifest-path /tmp/yog-toolchain/rust/Cargo.toml --locked \
+  -p yog-script-compiler -p yog-script-generator -p yog-runtime
+# From the VLSI source root:
+/tmp/yog-toolchain/rust/target/debug/yog-script-compiler build
+```
+
+Local comparison on Linux x86-64, AMD EPYC 9V45 (9 logical CPUs), JDK 25,
+Rust 1.100.0, optimized native mod artifacts. Both artifacts used the same
+compiler and API source; baseline VLSI commit
+`e67d4587829d9a4138f44520cce26596ca6cc45a`. The real Yog runtime loaded the two
+packages in separate processes and compared 4,096 deterministic nested quotes
+against the native reference per variant. The Rust caller is identical in
+the two bus measurements; only the provider backend changes. Each timing
+is the median of 21 measured blocks after 3 warm-ups. Parenthesized values
+are p95 of block-mean ns/op, not individual-request latency.
+
+| Rows | JVM provider via bus, ns | Rust provider via bus, ns | Generated Rust direct, owned inputs, ns |
+| ---: | ---: | ---: | ---: |
+| 1 | 2110 (3479) | 795 (1611) | 37 (48) |
+| 16 | 2621 (3443) | 1071 (1176) | 66 (88) |
+| 128 | 5519 (6372) | 2499 (2635) | 342 (448) |
+
+Direct native reference: 13/54/364 ns; direct generated JVM:
+21/43/364 ns, respectively. These are isolated quote measurements, not
+whole-game frame/tick timings. No Minecraft gameplay was run.
+
+For a reproducible local comparison, build the baseline commit and current
+source separately with the same compiler, SDK and API. Save both
+`bin/yog-vlsi.yog` artifacts before running:
+
+```sh
+python3 tools/script-parity/run-native-fabrication-local.py \
+  --baseline /path/to/baseline.yog --native /path/to/native.yog \
+  --compiler /path/to/yog-script-compiler --generator /path/to/yog-script-generator \
+  --runtime /path/to/libyog_runtime.so --jdk /path/to/jdk \
+  --java-api /path/to/yog-java-api.jar --slf4j-api /path/to/slf4j-api.jar \
+  --slf4j-simple /path/to/slf4j-simple.jar --platform linux-x86_64
+```
+
+The runner checks that only the baseline JAR contains the quote class, uses
+a temporary mod directory, compiles the existing parity probe against the
+generated public Rust surface, and boots the real runtime headlessly.

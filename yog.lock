@@ -1067,6 +1067,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "yog-script-native"
+version = "0.63.0"
+dependencies = [
+ "yog-api",
+]
+
+[[package]]
 name = "yog-storage"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1109,6 +1116,7 @@ dependencies = [
  "uuid",
  "yog-api",
  "yog-kit",
+ "yog-script-native",
  "yog_pipes_exports",
 ]
 
