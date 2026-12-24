@@ -7,8 +7,7 @@ public sealed class NestedCheckpoint {
 
     public NestedCheckpoint() { }
     public NestedCheckpoint(in i32[] words) {
-        for (let mut i = 0; i < words.Length; i += 1) {
-            _words.Add(words[i]); }
+        _words.AddRange(in words);
     }
 
     public bool Complete => _valid && _position == _words.Count;
@@ -16,7 +15,7 @@ public sealed class NestedCheckpoint {
     public void Write(i32 word) { _words.Add(word); }
     public void WriteArray(in i32[] words) {
         Write(words.Length);
-        for (let mut i = 0; i < words.Length; i += 1) { Write(words[i]); }
+        _words.AddRange(in words);
     }
 
     public i32 Read() {
@@ -35,9 +34,5 @@ public sealed class NestedCheckpoint {
         return true;
     }
 
-    public readonly i32[] Detach() {
-        let mut frame = new i32[_words.Count];
-        for (let mut i = 0; i < frame.Length; i += 1) { frame[i] = _words[i]; }
-        return frame;
-    }
+    public readonly i32[] Detach() => _words.ToArray();
 }
