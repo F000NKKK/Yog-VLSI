@@ -23,11 +23,7 @@ fn main() {
             "AnalogCableFaceColumn.ys",
             include_str!("../../../src/Simulation/Models/AnalogCableFaceColumn.ys"),
         ),
-        (
-            "AnalogCableTopologyBuilder.ys",
-            include_str!("../../../src/Simulation/Models/AnalogCableTopologyBuilder.ys"),
-        ),
-        (
+            (
             "NestedChipFrame.ys",
             include_str!("../../../src/Simulation/Models/NestedChipFrame.ys"),
         ),

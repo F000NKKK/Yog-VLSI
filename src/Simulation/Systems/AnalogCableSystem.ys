@@ -4,8 +4,7 @@ public sealed class AnalogCableSystem {
     private i32[] _levels = new i32[0];
 
     public void Rebuild(in CellBoard board) {
-        let mut builder = new AnalogCableTopologyBuilder();
-        this._topology = builder.Build(in board.Geometry, in board.Columns.Codes);
+        this._topology = new AnalogCableTopology(in board.Geometry, in board.Columns.Codes);
         this._levels = new i32[this._topology.RunCount];
     }
 
