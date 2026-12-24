@@ -20,33 +20,43 @@ public sealed class NestedChipInstance {
     public i32 Import(in i32[] frame, i32 offset) {
         let mut decoded = new NestedChipFrame();
         let end = decoded.Read(in frame, offset);
-        if (end < 0) { return -1; }
+        if (end < 0) {
+            return -1;
+        }
         let mut workspace = new RedstoneWorkspace();
         let nested = decoded.Alus.Length != 0;
         if (nested) {
             if (!workspace.InitializeNestedChips(decoded.Size, in decoded.Indices, in decoded.Cells,
-                in decoded.Alus, in decoded.Routes, in decoded.Descendants)) { return -1; }
+                    in decoded.Alus, in decoded.Routes, in decoded.Descendants)) {
+                return -1;
+            }
         } else {
-            if (!workspace.Initialize(decoded.Size, in decoded.Indices, in decoded.Cells)) { return -1; }
+            if (!workspace.Initialize(decoded.Size, in decoded.Indices, in decoded.Cells)) {
+                return -1;
+            }
             workspace.ResumeLeafClock(decoded.HasTicked, decoded.Quiet);
         }
         this._nested = nested;
         this._workspace = move workspace;
-        this._budget = decoded.Budget; this._left = decoded.Budget;
+        this._budget = decoded.Budget;
+        this._left = decoded.Budget;
         this.BindPorts(move decoded.Inputs, move decoded.Outputs);
-        this._pending = true; this._settled = false;
+        this._pending = true;
+        this._settled = false;
         return end;
     }
 
     private void BindPorts(i32[] inputs, i32[] outputs) {
-        this._inputs = move inputs; this._outputs = move outputs;
+        this._inputs = move inputs;
+        this._outputs = move outputs;
         this._outputLevels = new i32[this._outputs.Length];
         this._publish = true;
         this.PublishOutputs();
         this._sources = new i32[this._inputs.Length];
         this._sample = new i32[this._inputs.Length];
         this._settledOn = new i32[this._inputs.Length];
-        for (let mut i = 0; i < this._inputs.Length; i += 1) { this._sources[i] = -1; }
+        for (let mut i = 0; i < this._inputs.Length; i += 1) {
+            this._sources[i] = -1; }
     }
 
     public i32 InputCount => this._inputs.Length;

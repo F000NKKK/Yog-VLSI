@@ -49,10 +49,14 @@ public readonly sealed class ResidentSessions {
 
     public readonly string OpenNested(string owner, string token, i32 size, in i32[] indices,
         in i32[] state, in i32[] alus, in i32[] routes, in i32[] children, in i32[] checkpoint) {
-        if (owner.Length == 0 || token.Length == 0 || _epoch.Length == 0) { return ""; }
+        if (owner.Length == 0 || token.Length == 0 || _epoch.Length == 0) {
+            return "";
+        }
         let mut workspace = new RedstoneWorkspace();
         if (!workspace.InitializeNestedChips(size, in indices, in state, in alus, in routes, in children)
-            || (checkpoint.Length != 0 && !workspace.RestoreNested(in checkpoint))) { return ""; }
+            || (checkpoint.Length != 0 && !workspace.RestoreNested(in checkpoint))) {
+            return "";
+        }
         return this.Register(owner, token, move workspace);
     }
 
@@ -145,19 +149,27 @@ public readonly sealed class ResidentSessions {
     }
 
     public readonly i32[] AdvanceNested(string owner, string token, string epoch, in i32[] updates, i32 budget, bool newTick) {
-        if (epoch != _epoch) { return new i32[0]; }
+        if (epoch != _epoch) {
+            return new i32[0];
+        }
         lock (_owners, ref let owners) {
             let mut lease = owners.TryGetValue(owner);
-            if (lease == null || lease.Token != token) { return new i32[0]; }
+            if (lease == null || lease.Token != token) {
+                return new i32[0];
+            }
             return lease.Workspace.AdvanceNested(in updates, budget, newTick);
         }
     }
 
     public readonly i32[] SnapshotNested(string owner, string token, string epoch) {
-        if (epoch != _epoch) { return new i32[0]; }
+        if (epoch != _epoch) {
+            return new i32[0];
+        }
         lock (_owners, ref let owners) {
             let mut lease = owners.TryGetValue(owner);
-            if (lease == null || lease.Token != token) { return new i32[0]; }
+            if (lease == null || lease.Token != token) {
+                return new i32[0];
+            }
             return lease.Workspace.CheckpointNested();
         }
     }

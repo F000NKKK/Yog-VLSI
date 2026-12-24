@@ -27,19 +27,27 @@ public sealed class PortViewModel {
     }
 
     public void SelectInput() {
-        if (this.Ready) { this._mode = PortMode.Input; }
+        if (this.Ready) {
+            this._mode = PortMode.Input;
+        }
     }
 
     public void SelectOutput() {
-        if (this.Ready) { this._mode = PortMode.Output; }
+        if (this.Ready) {
+            this._mode = PortMode.Output;
+        }
     }
 
     public void SelectBidirectional() {
-        if (this.Ready && this.ChipPort) { this._mode = PortMode.Bidirectional; }
+        if (this.Ready && this.ChipPort) {
+            this._mode = PortMode.Bidirectional;
+        }
     }
 
     public void Done() {
-        if (!this.Ready) { return; }
+        if (!this.Ready) {
+            return;
+        }
         // Native owns the target and packet validation. Only edited fields
         // cross the generated VM boundary, never world identity or position.
         if (Port.Submit(this.Label, (i32)this._mode, this.ChipPort ? "" : this.Channel)) {

@@ -43,7 +43,8 @@ public sealed class AnalogCableTopology {
     public CellRankColumn Outputs => this._outputs;
     public AnalogCableFaceColumn AluFaces => this._aluFaces;
     public i32 RunCount => this._runCount;
-    public AnalogCableRun this[i32 run] { get => this._runs[run]; }
+    public AnalogCableRun this[i32 run] {
+        get => this._runs[run]; }
 
     private void TraceRuns(in BoardGeometry geometry, in i32[] codes) {
         for (let mut start = 0; start < codes.Length; start += 1) {

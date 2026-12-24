@@ -17,9 +17,12 @@ public sealed class NestedChipFrame {
     // quiet, ALU count, route words, descendant words; followed by indices,
     // eight cell words each, port IDs, ALU IDs, routes and descendants.
     public i32 Read(in i32[] frame, i32 offset) {
-        if (!this.ReadHeader(in frame, offset)) { return -1; }
+        if (!this.ReadHeader(in frame, offset)) {
+            return -1;
+        }
         let mut start = offset + 11;
-        for (let mut i = 0; i < this.Indices.Length; i += 1) { this.Indices[i] = frame[start + i]; }
+        for (let mut i = 0; i < this.Indices.Length; i += 1) {
+            this.Indices[i] = frame[start + i]; }
         start += this.Indices.Length;
         for (let mut i = 0; i < this.Cells.Length; i += 1) { this.Cells[i] = frame[start + i]; }
         start += this.Cells.Length;

@@ -9,5 +9,6 @@ public sealed class CellRankColumn {
     }
 
     public i32 Count => this._count;
-    public i32 this[i32 index] { get => this._ranks[index]; }
+    public i32 this[i32 index] {
+        get => this._ranks[index]; }
 }

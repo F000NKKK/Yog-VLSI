@@ -122,12 +122,10 @@ fn reopen(
     assert!(snapshot(process, stale).is_empty());
     assert_eq!(process.call::<_, bool>(4, &stale.close()), Some(false));
     assert_eq!(snapshot(process, &lease), checkpoint);
-    assert!(
-        process
-            .call::<_, Vec<i32>>(13, &advance(stale, Vec::new(), 0, true))
-            .unwrap()
-            .is_empty()
-    );
+    assert!(process
+        .call::<_, Vec<i32>>(13, &advance(stale, Vec::new(), 0, true))
+        .unwrap()
+        .is_empty());
     assert_eq!(snapshot(process, &lease), checkpoint);
     lease
 }
@@ -145,21 +143,17 @@ fn fixed_nested_leases_restore_and_isolate() {
         let mut lease = open(&mut process, &open_request);
         let initial = snapshot(&mut process, &lease);
         open_request.token = uuid::Uuid::new_v4().to_string();
-        assert!(
-            process
-                .call::<_, String>(12, &open_request)
-                .unwrap()
-                .is_empty()
-        );
+        assert!(process
+            .call::<_, String>(12, &open_request)
+            .unwrap()
+            .is_empty());
         assert_eq!(snapshot(&mut process, &lease), initial);
         assert_eq!(process.call::<_, bool>(4, &lease.close()), Some(true));
         open_request.checkpoint = initial[..initial.len() - 1].to_vec();
-        assert!(
-            process
-                .call::<_, String>(12, &open_request)
-                .unwrap()
-                .is_empty()
-        );
+        assert!(process
+            .call::<_, String>(12, &open_request)
+            .unwrap()
+            .is_empty());
         open_request.checkpoint = initial;
         process.discard_next = true;
         assert!(process.call::<_, String>(12, &open_request).is_none());
@@ -198,12 +192,10 @@ fn fixed_nested_leases_restore_and_isolate() {
                 let bad = advance(&lease, invalid, budget, true);
                 assert!(process.call::<_, Vec<i32>>(13, &bad).unwrap().is_empty());
                 assert_eq!(snapshot(&mut process, &lease), previous);
-                assert!(
-                    process
-                        .call::<_, Vec<i32>>(11, &lease.request())
-                        .unwrap()
-                        .is_empty()
-                );
+                assert!(process
+                    .call::<_, Vec<i32>>(11, &lease.request())
+                    .unwrap()
+                    .is_empty());
             }
             if batch % 17 == 4 {
                 let stale = lease.clone();

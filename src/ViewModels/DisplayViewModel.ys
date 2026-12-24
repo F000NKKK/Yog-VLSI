@@ -27,8 +27,12 @@ public sealed class DisplayViewModel {
     private i32 ReadUnsigned(string text, i32 fallback, i32 maximum) {
         let trimmed = text.Trim();
         let mut start = 0;
-        if (trimmed.StartsWith("+")) { start = 1; }
-        if (start == trimmed.Length) { return fallback; }
+        if (trimmed.StartsWith("+")) {
+            start = 1;
+        }
+        if (start == trimmed.Length) {
+            return fallback;
+        }
         let mut value = 0;
         for (let mut i = start; i < trimmed.Length; i += 1) {
             let digit = "0123456789".IndexOf(trimmed[i]);

@@ -11,7 +11,7 @@ public sealed class WorkbenchViewModel {
     }
 
     public readonly WorkbenchPresentation Project(in i64[] stored, in i64[] cost, in i64[] units,
-                                             bool hasDesign, bool chipFree, f32 vialHeight, f32 fullLog10) {
+        bool hasDesign, bool chipFree, f32 vialHeight, f32 fullLog10) {
         let mut rows = new List<WorkbenchMaterialView>();
         if (stored.Length == 0 || stored.Length != cost.Length || units.Length != stored.Length
             || vialHeight <= 0.0f32 || fullLog10 <= 0.0f32) {

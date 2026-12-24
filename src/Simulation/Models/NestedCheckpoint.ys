@@ -5,9 +5,10 @@ public sealed class NestedCheckpoint {
     private i32 _position = 0;
     private bool _valid = true;
 
-    public NestedCheckpoint() {}
+    public NestedCheckpoint() { }
     public NestedCheckpoint(in i32[] words) {
-        for (let mut i = 0; i < words.Length; i += 1) { this._words.Add(words[i]); }
+        for (let mut i = 0; i < words.Length; i += 1) {
+            this._words.Add(words[i]); }
     }
 
     public bool Complete => this._valid && this._position == this._words.Count;

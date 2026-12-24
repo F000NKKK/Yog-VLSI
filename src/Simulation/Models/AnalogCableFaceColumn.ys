@@ -9,5 +9,6 @@ public sealed class AnalogCableFaceColumn {
     }
 
     public i32 Count => this._count;
-    public AnalogCableFace this[i32 index] { get => this._faces[index]; }
+    public AnalogCableFace this[i32 index] {
+        get => this._faces[index]; }
 }
