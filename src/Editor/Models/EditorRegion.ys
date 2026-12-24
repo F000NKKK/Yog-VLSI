@@ -1,0 +1,11 @@
+// Inclusive block bounds. The faces use world axes X=0, Y=1, Z=2.
+// Upper selects the maximum-coordinate plane instead of the minimum.
+public record EditorRegion(i32 MinX, i32 MinY, i32 MinZ, i32 MaxX, i32 MaxY, i32 MaxZ) {
+    public readonly EditorRegion Face(i32 axis, bool upper) => new EditorRegion(
+        axis == 0 && upper ? MaxX : MinX,
+        axis == 1 && upper ? MaxY : MinY,
+        axis == 2 && upper ? MaxZ : MinZ,
+        axis == 0 && !upper ? MinX : MaxX,
+        axis == 1 && !upper ? MinY : MaxY,
+        axis == 2 && !upper ? MinZ : MaxZ);
+}

@@ -28,6 +28,11 @@ use yog_api::sync::{LazyLock, Mutex};
 use yog_api::Schema;
 use yog_api::yog_ids::{game, gamemode, id, ns};
 use yog_api::{BlockPos, EventPhase, Registry};
+use yog_script_native::{YsEditorRegion, YsEditorRoom};
+
+#[cfg(test)]
+#[path = "Editor/Tests/geometry_tests.rs"]
+mod geometry_tests;
 
 use crate::board;
 use crate::cables::{self, RedstonePort};
@@ -167,45 +172,42 @@ fn clear_entities(origin_x: i32, origin_z: i32, size: i32) {
     }
 }
 
-/// The cube's corners (inside the shell).
-fn interior(origin_x: i32, origin_z: i32, size: i32) -> (BlockPos, BlockPos) {
+/// Constructs the authored geometry without touching the world API.
+fn room(origin_x: i32, origin_z: i32, size: i32) -> YsEditorRoom {
+    YsEditorRoom::new(origin_x, EDITOR_Y, origin_z, size)
+}
+
+/// Adapt the authored integer region to the world's native block positions.
+fn positions(region: YsEditorRegion) -> (BlockPos, BlockPos) {
     (
         BlockPos {
-            x: origin_x,
-            y: EDITOR_Y,
-            z: origin_z,
+            x: region.ys_MinX(),
+            y: region.ys_MinY(),
+            z: region.ys_MinZ(),
         },
         BlockPos {
-            x: origin_x + size - 1,
-            y: EDITOR_Y + size - 1,
-            z: origin_z + size - 1,
+            x: region.ys_MaxX(),
+            y: region.ys_MaxY(),
+            z: region.ys_MaxZ(),
         },
     )
 }
 
-/// The six faces of the shell around the cube `lo`..`hi` — 6 × 258²
-/// blocks rather than 258³.
-fn shell(lo: BlockPos, hi: BlockPos) -> [(BlockPos, BlockPos); 6] {
-    let (x0, y0, z0, x1, y1, z1) = (lo.x - 1, lo.y - 1, lo.z - 1, hi.x + 1, hi.y + 1, hi.z + 1);
-    let at = |x, y, z| BlockPos { x, y, z };
-    [
-        (at(x0, y0, z0), at(x1, y0, z1)),
-        (at(x0, y1, z0), at(x1, y1, z1)),
-        (at(x0, y0, z0), at(x0, y1, z1)),
-        (at(x1, y0, z0), at(x1, y1, z1)),
-        (at(x0, y0, z0), at(x1, y1, z0)),
-        (at(x0, y0, z1), at(x1, y1, z1)),
-    ]
+/// The cube's corners (inside the shell).
+fn interior(origin_x: i32, origin_z: i32, size: i32) -> (BlockPos, BlockPos) {
+    positions(room(origin_x, origin_z, size).ys_Bounds(0))
 }
 
-/// The shell past the barriers: one block further out than [`shell`].
-fn skin(lo: BlockPos, hi: BlockPos) -> [(BlockPos, BlockPos); 6] {
-    let grow = |p: BlockPos, d: i32| BlockPos {
-        x: p.x + d,
-        y: p.y + d,
-        z: p.z + d,
-    };
-    shell(grow(lo, -1), grow(hi, 1))
+/// Preserve the world's write order: floor, ceiling, west, east, north, south.
+fn faces(region: YsEditorRegion) -> [(BlockPos, BlockPos); 6] {
+    [
+        positions(region.ys_Face(1, false)),
+        positions(region.ys_Face(1, true)),
+        positions(region.ys_Face(0, false)),
+        positions(region.ys_Face(0, true)),
+        positions(region.ys_Face(2, false)),
+        positions(region.ys_Face(2, true)),
+    ]
 }
 
 /// Paints one face of the skin: wool, a grid line every [`GRID_EVERY`]
@@ -247,11 +249,12 @@ fn paint_face((from, to): (BlockPos, BlockPos), lo: BlockPos) {
 /// Wraps the lane's cube in its barrier shell and the skin that shows it,
 /// and empties it.
 fn build_room(origin_x: i32, origin_z: i32, size: i32) {
-    let (lo, hi) = interior(origin_x, origin_z, size);
-    for (from, to) in shell(lo, hi) {
+    let room = room(origin_x, origin_z, size);
+    let (lo, hi) = positions(room.ys_Bounds(0));
+    for (from, to) in faces(room.ys_Bounds(1)) {
         yog_api::event::world::fill_region(DIMENSION_ID, from, to, WALL);
     }
-    for face in skin(lo, hi) {
+    for face in faces(room.ys_Bounds(2)) {
         paint_face(face, lo);
     }
     // What a previous design left inside.
@@ -554,12 +557,16 @@ fn finish(player_name: &str, session: EditorSession) -> String {
 
 /// Removes a field: what's in it, and its shell.
 fn remove_room(origin_x: i32, origin_z: i32, size: i32) {
-    let (lo, hi) = interior(origin_x, origin_z, size);
+    let room = room(origin_x, origin_z, size);
+    let (lo, hi) = positions(room.ys_Bounds(0));
     for yog_api::PlacedBlock { pos, .. } in yog_api::event::world::scan_region(DIMENSION_ID, lo, hi)
     {
         yog_api::event::block::set_state(DIMENSION_ID, pos, game::AIR);
     }
-    for (from, to) in shell(lo, hi).into_iter().chain(skin(lo, hi)) {
+    for (from, to) in faces(room.ys_Bounds(1))
+        .into_iter()
+        .chain(faces(room.ys_Bounds(2)))
+    {
         yog_api::event::world::fill_region(DIMENSION_ID, from, to, game::AIR);
     }
     board::forget_in(DIMENSION_ID, lo, hi);

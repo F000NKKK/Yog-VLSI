@@ -1,0 +1,9 @@
+// A player's editable cube. Margin zero is its interior, one its barrier
+// shell and two the visible skin. Positive bounds remain inclusive.
+public record EditorRoom(i32 OriginX, i32 OriginY, i32 OriginZ, i32 Size) {
+    public readonly EditorRegion Bounds(i32 margin) => new EditorRegion(
+        OriginX - margin, OriginY - margin, OriginZ - margin,
+        OriginX + Size - 1 + margin,
+        OriginY + Size - 1 + margin,
+        OriginZ + Size - 1 + margin);
+}
