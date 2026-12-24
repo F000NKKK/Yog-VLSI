@@ -141,3 +141,73 @@ fn compare_face_lighting() {
         old[4] / new[4]
     );
 }
+
+#[test]
+#[ignore = "local complete small-face frame timing, not a CI assertion"]
+fn compare_many_tiny_face_frames() {
+    use super::{Draw, Op, mode, render};
+    use std::{
+        hash::{DefaultHasher, Hash, Hasher},
+        hint::black_box,
+        time::Instant,
+    };
+
+    // 3072 vertices and indices are inside the GPU's existing 4096-slot buffers.
+    // Small, front-facing triangles make lighting significant relative to fill.
+    let mut random = 0x8B47EA21u32;
+    let mut next = || {
+        random ^= random << 13;
+        random ^= random >> 17;
+        random ^= random << 5;
+        (random % 61) as i16 - 30
+    };
+    let mut vertices = Vec::new();
+    for _ in 0..1024 {
+        let (x, y, z) = (next(), next(), next() / 4);
+        vertices.extend([[x, y, z], [x + 2, y, z], [x, y + 2, z]]);
+    }
+    let indices: Vec<u16> = (0..3072).collect();
+    for size in [64u16, 256] {
+        let ops = vec![
+            Op::Clear {
+                color: 0,
+                width: size,
+                height: size,
+            },
+            Op::Draw(Draw {
+                mode: mode::FACES,
+                color: 0xC7,
+                turn: [0, 0, 0],
+                spin: [0, 0, 0],
+                scale: 16,
+                vertices: vertices.clone(),
+                indices: indices.clone(),
+            }),
+        ];
+        let frame = render(&ops, 0.0);
+        assert!(
+            frame
+                .2
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|pixel| *pixel != [0, 0, 0, 255])
+        );
+        let mut digest = DefaultHasher::new();
+        frame.hash(&mut digest);
+        let mut samples = Vec::new();
+        for _ in 0..9 {
+            let start = Instant::now();
+            for _ in 0..128 {
+                black_box(render(black_box(&ops), 0.0));
+            }
+            samples.push(start.elapsed().as_secs_f64() * 1e6 / 128.0);
+        }
+        samples.sort_by(f64::total_cmp);
+        println!(
+            "{size}x{size}, 1024 faces: {:.3} us/frame, digest {:016x}",
+            samples[4],
+            digest.finish()
+        );
+    }
+}
