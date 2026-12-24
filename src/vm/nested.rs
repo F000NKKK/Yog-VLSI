@@ -1,7 +1,7 @@
 //! Nested ALUs: a board of chips inside a cell, run as part of the
 //! circuit around it.
 
-use super::{CellMap, FACES, FastMap, FastSet, PortMode, RedstoneVM};
+use super::{CellMap, FastMap, FastSet, PortMode, RedstoneVM, FACES};
 use std::collections::HashMap;
 use yog_api::Schema;
 

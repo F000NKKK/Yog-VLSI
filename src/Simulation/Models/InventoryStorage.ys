@@ -14,10 +14,14 @@ public sealed class InventoryStorage {
     // The packed import is only a detached transport. All mutations use
     // owned columns, with reciprocal chest neighbors resolved at import.
     public bool Initialize(in BoardGeometry geometry, in i32[] codes, in i32[] capacities, in i32[] slots) {
-        if (slots.Length % 2 != 0 || capacities.Length > 65536) { return false; }
+        if (slots.Length % 2 != 0 || capacities.Length > 65536) {
+            return false;
+        }
         let total = slots.Length / 2;
         let mut layout = new InventoryLayout();
-        if (!layout.Initialize(in geometry, in codes, total)) { return false; }
+        if (!layout.Initialize(in geometry, in codes, total)) {
+            return false;
+        }
         let mut capacity = new i32[capacities.Length];
         for (let mut i = 0; i < capacities.Length; i += 1) {
             if (capacities[i] < 1 || capacities[i] > 255) { return false; }

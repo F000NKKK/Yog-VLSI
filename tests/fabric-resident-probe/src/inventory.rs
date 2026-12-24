@@ -1,5 +1,5 @@
 //! Exact native checkpoint oracle across the actual JNI bus.
-use super::{Session, inventory_fixture::*};
+use super::{inventory_fixture::*, Session};
 
 fn step(session: &Session, changes: &[i32], reply: &[i32], frame: &[i32]) -> bool {
     session.advance(changes.to_vec(), 8).as_deref() == Some(reply)

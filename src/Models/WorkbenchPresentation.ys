@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+
 
 // Order follows the resource catalog supplied by the native workbench.
 public record WorkbenchPresentation(bool Valid, List<WorkbenchMaterialView> Materials, bool CanFabricate);

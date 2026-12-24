@@ -9,20 +9,26 @@ public sealed class ItemTransferSystem {
 
     public bool Initialize(in BoardGeometry geometry, in i32[] codes, in i32[] capacities, in i32[] slots, i64 randomState) {
         let mut storage = new InventoryStorage();
-        if (!storage.Initialize(in geometry, in codes, in capacities, in slots)) { return false; }
-        this._storage = move storage; this._randomState = randomState;
+        if (!storage.Initialize(in geometry, in codes, in capacities, in slots)) {
+            return false;
+        }
+        this._storage = move storage;
+        this._randomState = randomState;
         this.BindRoles(in codes);
         return true;
     }
 
     public bool Rebind(in BoardGeometry geometry, in i32[] codes) {
-        if (!this._storage.Rebind(in geometry, in codes)) { return false; }
+        if (!this._storage.Rebind(in geometry, in codes)) {
+            return false;
+        }
         this.BindRoles(in codes);
         return true;
     }
 
     private void BindRoles(in i32[] codes) {
-        let mut count = 0; let mut comparatorCount = 0;
+        let mut count = 0;
+        let mut comparatorCount = 0;
         for (let mut rank = 0; rank < codes.Length; rank += 1) {
             let kind = BlockCode.Kind(codes[rank]);
             if (kind == BlockCode.Hopper || kind == BlockCode.Dropper) { count += 1; }

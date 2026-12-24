@@ -22,10 +22,18 @@ public sealed class MaterialBalance(decimal stored, decimal cost, decimal basis)
         if (whole < 10 && tenth > 0) {
             return whole.ToString() + "." + tenth.ToString();
         }
-        if (whole >= 1000000000000) { return this.Compact(whole, 1000000000000, "t"); }
-        if (whole >= 1000000000) { return this.Compact(whole, 1000000000, "b"); }
-        if (whole >= 1000000) { return this.Compact(whole, 1000000, "m"); }
-        if (whole >= 1000) { return this.Compact(whole, 1000, "k"); }
+        if (whole >= 1000000000000) {
+            return this.Compact(whole, 1000000000000, "t");
+        }
+        if (whole >= 1000000000) {
+            return this.Compact(whole, 1000000000, "b");
+        }
+        if (whole >= 1000000) {
+            return this.Compact(whole, 1000000, "m");
+        }
+        if (whole >= 1000) {
+            return this.Compact(whole, 1000, "k");
+        }
         return whole.ToString();
     }
 

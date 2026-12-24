@@ -17,12 +17,20 @@ public sealed class InventoryCheckpoint {
         let capacities = inventory.CapacityCount();
         let slots = inventory.TotalSlots();
         let length = 9i64 + (i64)count * 9 + capacities + (i64)slots * 2;
-        if (length > 2147483647i64) { return new i32[0]; }
+        if (length > 2147483647i64) {
+            return new i32[0];
+        }
         let mut frame = new i32[(i32)length];
-        frame[0] = 1; frame[1] = quiet ? 1 : 0; frame[2] = hasTicked ? 1 : 0; frame[3] = board.Size();
-        frame[4] = count; frame[5] = capacities; frame[6] = slots;
+        frame[0] = 1;
+        frame[1] = quiet ? 1 : 0;
+        frame[2] = hasTicked ? 1 : 0;
+        frame[3] = board.Size();
+        frame[4] = count;
+        frame[5] = capacities;
+        frame[6] = slots;
         let rng = (u64)inventory.RandomState();
-        frame[7] = (i32)rng; frame[8] = (i32)(rng >> 32);
+        frame[7] = (i32)rng;
+        frame[8] = (i32)(rng >> 32);
         for (let mut i = 0; i < count; i += 1) {
             let at = 9 + i * 9;
             frame[at] = board.Index(i);

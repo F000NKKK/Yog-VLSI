@@ -29,7 +29,9 @@ public sealed class NestedAluSystem {
     // Kind 0 is an analog face; kind 1 a u16 digital channel; kind 2
     // is an ALU-local child ordinal and its ordered input/output port.
     public bool Initialize(in CellBoard board, in i32[] alus, in i32[] routes, in i32[] children) {
-        if (routes.Length % 7 != 0 || !this.BindAlus(in board, in alus) || !this.BindChildren(in alus, in children)) { return false; }
+        if (routes.Length % 7 != 0 || !this.BindAlus(in board, in alus) || !this.BindChildren(in alus, in children)) {
+            return false;
+        }
         let count = routes.Length / 7;
         this._channels = new DigitalBusChannels(count, alus.Length);
         this._topology.Build(in board.Geometry, in board.Columns.Codes);

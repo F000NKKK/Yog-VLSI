@@ -18,7 +18,9 @@ public sealed class NestedChipInstance {
     // outputs, hasTicked, quiet, indices, eight cell words each, port IDs.
     // The owner handles grouping; return the next offset on success.
     public i32 Import(in i32[] frame, i32 offset) {
-        if (offset < 0 || offset > frame.Length - 8) { return -1; }
+        if (offset < 0 || offset > frame.Length - 8) {
+            return -1;
+        }
         let budget = frame[offset + 1]; let size = frame[offset + 2];
         let count = frame[offset + 3]; let inputCount = frame[offset + 4]; let outputCount = frame[offset + 5];
         let ticked = frame[offset + 6]; let quiet = frame[offset + 7];

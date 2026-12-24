@@ -2,7 +2,9 @@
 public class WireTopologyFixture {
     public static i32[] BuildTopology(in BoardGeometry geometry, in CellElectrical electrical) {
         let mut topology = new WireTopology();
-        if (!topology.Build(in geometry, in electrical)) { return new i32[0]; }
+        if (!topology.Build(in geometry, in electrical)) {
+            return new i32[0];
+        }
         let count = topology.Count();
         let edges = topology.EdgeCount();
         let mut packed = new i32[count * 2 + edges + 3];

@@ -52,14 +52,12 @@ fn connect(b: &mut Board, from: Pin, to: Pin) -> Result<(), String> {
 #[test]
 fn wires_run_from_sources_to_sinks() {
     let mut b = board();
-    assert!(
-        connect(
-            &mut b,
-            Pin::new(Node::Chip(0), "Q"),
-            Pin::new(Node::Chip(1), "D")
-        )
-        .is_ok()
-    );
+    assert!(connect(
+        &mut b,
+        Pin::new(Node::Chip(0), "Q"),
+        Pin::new(Node::Chip(1), "D")
+    )
+    .is_ok());
     assert!(
         connect(
             &mut b,
@@ -125,14 +123,12 @@ fn a_side_is_an_input_or_an_output() {
     )
     .unwrap();
     assert_eq!(b.saved.wires.len(), 1, "In:N went dark");
-    assert!(
-        connect(
-            &mut b,
-            Pin::new(Node::In, "N"),
-            Pin::new(Node::Chip(1), "D")
-        )
-        .is_err()
-    );
+    assert!(connect(
+        &mut b,
+        Pin::new(Node::In, "N"),
+        Pin::new(Node::Chip(1), "D")
+    )
+    .is_err());
 }
 
 #[test]
@@ -141,14 +137,12 @@ fn chips_past_the_tier_limit_sleep() {
     let max = b.saved.tier.max_chips() as u8;
     let (_, c) = chip(max, &[("Z", PortMode::Output)]);
     b.chips[max as usize] = Some(c);
-    assert!(
-        connect(
-            &mut b,
-            Pin::new(Node::Chip(max), "Z"),
-            Pin::new(Node::Chip(0), "A")
-        )
-        .is_err()
-    );
+    assert!(connect(
+        &mut b,
+        Pin::new(Node::Chip(max), "Z"),
+        Pin::new(Node::Chip(0), "A")
+    )
+    .is_err());
 }
 
 #[test]
@@ -185,12 +179,11 @@ fn a_bus_has_as_many_channels_as_the_tier_sees_each_both_ways() {
         y: 0,
         z: 0,
     };
-    assert!(
-        b.apply(Request::Connect {
+    assert!(b
+        .apply(Request::Connect {
             alu,
             from: Pin::new(Node::In, "N"),
             to: ch("5")
         })
-        .is_ok()
-    );
+        .is_ok());
 }

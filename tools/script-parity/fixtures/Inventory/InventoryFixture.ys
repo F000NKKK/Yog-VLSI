@@ -7,8 +7,12 @@ public sealed class InventoryFixture {
 
     public bool Initialize(i32 size, in i32[] indices, in i32[] codes, in i32[] capacities, in i32[] slots, i64 randomState) {
         let mut geometry = new BoardGeometry();
-        if (!geometry.Replace(size, in indices)) { return false; }
-        if (!this._system.Initialize(in geometry, in codes, in capacities, in slots, randomState)) { return false; }
+        if (!geometry.Replace(size, in indices)) {
+            return false;
+        }
+        if (!this._system.Initialize(in geometry, in codes, in capacities, in slots, randomState)) {
+            return false;
+        }
         let mut ownedCodes = new i32[codes.Length];
         for (let mut i = 0; i < ownedCodes.Length; i += 1) { ownedCodes[i] = codes[i]; }
         this._geometry = move geometry; this._codes = move ownedCodes; this._timers = new i32[codes.Length];

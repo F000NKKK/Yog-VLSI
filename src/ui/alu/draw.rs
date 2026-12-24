@@ -6,11 +6,11 @@ use std::collections::{HashMap, HashSet};
 use yog_api::gfx_draw2d::{Draw2D, TextStyle};
 use yog_api::ui::{Color, Rect, Vec2};
 
-use super::layout::{NodeAt, PinAt, layout};
+use super::layout::{layout, NodeAt, PinAt};
 use super::{
-    BG, BORDER, Camera, Drag, EDGE, GRID, GRID_STEP, GRIP, Graph, HEAD_BUS, HEAD_CHIP, HEAD_IN,
-    HEAD_OUT, HEAD_SLEEPING, LABEL_INSET, MIN_GRID_PX, NODE, PIN_IN, PIN_OUT, PIN_RIM, SHADOW,
-    TEXT, TEXT_DIM, TEXT_H, WIRE_GLOW, WIRE_NEW, level_color, shade,
+    level_color, shade, Camera, Drag, Graph, BG, BORDER, EDGE, GRID, GRID_STEP, GRIP, HEAD_BUS,
+    HEAD_CHIP, HEAD_IN, HEAD_OUT, HEAD_SLEEPING, LABEL_INSET, MIN_GRID_PX, NODE, PIN_IN, PIN_OUT,
+    PIN_RIM, SHADOW, TEXT, TEXT_DIM, TEXT_H, WIRE_GLOW, WIRE_NEW,
 };
 use crate::board::{BoardView, Node, Pin, Wire};
 use crate::res::Strings;

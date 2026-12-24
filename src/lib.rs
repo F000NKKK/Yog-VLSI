@@ -22,7 +22,7 @@ yog_api::resources!();
 // `crate::content` — ids and definitions of content/ blocks and items.
 yog_api::content!();
 
-use yog_api::{Mod, Registry, YogDimensionDef, YogDimensionTypeDef, info};
+use yog_api::{info, Mod, Registry, YogDimensionDef, YogDimensionTypeDef};
 
 pub struct YogVlsi;
 

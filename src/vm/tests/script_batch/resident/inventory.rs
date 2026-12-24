@@ -308,14 +308,12 @@ fn mode_epoch_and_open_loss(transport: &LocalTransport) {
     static_owner.close();
     motion.close();
     transport.borrow_mut().discard_next = true;
-    assert!(
-        Owner::open_inventory_for(
-            transport.clone(),
-            probe_board(),
-            "inventory-open-loss".into()
-        )
-        .is_none()
-    );
+    assert!(Owner::open_inventory_for(
+        transport.clone(),
+        probe_board(),
+        "inventory-open-loss".into()
+    )
+    .is_none());
     let mut reopened = Owner::open_inventory_for(
         transport.clone(),
         probe_board(),

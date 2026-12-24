@@ -1,7 +1,7 @@
 //! What the mod keeps with the world, by key in its world store
 //! (`yog_api::storage`): read as the server starts, written as the world is saved.
 
-use yog_api::{Schema, storage};
+use yog_api::{storage, Schema};
 
 /// What's kept at `key`; its default with nothing kept (or no world open).
 pub fn load<T: Schema + Default>(key: &str) -> T {

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::time::Instant;
 
-use super::super::{MAX_POWER, RedstoneVM};
+use super::super::{RedstoneVM, MAX_POWER};
 use super::checkpoint::{input_ports, inventory_checkpoint, native_advance, output_ports};
 use super::inputs::PendingInputs;
 use super::journal::Journal;

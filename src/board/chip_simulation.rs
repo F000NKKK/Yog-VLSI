@@ -1,9 +1,9 @@
 //! Root installed-chip dispatch. Nested and compiled circuits keep ChipSim.
 use crate::compile::ChipSim;
-use crate::vm::RedstoneVM;
 use crate::vm::resident::{
-    GameBus, ResidentChip, supports_installed, transport::InventoryTransport,
+    supports_installed, transport::InventoryTransport, GameBus, ResidentChip,
 };
+use crate::vm::RedstoneVM;
 use std::ffi::OsStr;
 use std::time::Instant;
 

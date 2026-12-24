@@ -8,9 +8,13 @@ public sealed class CellBoard {
 
     public bool Initialize(i32 size, in i32[] indices, in i32[] state) {
         let mut geometry = new BoardGeometry();
-        if (!geometry.Replace(size, in indices)) { return false; }
+        if (!geometry.Replace(size, in indices)) {
+            return false;
+        }
         let mut columns = new CellColumns(indices.Length);
-        if (!columns.Import(in state)) { return false; }
+        if (!columns.Import(in state)) {
+            return false;
+        }
         this.Geometry = move geometry;
         this.Columns = move columns;
         this._size = size;
@@ -34,14 +38,22 @@ public sealed class CellBoard {
 
     public readonly CellState At(i32 index) {
         let edit = this._changes.Find(index);
-        if (edit < this._changes.Count() && this._changes.At(edit).Index == index) { return this._changes.At(edit).State; }
+        if (edit < this._changes.Count() && this._changes.At(edit).Index == index) {
+            return this._changes.At(edit).State;
+        }
         let rank = this.Geometry.Rank(index);
-        if (rank < 0) { return new CellState(BlockCode.Air, 0, 0, 0, 0, 0, 0, 0); }
+        if (rank < 0) {
+            return new CellState(BlockCode.Air, 0, 0, 0, 0, 0, 0, 0);
+        }
         return this.Columns.At(rank);
     }
 
-    public void Stage(i32 index, CellState state) { this._changes.Set(index, move state); }
-    public void Discard() { this._changes.Clear(); }
+    public void Stage(i32 index, CellState state) {
+        this._changes.Set(index, move state);
+    }
+    public void Discard() {
+        this._changes.Clear();
+    }
 
     // Merge the small sorted write set with the sorted active ranks. No
     // per-cell object allocation and exactly one topology rebuild per commit.
@@ -49,13 +61,23 @@ public sealed class CellBoard {
         let mut count = this.Count();
         for (let mut e = 0; e < this._changes.Count(); e += 1) {
             let change = this._changes.At(e);
-            if (!this.Contains(change.Index)) { this.Discard(); return false; }
+            if (!this.Contains(change.Index)) {
+                this.Discard();
+                return false;
+            }
             let existed = this.Geometry.Rank(change.Index) >= 0;
             let present = change.State.Code != BlockCode.Air;
-            if (existed && !present) { count -= 1; }
-            if (!existed && present) { count += 1; }
+            if (existed && !present) {
+                count -= 1;
+            }
+            if (!existed && present) {
+                count += 1;
+            }
         }
-        if (count < 0 || count > 2147483647 / 14) { this.Discard(); return false; }
+        if (count < 0 || count > 2147483647 / 14) {
+            this.Discard();
+            return false;
+        }
         let mut indices = new i32[count];
         let mut columns = new CellColumns(count);
         let mut old = 0;

@@ -60,17 +60,25 @@ public class RedstoneWorkspace {
     }
 
     private readonly bool SupportsMotion(i32 code) {
-        if (Supports(code)) { return true; }
+        if (Supports(code)) {
+            return true;
+        }
         let kind = BlockCode.Kind(code);
-        if (BlockCode.Face(code) > FaceDirection.Down || code / 256 % 16 > FaceDirection.Down) { return false; }
+        if (BlockCode.Face(code) > FaceDirection.Down || code / 256 % 16 > FaceDirection.Down) {
+            return false;
+        }
         return code > 0 && ((kind == BlockCode.Piston && code < 16384) || (kind == BlockCode.PistonHead && code < 8192));
     }
 
     private bool InitializeBoard(i32 size, in i32[] indices, in i32[] state, bool motion) {
         let count = indices.Length;
-        if (count > 2147483647 / 14 || state.Length != count * 8) { return false; }
+        if (count > 2147483647 / 14 || state.Length != count * 8) {
+            return false;
+        }
         let mut board = new CellBoard();
-        if (!board.Initialize(size, in indices, in state)) { return false; }
+        if (!board.Initialize(size, in indices, in state)) {
+            return false;
+        }
         for (let mut i = 0; i < count; i += 1) {
             let code = board.Columns.Codes[i];
             if (motion ? !this.SupportsMotion(code) : !Supports(code)) { return false; }

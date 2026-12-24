@@ -74,13 +74,11 @@ fn exercise(transport: &LocalTransport, a: &mut LocalOwner, b: &mut LocalOwner) 
     }
     assert!(a.checkpoint());
     assert!(b.checkpoint());
-    assert!(
-        transport
-            .borrow_mut()
-            .advance(&a.session.advance(vec![0, 15, 6, 1], 32))
-            .unwrap()
-            .is_empty()
-    );
+    assert!(transport
+        .borrow_mut()
+        .advance(&a.session.advance(vec![0, 15, 6, 1], 32))
+        .unwrap()
+        .is_empty());
     assert_eq!(a.advance(&[], 0), native_advance(&mut native_a, &[], 0));
     native_a
 }
@@ -114,13 +112,11 @@ fn close_and_lost_open(transport: &LocalTransport, b: &mut LocalOwner) -> LocalO
     b.close();
     let mut c = Owner::open_for(transport.clone(), board(), stale.owner.clone()).unwrap();
     assert!(!transport.borrow_mut().close(&stale.close()).unwrap());
-    assert!(
-        transport
-            .borrow_mut()
-            .snapshot(&stale.request())
-            .unwrap()
-            .is_empty()
-    );
+    assert!(transport
+        .borrow_mut()
+        .snapshot(&stale.request())
+        .unwrap()
+        .is_empty());
     assert!(c.checkpoint());
 
     // A lost successful open response must not strand the owner. Cleanup
@@ -131,13 +127,11 @@ fn close_and_lost_open(transport: &LocalTransport, b: &mut LocalOwner) -> LocalO
     let d = Owner::open_for(transport.clone(), board(), owner).unwrap();
     let dropped = d.session.clone();
     drop(d);
-    assert!(
-        transport
-            .borrow_mut()
-            .snapshot(&dropped.request())
-            .unwrap()
-            .is_empty()
-    );
+    assert!(transport
+        .borrow_mut()
+        .snapshot(&dropped.request())
+        .unwrap()
+        .is_empty());
     c
 }
 
@@ -149,13 +143,11 @@ fn reload_and_drop(transport: &LocalTransport, c: &mut LocalOwner) {
         native_advance(&mut native, &[0, 11], 2)
     );
     transport.borrow_mut().reload();
-    assert!(
-        transport
-            .borrow_mut()
-            .snapshot(&stale.request())
-            .unwrap()
-            .is_empty()
-    );
+    assert!(transport
+        .borrow_mut()
+        .snapshot(&stale.request())
+        .unwrap()
+        .is_empty());
     assert_eq!(
         c.advance(&[0, 0], 1),
         native_advance(&mut native, &[0, 0], 1)
@@ -166,22 +158,18 @@ fn reload_and_drop(transport: &LocalTransport, c: &mut LocalOwner) {
     assert!(!transport.borrow_mut().close(&stale.close()).unwrap());
     let mut wrong_epoch = replacement.session.clone();
     wrong_epoch.epoch = stale.epoch;
-    assert!(
-        transport
-            .borrow_mut()
-            .snapshot(&wrong_epoch.request())
-            .unwrap()
-            .is_empty()
-    );
+    assert!(transport
+        .borrow_mut()
+        .snapshot(&wrong_epoch.request())
+        .unwrap()
+        .is_empty());
     assert!(replacement.checkpoint());
     replacement.close();
-    assert!(
-        transport
-            .borrow_mut()
-            .snapshot(&replacement.session.request())
-            .unwrap()
-            .is_empty()
-    );
+    assert!(transport
+        .borrow_mut()
+        .snapshot(&replacement.session.request())
+        .unwrap()
+        .is_empty());
 }
 
 #[test]

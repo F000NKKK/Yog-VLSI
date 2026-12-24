@@ -9,17 +9,29 @@ public sealed class RepeaterRule {
     public void Evaluate(i32 oldPower, i32 oldTimer, i32 configuredDelay, bool input, bool locked) {
         this._power = oldPower;
         this._timer = locked ? 0 : oldTimer;
-        if (locked) { return; }
+        if (locked) {
+            return;
+        }
         let delay = Math.Max(1, configuredDelay);
         let on = oldPower > 0;
-        if (this._timer == 0 && input != on) { this._timer = delay; }
-        if (this._timer == 0) { return; }
+        if (this._timer == 0 && input != on) {
+            this._timer = delay;
+        }
+        if (this._timer == 0) {
+            return;
+        }
         this._timer -= 1;
-        if (this._timer > 0) { return; }
-        if (on && !input) { this._power = 0; }
+        if (this._timer > 0) {
+            return;
+        }
+        if (on && !input) {
+            this._power = 0;
+        }
         else if (!on) {
             this._power = 15;
-            if (!input) { this._timer = delay; }
+            if (!input) {
+                this._timer = delay;
+            }
         }
     }
 }
