@@ -125,8 +125,8 @@ public class RedstoneWorkspace {
         return true;
     }
 
-    // Internal direct nested route. Resident checkpoint/advance remain
-    // unavailable until the complete recursive state can be restored.
+    // Fixed nested topology. Native Installed selection remains separately
+    // gated until the authoritative native journal and transport agree.
     public bool InitializeNestedWires(i32 size, in i32[] indices, in i32[] state, in i32[] alus, in i32[] routes) {
         let children = new i32[0];
         return this.InitializeNestedChips(size, in indices, in state, in alus, in routes, in children);
@@ -455,6 +455,17 @@ public class RedstoneWorkspace {
     public i32[] AdvanceMotion(in i32[] updates, i32 budget) {
         if (this._motion == null || this._inventory != null || budget < 0 || !this.ApplyPortInputs(in updates)) { return new i32[0]; }
         let status = this.SettleMotionBudget(budget);
+        return this.Project(in status);
+    }
+
+    public i32[] AdvanceNested(in i32[] updates, i32 budget, bool newTick) {
+        if (!this._ready || this._nested == null || budget < 0 || !this.ApplyPortInputs(in updates)) {
+            return new i32[0];
+        }
+        // Validate the entire input batch before resetting any child budget.
+        // Reset and input changes are independent, and neither runs a step.
+        if (newTick) { this.NewNestedTick(); }
+        let status = this.SettleNestedBudget(budget);
         return this.Project(in status);
     }
 

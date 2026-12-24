@@ -47,6 +47,21 @@ public class ResidentSimulationService {
     public static i32[] SnapshotInventory(string owner, string token, string epoch) =>
     _sessions.SnapshotInventory(owner, token, epoch);
 
+    // Fixed nested topology and its complete recursive checkpoint. NewTick
+    // is part of the batch, since each child owns a separate server-tick budget.
+    [Provide("yog-vlsi:resident_nested_open")]
+    public static string OpenNested(string owner, string token, i32 size, i32[] indices,
+        i32[] state, i32[] alus, i32[] routes, i32[] children, i32[] checkpoint) =>
+    _sessions.OpenNested(owner, token, size, in indices, in state, in alus, in routes, in children, in checkpoint);
+
+    [Provide("yog-vlsi:resident_nested_advance")]
+    public static i32[] AdvanceNested(string owner, string token, string epoch, i32[] updates, i32 budget, bool newTick) =>
+    _sessions.AdvanceNested(owner, token, epoch, in updates, budget, newTick);
+
+    [Provide("yog-vlsi:resident_nested_snapshot")]
+    public static i32[] SnapshotNested(string owner, string token, string epoch) =>
+    _sessions.SnapshotNested(owner, token, epoch);
+
     [Provide("yog-vlsi:resident_close")]
     public static bool Close(string owner, string token) =>
     _sessions.Close(owner, token);

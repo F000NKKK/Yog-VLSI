@@ -15,7 +15,7 @@ pub(crate) struct Process {
     pub discard_next: bool,
     pub corrupt_next_motion_snapshot: bool,
     pub corrupt_next_inventory_snapshot: bool,
-    pub calls: [usize; 12],
+    pub calls: [usize; 15],
 }
 
 impl Process {
@@ -37,7 +37,7 @@ impl Process {
             discard_next: false,
             corrupt_next_motion_snapshot: false,
             corrupt_next_inventory_snapshot: false,
-            calls: [0; 12],
+            calls: [0; 15],
         }
     }
 

@@ -466,3 +466,10 @@ The recursive settle fixture also exercises the internal fixed-topology checkpoi
 a freshly initialized workspace resumes from the live tree every seven batches,
 then continues against the original native oracle. Truncated, trailing, corrupt
 and mismatched-route frames must leave the live checkpoint unchanged.
+
+`run-nested-recursive-local.sh` now also runs the typed generated JVM
+resident transport regression: 60 leases, 3600 native projections,
+240 provider generation replacements and 180 lost replies. A new
+lease restores the last confirmed checkpoint; stale owners and wrong
+modes are rejected without mutating state. The native installed-chip
+backend is still gated.

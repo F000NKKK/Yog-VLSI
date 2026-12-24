@@ -248,3 +248,5 @@ fn three_nested_boards_settle_and_resume_after_a_changed_input() {
         assert_eq!(vm.settle(32), 0);
     }
 }
+
+mod resident;
