@@ -10,8 +10,7 @@ public sealed class TableInputMask {
         if (levels.Length > MaximumInputs) { return false; }
         let mut mask = 0;
         let mut bit = 1;
-        for (let mut index = 0; index < levels.Length; index += 1) {
-            let level = levels[index];
+        foreach (let level in levels) {
             if (level == 15u8) {
                 mask += bit;
             } else if (level != 0u8) {
