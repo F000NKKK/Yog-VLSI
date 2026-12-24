@@ -19,6 +19,7 @@ public sealed class CellBoard {
     }
 
     public readonly i32 Count() => this.Geometry.Count();
+    public readonly i32 Size() => this._size;
     public readonly i32 Index(i32 rank) => this.Geometry.Index(rank);
     public readonly bool Contains(i32 index) => this.Geometry.Contains(index);
     public readonly i32 AdjacentCell(i32 index, i32 face) => this.Geometry.AdjacentCell(index, face);

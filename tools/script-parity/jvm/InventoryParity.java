@@ -5,6 +5,8 @@ import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import vlsi.parity.InventoryFixtureScript.InventoryFixture;
+import vlsi.parity.InventoryStorageScript.InventoryStorage;
+import vlsi.parity.BoardGeometryScript.BoardGeometry;
 
 /** Compare the exact ordered slot, timer and random state after each native mover phase. */
 public final class InventoryParity {
@@ -60,10 +62,31 @@ public final class InventoryParity {
         for (int i = 0; i < timers.length; i++) fixture.SetTimer(i, timers[i]);
     }
 
+    private static void rebind() {
+        var geometry = new BoardGeometry();
+        var storage = new InventoryStorage();
+        int dropper = 22 + 2 * 256;
+        int[] slots = new int[18];
+        slots[1] = 17;
+        if (!geometry.Replace(4, new int[] {0, 3})
+            || !storage.Initialize(geometry, new int[] {1, dropper}, new int[] {64}, slots))
+            throw new AssertionError("initial layout");
+        if (!geometry.Replace(4, new int[] {1, 2, 3})
+            || !storage.Rebind(geometry, new int[] {1, 1, dropper + 4096}))
+            throw new AssertionError("valid shifted/triggered inventory rejected");
+        equal(9, storage.Count(2), "shifted slots");
+        equal(17, storage.Quantity(2, 0), "shifted quantity");
+        if (!geometry.Replace(4, new int[] {1, 2, 4})
+            || storage.Rebind(geometry, new int[] {1, 1, dropper}))
+            throw new AssertionError("moved inventory accepted");
+        equal(17, storage.Quantity(2, 0), "failed layout preserved previous projection");
+    }
+
     public static void main(String[] args) throws Exception {
         ByteBuffer input = ByteBuffer.wrap(Files.readAllBytes(Path.of(args[0]))).order(ByteOrder.LITTLE_ENDIAN);
         equal(0x564e4956, input.getInt(), "magic");
         equal(1, input.getInt(), "version");
+        rebind();
         var fixture = new InventoryFixture();
         int cases = 0, phases = 0;
         long fields = 0;

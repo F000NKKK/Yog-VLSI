@@ -48,11 +48,28 @@ public sealed class PowerReception {
         return strongest;
     }
 
-    public readonly i32 ReceivedPower(i32 rank, in CellElectrical electrical, in BoardGeometry geometry,
+    private readonly i32 ReceivedPower(i32 rank, in CellElectrical electrical, in BoardGeometry geometry,
         in PowerBeforeWire before, in i32[] powers) {
         let mut strongest = 0;
         for (let mut face = 0; face < FaceDirection.Count; face += 1) {
             let power = this.Input(in electrical, in geometry, in before, in powers, rank, face);
+            if (power > strongest) { strongest = power; }
+        }
+        return strongest;
+    }
+
+    // Inventory movers run after piston actions. The native VM reads
+    // current neighbors and their carried cell fields, not a rebuilt
+    // power cache (which is intentionally empty until the next tick).
+    public readonly i32 PublishedReceived(i32 rank, in CellElectrical electrical, in BoardGeometry geometry,
+        in i32[] powers, in i32[] weak, in i32[] points) {
+        let mut strongest = 0;
+        for (let mut face = 0; face < FaceDirection.Count; face += 1) {
+            let neighbor = geometry.Neighbor(rank, face);
+            if (neighbor < 0) { continue; }
+            let opposite = FaceDirection.Opposite(face);
+            let power = electrical.IsWire(neighbor) ? (FaceDirection.Points(points[neighbor], opposite) ? powers[neighbor] : 0)
+                : (electrical.IsSolid(neighbor) ? weak[neighbor] : electrical.WeakAt(neighbor, opposite));
             if (power > strongest) { strongest = power; }
         }
         return strongest;

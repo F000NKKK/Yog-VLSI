@@ -10,6 +10,18 @@ public sealed class ItemTransferSystem {
     public bool Initialize(in BoardGeometry geometry, in i32[] codes, in i32[] capacities, in i32[] slots, i64 randomState) {
         let mut storage = new InventoryStorage();
         if (!storage.Initialize(in geometry, in codes, in capacities, in slots)) { return false; }
+        this._storage = move storage; this._randomState = randomState;
+        this.BindRoles(in codes);
+        return true;
+    }
+
+    public bool Rebind(in BoardGeometry geometry, in i32[] codes) {
+        if (!this._storage.Rebind(in geometry, in codes)) { return false; }
+        this.BindRoles(in codes);
+        return true;
+    }
+
+    private void BindRoles(in i32[] codes) {
         let mut count = 0; let mut comparatorCount = 0;
         for (let mut rank = 0; rank < codes.Length; rank += 1) {
             let kind = BlockCode.Kind(codes[rank]);
@@ -24,9 +36,7 @@ public sealed class ItemTransferSystem {
             if (kind == BlockCode.Hopper || kind == BlockCode.Dropper) { movers[next] = rank; next += 1; }
             if (kind == BlockCode.Comparator) { comparators[comparator] = rank; comparator += 1; }
         }
-        this._storage = move storage; this._movers = move movers;
-        this._comparators = move comparators; this._count = geometry.Count(); this._randomState = randomState;
-        return true;
+        this._movers = move movers; this._comparators = move comparators; this._count = codes.Length;
     }
 
     public readonly i64 RandomState() => this._randomState;
@@ -34,6 +44,21 @@ public sealed class ItemTransferSystem {
     public readonly i32 Item(i32 rank, i32 slot) => this._storage.Item(rank, slot);
     public readonly i32 Quantity(i32 rank, i32 slot) => this._storage.Quantity(rank, slot);
     public readonly i32 Fill(i32 rank) => this._storage.Fill(rank);
+
+    public readonly i32 CapacityCount() => this._storage.CapacityCount();
+    public readonly i32 TotalSlots() => this._storage.TotalSlots();
+    public readonly void WriteCheckpoint(ref i32[] frame, i32 offset) => this._storage.WriteCheckpoint(ref frame, offset);
+
+    // Every reachable dropper has at most one remaining step after the
+    // mover phase. The native timer-skip loop visits it in both role lists,
+    // so do not feed a fabricated multi-step dropper timer to that path.
+    public readonly bool CanSettle(in i32[] codes, in i32[] timers) {
+        for (let mut i = 0; i < this._movers.Length; i += 1) {
+            let rank = this._movers[i];
+            if (BlockCode.Kind(codes[rank]) == BlockCode.Dropper && timers[rank] > 1) { return false; }
+        }
+        return true;
+    }
 
     private bool TransferSlot(i32 from, i32 to, i32 slot) {
         if (to >= 0 && !this._storage.Insert(to, this._storage.Item(from, slot))) { return false; }
@@ -109,12 +134,12 @@ public sealed class ItemTransferSystem {
     }
 
     // The full workspace invokes the same phase after component publication.
-    // Electrical emissions are current, but solid weak power is still the
-    // value calculated earlier in the tick, as in native input_from.
-    public void AdvanceBoard(ref CellBoard board, in CellElectrical electrical, in PowerBeforeWire before, in PowerReception reception) {
+    // Sample current geometry and the published cell columns, including
+    // pre-motion weak/points carried by surviving or moved cells.
+    public void AdvanceBoard(ref CellBoard board, in CellElectrical electrical, in PowerReception reception) {
         for (let mut i = 0; i < this._movers.Length; i += 1) {
             let rank = this._movers[i];
-            let received = reception.ReceivedPower(rank, in electrical, in board.Geometry, in before, in board.Columns.Powers);
+            let received = reception.PublishedReceived(rank, in electrical, in board.Geometry, in board.Columns.Powers, in board.Columns.Weak, in board.Columns.Points);
             board.Columns.Timers[rank] = this.AdvanceMover(rank, board.Columns.Timers[rank], received, in board.Geometry, in board.Columns.Codes);
         }
     }

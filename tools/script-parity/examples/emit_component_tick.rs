@@ -104,6 +104,14 @@ fn main() {
             include_str!("../../../src/Simulation/Systems/PistonMovementPlanner.ys"),
         ),
         (
+            "InventoryCheckpoint.ys",
+            include_str!("../../../src/Simulation/Models/InventoryCheckpoint.ys"),
+        ),
+        (
+            "InventoryLayout.ys",
+            include_str!("../../../src/Simulation/Models/InventoryLayout.ys"),
+        ),
+        (
             "InventoryStorage.ys",
             include_str!("../../../src/Simulation/Models/InventoryStorage.ys"),
         ),

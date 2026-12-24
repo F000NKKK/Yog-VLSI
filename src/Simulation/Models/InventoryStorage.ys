@@ -1,56 +1,28 @@
 // Dense slots in board-rank order; the item dictionary supplies native
 // stack capacities once. Empty slots keep their original item ID.
 public sealed class InventoryStorage {
-    private i32[] _offsets = new i32[0];
-    private i32[] _partners = new i32[0];
+    private InventoryLayout _layout = new InventoryLayout();
     private i32[] _items = new i32[0];
     private i32[] _counts = new i32[0];
     private i32[] _capacities = new i32[0];
 
-    public readonly i32 Count(i32 rank) => this._offsets[rank + 1] - this._offsets[rank];
-    public readonly i32 Item(i32 rank, i32 slot) => this._items[this._offsets[rank] + slot];
-    public readonly i32 Quantity(i32 rank, i32 slot) => this._counts[this._offsets[rank] + slot];
-    public readonly i32 Partner(i32 rank) => this._partners[rank];
-
-    private readonly i32 Slots(i32 code) {
-        let kind = BlockCode.Kind(code);
-        if (kind == BlockCode.Container) { return code / 256 % 256; }
-        if (kind == BlockCode.Hopper) { return 5; }
-        if (kind == BlockCode.Dropper) { return 9; }
-        return 0;
-    }
-
-    private readonly i32 PairedRank(i32 rank, in BoardGeometry geometry, in i32[] codes) {
-        let code = codes[rank];
-        if (BlockCode.Kind(code) != BlockCode.Container) { return -1; }
-        let face = code / 131072 % 8;
-        if (face >= FaceDirection.Count) { return -1; }
-        let other = geometry.Neighbor(rank, face);
-        if (other < 0 || BlockCode.Kind(codes[other]) != BlockCode.Container
-            || codes[other] / 131072 % 8 != FaceDirection.Opposite(face)) { return -1; }
-        return other;
-    }
+    public readonly i32 Count(i32 rank) => this._layout.End(rank) - this._layout.Start(rank);
+    public readonly i32 Item(i32 rank, i32 slot) => this._items[this._layout.Start(rank) + slot];
+    public readonly i32 Quantity(i32 rank, i32 slot) => this._counts[this._layout.Start(rank) + slot];
+    public readonly i32 Partner(i32 rank) => this._layout.Partner(rank);
 
     // The packed import is only a detached transport. All mutations use
     // owned columns, with reciprocal chest neighbors resolved at import.
     public bool Initialize(in BoardGeometry geometry, in i32[] codes, in i32[] capacities, in i32[] slots) {
-        let count = geometry.Count();
-        if (codes.Length != count || count == 2147483647 || slots.Length % 2 != 0 || capacities.Length > 65536) { return false; }
-        let mut offsets = new i32[count + 1];
-        let mut partners = new i32[count];
+        if (slots.Length % 2 != 0 || capacities.Length > 65536) { return false; }
+        let total = slots.Length / 2;
+        let mut layout = new InventoryLayout();
+        if (!layout.Initialize(in geometry, in codes, total)) { return false; }
         let mut capacity = new i32[capacities.Length];
         for (let mut i = 0; i < capacities.Length; i += 1) {
             if (capacities[i] < 1 || capacities[i] > 255) { return false; }
             capacity[i] = capacities[i];
         }
-        let total = slots.Length / 2;
-        for (let mut i = 0; i < count; i += 1) {
-            let length = this.Slots(codes[i]);
-            if (length > total - offsets[i]) { return false; }
-            offsets[i + 1] = offsets[i] + length;
-            partners[i] = this.PairedRank(i, in geometry, in codes);
-        }
-        if (offsets[count] != total) { return false; }
         let mut items = new i32[total];
         let mut quantities = new i32[total];
         for (let mut i = 0; i < total; i += 1) {
@@ -60,14 +32,31 @@ public sealed class InventoryStorage {
                 || (quantity > 0 && id >= capacity.Length)) { return false; }
             items[i] = id; quantities[i] = quantity;
         }
-        this._offsets = move offsets; this._partners = move partners;
+        this._layout = move layout;
         this._capacities = move capacity; this._items = move items; this._counts = move quantities;
         return true;
     }
 
+    // Piston movements may shift dense ranks; item arrays stay put.
+    public bool Rebind(in BoardGeometry geometry, in i32[] codes) =>
+        this._layout.Rebind(in geometry, in codes, this._items.Length);
+
+    public readonly i32 CapacityCount() => this._capacities.Length;
+    public readonly i32 TotalSlots() => this._items.Length;
+
+    // Detached transport only; never hand native code mutable references
+    // to the live slot or item dictionary columns.
+    public readonly void WriteCheckpoint(ref i32[] frame, i32 offset) {
+        for (let mut i = 0; i < this._capacities.Length; i += 1) { frame[offset + i] = this._capacities[i]; }
+        let start = offset + this._capacities.Length;
+        for (let mut i = 0; i < this._items.Length; i += 1) {
+            frame[start + i * 2] = this._items[i]; frame[start + i * 2 + 1] = this._counts[i];
+        }
+    }
+
     private i32 FindInsertion(i32 rank, i32 item, bool merge) {
         if (rank < 0) { return -1; }
-        for (let mut i = this._offsets[rank]; i < this._offsets[rank + 1]; i += 1) {
+        for (let mut i = this._layout.Start(rank); i < this._layout.End(rank); i += 1) {
             let quantity = this._counts[i];
             if (merge ? quantity > 0 && this._items[i] == item && quantity < this._capacities[item] : quantity == 0) { return i; }
         }
@@ -75,7 +64,7 @@ public sealed class InventoryStorage {
     }
 
     public bool Insert(i32 rank, i32 item) {
-        let partner = this._partners[rank];
+        let partner = this._layout.Partner(rank);
         let mut slot = this.FindInsertion(rank, item, true);
         if (slot < 0) { slot = this.FindInsertion(partner, item, true); }
         if (slot < 0) { slot = this.FindInsertion(rank, item, false); }
@@ -85,15 +74,15 @@ public sealed class InventoryStorage {
         return true;
     }
 
-    public void Take(i32 rank, i32 slot) { this._counts[this._offsets[rank] + slot] -= 1; }
+    public void Take(i32 rank, i32 slot) { this._counts[this._layout.Start(rank) + slot] -= 1; }
 
     public readonly i32 Fill(i32 rank) {
-        let partner = this._partners[rank];
+        let partner = this._layout.Partner(rank);
         let mut sum = 0.0f32;
         let mut slots = 0;
         // A single f32 accumulation, in native order, across both halves.
         for (let mut cell = rank; cell >= 0; cell = cell == rank ? partner : -1) {
-            for (let mut i = this._offsets[cell]; i < this._offsets[cell + 1]; i += 1) {
+            for (let mut i = this._layout.Start(cell); i < this._layout.End(cell); i += 1) {
                 slots += 1;
                 if (this._counts[i] > 0) { sum += (f32)this._counts[i] / (f32)this._capacities[this._items[i]]; }
             }

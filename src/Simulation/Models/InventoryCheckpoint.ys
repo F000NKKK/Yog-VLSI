@@ -1,0 +1,60 @@
+// Detached, versioned internal full-state frame. It is not the game's
+// persisted board format, nor a substitute for the native request journal.
+public sealed class InventoryCheckpoint {
+    public i32 Size = 0;
+    public bool Quiet = false;
+    public bool HasTicked = false;
+    public i32[] Indices = new i32[0];
+    public i32[] Cells = new i32[0];
+    public i32[] Capacities = new i32[0];
+    public i32[] Slots = new i32[0];
+    public i64 RandomState = 0;
+
+    // [version, quiet, hasTicked, size, cells, capacities, slots, RNG lo,
+    // RNG hi], then (index + 8 fields) per cell, capacities, item/count.
+    public readonly i32[] Capture(in CellBoard board, in ItemTransferSystem inventory, bool quiet, bool hasTicked) {
+        let count = board.Count();
+        let capacities = inventory.CapacityCount();
+        let slots = inventory.TotalSlots();
+        let length = 9i64 + (i64)count * 9 + capacities + (i64)slots * 2;
+        if (length > 2147483647i64) { return new i32[0]; }
+        let mut frame = new i32[(i32)length];
+        frame[0] = 1; frame[1] = quiet ? 1 : 0; frame[2] = hasTicked ? 1 : 0; frame[3] = board.Size();
+        frame[4] = count; frame[5] = capacities; frame[6] = slots;
+        let rng = (u64)inventory.RandomState();
+        frame[7] = (i32)rng; frame[8] = (i32)(rng >> 32);
+        for (let mut i = 0; i < count; i += 1) {
+            let at = 9 + i * 9;
+            frame[at] = board.Index(i);
+            frame[at + 1] = board.Columns.Codes[i]; frame[at + 2] = board.Columns.Powers[i];
+            frame[at + 3] = board.Columns.Strong[i]; frame[at + 4] = board.Columns.Weak[i];
+            frame[at + 5] = board.Columns.Timers[i]; frame[at + 6] = board.Columns.Ports[i];
+            frame[at + 7] = board.Columns.Watched[i]; frame[at + 8] = board.Columns.Points[i];
+        }
+        inventory.WriteCheckpoint(ref frame, 9 + count * 9);
+        return frame;
+    }
+
+    public bool Read(in i32[] frame) {
+        if (frame.Length < 9 || frame[0] != 1 || frame[1] < 0 || frame[1] > 1
+            || frame[2] < 0 || frame[2] > 1 || (frame[1] == 1 && frame[2] == 0) || frame[3] <= 0) { return false; }
+        let count = frame[4]; let capacities = frame[5]; let slots = frame[6];
+        if (count < 0 || count > 2147483647 / 14 || capacities < 0 || capacities > 65536 || slots < 0
+            || 9i64 + (i64)count * 9 + capacities + (i64)slots * 2 != (i64)frame.Length) { return false; }
+        let mut indices = new i32[count]; let mut cells = new i32[count * 8];
+        let mut dictionary = new i32[capacities]; let mut items = new i32[slots * 2];
+        for (let mut i = 0; i < count; i += 1) {
+            let at = 9 + i * 9;
+            indices[i] = frame[at];
+            for (let mut f = 0; f < 8; f += 1) { cells[i * 8 + f] = frame[at + f + 1]; }
+        }
+        let start = 9 + count * 9;
+        for (let mut i = 0; i < capacities; i += 1) { dictionary[i] = frame[start + i]; }
+        for (let mut i = 0; i < items.Length; i += 1) { items[i] = frame[start + capacities + i]; }
+        // Bit patterns, not signed arithmetic; preserve the complete LCG.
+        this.RandomState = (i64)(((u64)(i64)frame[8] << 32) | ((u64)(i64)frame[7] & 4294967295u64));
+        this.Size = frame[3]; this.Quiet = frame[1] == 1; this.HasTicked = frame[2] == 1;
+        this.Indices = move indices; this.Cells = move cells; this.Capacities = move dictionary; this.Slots = move items;
+        return true;
+    }
+}

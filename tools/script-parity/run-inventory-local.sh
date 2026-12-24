@@ -12,9 +12,12 @@ VLSI_INVENTORY_FIXTURES="$work/native.bin" cargo test --locked --manifest-path o
     --lib vm::tests::inventory_snapshots::export_native_inventory -- --ignored --exact | tee "$work/native.log"
 VLSI_INVENTORY_TICKS="$work/ticks.bin" cargo test --locked --manifest-path obj/Cargo.toml \
     --lib vm::tests::inventory_snapshots::export_native_inventory_ticks -- --ignored --exact | tee "$work/native-ticks.log"
+VLSI_INVENTORY_BATCHES="$work/batches.bin" cargo test --locked --manifest-path obj/Cargo.toml \
+    --lib vm::tests::inventory_batch_snapshots::export_native_inventory_batches -- --ignored --exact | tee "$work/native-batches.log"
 cargo run --locked --manifest-path tools/script-parity/Cargo.toml --example emit_component_tick -- \
     "$work/generated/vlsi/parity"
 "$JAVA_HOME/bin/javac" -encoding UTF-8 -cp "$YOG_JAVA_API_JAR" \
-    -d "$work/classes" "$work/generated/vlsi/parity/"*.java tools/script-parity/jvm/{InventoryParity,InventoryTickParity}.java
+    -d "$work/classes" "$work/generated/vlsi/parity/"*.java tools/script-parity/jvm/{InventoryParity,InventoryTickParity,InventoryBatchParity}.java
 "$JAVA_HOME/bin/java" -cp "$work/classes:$YOG_JAVA_API_JAR" vlsi.parity.InventoryParity "$work/native.bin" | tee "$work/jvm.log"
 "$JAVA_HOME/bin/java" -cp "$work/classes:$YOG_JAVA_API_JAR" vlsi.parity.InventoryTickParity "$work/ticks.bin" | tee "$work/tick-jvm.log"
+"$JAVA_HOME/bin/java" -cp "$work/classes:$YOG_JAVA_API_JAR" vlsi.parity.InventoryBatchParity "$work/batches.bin" | tee "$work/batch-jvm.log"

@@ -4,18 +4,22 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import vlsi.parity.RedstoneWorkspaceScript.RedstoneWorkspace;
 
 /** Full native tick with item movement, electrical decisions, and comparators. */
 public final class InventoryTickParity {
-    private record Tick(int[] cells, InventoryParity.State inventory) {
-        static Tick read(ByteBuffer input, int count) {
+    record Tick(int[] indices, int[] cells, InventoryParity.State inventory) {
+        static Tick read(ByteBuffer input) {
+            int count = input.getInt();
+            int[] indices = new int[count];
+            for (int i = 0; i < count; i++) indices[i] = input.getInt();
             int[] cells = new int[count * 8];
             for (int i = 0; i < cells.length; i++) cells[i] = input.getInt();
-            return new Tick(cells, InventoryParity.State.read(input, count));
+            return new Tick(indices, cells, InventoryParity.State.read(input, count));
         }
 
-        long verify(RedstoneWorkspace workspace, int[] indices, String label) {
+        long verify(RedstoneWorkspace workspace, String label) {
             int[] actualIndices = workspace.SnapshotIndices();
             InventoryParity.equal(indices.length, actualIndices.length, label + " indices");
             int[] actual = workspace.Snapshot();
@@ -42,17 +46,16 @@ public final class InventoryTickParity {
     public static void main(String[] args) throws Exception {
         ByteBuffer input = ByteBuffer.wrap(Files.readAllBytes(Path.of(args[0]))).order(ByteOrder.LITTLE_ENDIAN);
         InventoryParity.equal(0x544e4956, input.getInt(), "magic");
-        InventoryParity.equal(1, input.getInt(), "version");
+        InventoryParity.equal(2, input.getInt(), "version");
         var workspace = new RedstoneWorkspace();
-        int cases = 0, ticks = 0;
+        int cases = 0, ticks = 0, mixedTicks = 0, changed = 0;
         long fields = 0;
         while (input.hasRemaining()) {
-            int size = input.getInt(), count = input.getInt();
-            int[] indices = new int[count];
-            for (int i = 0; i < count; i++) indices[i] = input.getInt();
+            int size = input.getInt();
             int[] capacities = new int[input.getInt()];
             for (int i = 0; i < capacities.length; i++) capacities[i] = input.getInt();
-            Tick initial = Tick.read(input, count);
+            Tick initial = Tick.read(input);
+            int[] indices = initial.indices();
             int[] slots = initial.inventory().packedSlots();
             if (!workspace.InitializeInventory(size, indices, initial.cells(), capacities, slots, initial.inventory().rng()))
                 throw new AssertionError("inventory initialize rejected " + cases);
@@ -64,23 +67,39 @@ public final class InventoryTickParity {
             invalidSlots[invalidSlots.length - 1] = 256;
             if (workspace.InitializeInventory(size, indices, initial.cells(), capacities, invalidSlots, initial.inventory().rng()))
                 throw new AssertionError("overfull electrical inventory accepted " + cases);
-            fields += initial.verify(workspace, indices, "initial and rejected replacement " + cases);
+            fields += initial.verify(workspace, "initial and rejected replacement " + cases);
             int steps = input.getInt();
             for (int step = 0; step < steps; step++) {
                 int changes = input.getInt();
                 for (int i = 0; i < changes; i++)
                     if (!workspace.SetPortInput(input.getInt(), input.getInt())) throw new AssertionError("port input");
                 if (!workspace.Step()) throw new AssertionError("step rejected " + cases + "/" + step);
-                fields += Tick.read(input, count).verify(workspace, indices, "case " + cases + " tick " + step);
+                Tick after = Tick.read(input);
+                fields += after.verify(workspace, "case " + cases + " tick " + step);
+                if (!Arrays.equals(indices, after.indices())) changed++;
+                indices = after.indices();
+                if (step % 7 == 0) {
+                    int[] checkpoint = workspace.CheckpointInventory();
+                    var reopened = new RedstoneWorkspace();
+                    if (!reopened.RestoreInventory(checkpoint) || !Arrays.equals(checkpoint, reopened.CheckpointInventory()))
+                        throw new AssertionError("checkpoint failed " + cases + "/" + step);
+                    after.verify(reopened, "reopened " + cases + " tick " + step);
+                    workspace = reopened;
+                }
+                if (cases >= 64) mixedTicks++;
                 ticks++;
             }
             cases++;
         }
         if (!workspace.Initialize(4, new int[] {0}, new int[] {1, 0, 0, 0, 0, 0, 0, 0})
-            || workspace.InventorySlotCount(0) != 0 || workspace.Checkpoint().length != 10)
+            || workspace.InventorySlotCount(0) != 0 || workspace.Checkpoint().length != 10
+            || workspace.CheckpointInventory().length != 0 || workspace.AdvanceInventory(new int[0], 1).length != 0)
             throw new AssertionError("inventory state leaked into static reinitialization");
-        InventoryParity.equal(64, cases, "cases");
-        InventoryParity.equal(2304, ticks, "ticks");
-        System.out.printf("Inventory full tick parity: %d boards, %d ticks, %d exact state fields%n", cases, ticks, fields);
+        InventoryParity.equal(112, cases, "cases");
+        InventoryParity.equal(4032, ticks, "ticks");
+        InventoryParity.equal(1728, mixedTicks, "mixed ticks");
+        if (changed == 0) throw new AssertionError("no geometry changes");
+        System.out.printf("Inventory full tick parity: %d boards, %d ticks (%d mixed), %d changed geometries, %d exact state fields%n",
+            cases, ticks, mixedTicks, changed, fields);
     }
 }

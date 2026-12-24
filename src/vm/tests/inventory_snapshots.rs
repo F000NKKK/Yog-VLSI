@@ -92,7 +92,7 @@ fn initialize(vm: &mut RedstoneVM, case: u32) {
     }
 }
 
-fn word(out: &mut Vec<u8>, value: u32) {
+pub(super) fn word(out: &mut Vec<u8>, value: u32) {
     out.extend(value.to_le_bytes());
 }
 
@@ -157,7 +157,7 @@ fn export_native_inventory() {
     std::fs::write(path, out).unwrap();
 }
 
-fn powered_circuit(case: u32) -> RedstoneVM {
+pub(super) fn powered_circuit(case: u32) -> RedstoneVM {
     let mut vm = circuit(case);
     vm.set_block(2, 0, 0, BlockType::Port(PortMode::Input));
     vm.set_block(4, 1, 0, BlockType::Port(PortMode::Input)); // quasi-connectivity
@@ -192,7 +192,61 @@ fn powered_circuit(case: u32) -> RedstoneVM {
     vm
 }
 
-fn full_state(out: &mut Vec<u8>, vm: &RedstoneVM) {
+pub(super) fn mixed_circuit(case: u32) -> RedstoneVM {
+    let mut vm = powered_circuit(case);
+    // Each variant leaves all inventory block IDs fixed while changing
+    // other dense ranks, or explicitly attempting a blocked move.
+    let (x, y, z, facing, sticky) = match case % 6 {
+        0 => {
+            vm.set_block(1, 0, 3, BlockType::Solid);
+            vm.set_block(2, 0, 3, BlockType::RedstoneWire);
+            (0, 0, 3, Facing::East, true)
+        }
+        1 => {
+            vm.set_block(6, 0, 5, BlockType::Air);
+            vm.set_block(3, 0, 5, BlockType::RedstoneBlock);
+            (2, 0, 5, Facing::East, true)
+        }
+        2 => {
+            vm.set_block(6, 0, 5, BlockType::Air);
+            vm.set_block(3, 0, 5, BlockType::Solid);
+            vm.set_block(
+                3,
+                1,
+                5,
+                BlockType::Lever {
+                    on: true,
+                    attach: Facing::Down,
+                },
+            );
+            (2, 0, 5, Facing::East, true)
+        }
+        3 => (0, 0, 1, Facing::East, false), // hopper cannot move
+        4 => (5, 0, 3, Facing::West, false), // break comparator
+        _ => {
+            vm.set_block(5, 0, 6, BlockType::Slime);
+            (5, 0, 7, Facing::North, true) // blocked by inventory
+        }
+    };
+    vm.set_block(
+        x,
+        y,
+        z,
+        BlockType::Piston {
+            facing,
+            sticky,
+            extended: false,
+        },
+    );
+    vm.set_block(x, y + 1, z, BlockType::Port(PortMode::Input));
+    vm
+}
+
+pub(super) fn full_state(out: &mut Vec<u8>, vm: &RedstoneVM) {
+    word(out, vm.active.len() as u32);
+    for &index in &vm.active {
+        word(out, index);
+    }
     for &index in &vm.active {
         let c = vm.get(index);
         for value in [
@@ -213,10 +267,6 @@ fn full_state(out: &mut Vec<u8>, vm: &RedstoneVM) {
 
 fn serialize_ticks(out: &mut Vec<u8>, mut vm: RedstoneVM, case: u32) {
     word(out, SIZE);
-    word(out, vm.active.len() as u32);
-    for &index in &vm.active {
-        word(out, index);
-    }
     word(out, vm.items.len() as u32);
     for item in &vm.items {
         word(out, u32::from(max_stack(item)));
@@ -253,9 +303,12 @@ fn export_native_inventory_ticks() {
     let path = std::env::var_os("VLSI_INVENTORY_TICKS").expect("output path");
     let mut out = Vec::new();
     word(&mut out, 0x544e4956);
-    word(&mut out, 1);
+    word(&mut out, 2);
     for case in 0..64 {
         serialize_ticks(&mut out, powered_circuit(case), case);
+    }
+    for case in 64..112 {
+        serialize_ticks(&mut out, mixed_circuit(case), case);
     }
     std::fs::write(path, out).unwrap();
 }
