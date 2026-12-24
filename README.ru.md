@@ -110,6 +110,8 @@ YOG-8 — 8-битный компьютер примерно из 2 500 вент
 
 ## 📦 Установка
 
+[Подробная инструкция: сборка, ручная установка и восстановление macOS](docs/build.ru.md).
+
 1. Установите [загрузчик Yog](https://github.com/F000NKKK/Yog-Mod-Loader) для
    Fabric, Forge или NeoForge (Minecraft 1.20.1, 1.21.1 или 26.2).
 2. Положите yog-vlsi.yog в папку yog-mods в папке игры.

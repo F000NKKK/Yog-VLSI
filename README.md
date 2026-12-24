@@ -140,6 +140,8 @@ that a modpack can change.
 
 ## 📦 Install
 
+[Build, manual installation and macOS recovery guide](docs/build.md).
+
 1. Install the [Yog loader](https://github.com/F000NKKK/Yog-Mod-Loader) for
    Fabric, Forge or NeoForge (Minecraft 1.20.1, 1.21.1 or 26.2).
 2. Put yog-vlsi.yog into the yog-mods folder of your game directory.
