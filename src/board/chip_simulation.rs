@@ -1,9 +1,10 @@
-//! Root installed-chip dispatch. Nested and compiled circuits keep ChipSim.
+//! Root installed-chip dispatch. Fixed stepped trees can opt into a resident
+//! lease; compiled lookup-table circuits retain ChipSim.
 use crate::compile::ChipSim;
-use crate::vm::resident::{
-    supports_installed, transport::InventoryTransport, GameBus, ResidentChip,
-};
 use crate::vm::RedstoneVM;
+use crate::vm::resident::{
+    GameBus, NestedDefinition, ResidentChip, supports_installed, transport::ResidentTransport,
+};
 use std::ffi::OsStr;
 use std::time::Instant;
 
@@ -28,12 +29,12 @@ impl BackendPreference {
 }
 
 /// Only Installed owns a remote lease, never the clonable nested ChipSim.
-pub(super) enum BoardChipSimulation<T: InventoryTransport = GameBus> {
+pub(super) enum BoardChipSimulation<T: ResidentTransport = GameBus> {
     Native(ChipSim),
     Resident(ResidentChip<T>),
 }
 
-impl<T: InventoryTransport> BoardChipSimulation<T> {
+impl<T: ResidentTransport> BoardChipSimulation<T> {
     pub(super) fn select(
         vm: RedstoneVM,
         inputs: Vec<(u32, u32, u32)>,
@@ -43,11 +44,17 @@ impl<T: InventoryTransport> BoardChipSimulation<T> {
         preference: BackendPreference,
         transport: T,
     ) -> Self {
-        if preference == BackendPreference::Script && supports_installed(&vm) {
-            Self::Resident(ResidentChip::new(vm, transport, tier_steps))
-        } else {
-            Self::Native(ChipSim::new(vm, inputs, outputs, Some(key)))
+        if preference == BackendPreference::Script {
+            if supports_installed(&vm) {
+                return Self::Resident(ResidentChip::new(vm, transport, tier_steps));
+            }
+            if let Some(definition) = NestedDefinition::capture(&vm) {
+                return Self::Resident(ResidentChip::new_nested(
+                    vm, transport, definition, tier_steps,
+                ));
+            }
         }
+        Self::Native(ChipSim::new(vm, inputs, outputs, Some(key)))
     }
 
     pub(super) fn set_input(&mut self, x: u32, y: u32, z: u32, level: u8) {

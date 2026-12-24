@@ -471,5 +471,10 @@ and mismatched-route frames must leave the live checkpoint unchanged.
 resident transport regression: 60 leases, 3600 native projections,
 240 provider generation replacements and 180 lost replies. A new
 lease restores the last confirmed checkpoint; stale owners and wrong
-modes are rejected without mutating state. The native installed-chip
-backend is still gated.
+modes are rejected without mutating state. The installed-chip backend stays gated to explicit opt-in and its verified domain.
+
+The nested runner also exercises the real installed-chip selector and
+shared resident owner, including production native definition capture,
+sparse per-route proof (individual bus drives as well as channel levels),
+journal reconciliation, keyed non-tabulable child VMs, lookup-table
+exclusion, lost reply, provider replacement, and corrupted proof.

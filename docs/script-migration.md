@@ -877,3 +877,51 @@ unstable, dirty readers и alu_changes. Следующий этап — форм
 производственного исходного nested дерева и подключение
 GameBus/ResidentChip к нему; Installed пока остаётся на нативном
 маршруте.
+
+### Нативный владелец фиксированных вложенных ALU
+
+Исходный кадр формирует `NestedDefinition` из настоящего
+`RedstoneVM` (включая типы портов, ALU и маршруты, дочерние
+бюджеты/VM). Unsupported или уже запущенная вложенная топология,
+некорректные порты/слоты и несовместимые блоки отклоняются до
+регистрации lease. Если дочерний `ChipSim` может пользоваться lookup
+table, либо уже находится в таблице, вся плата остаётся на Rust.
+Нетабулируемые чипы с ключами (например, вложенная ALU или observer)
+могут работать на JVM без отключения существующего lookup cache.
+
+Тот же `ResidentChip`, `SimulationBatch`, `Journal` и типизированный
+`ResidentTransport/GameBus` обслуживают inventory и nested. Новый
+server tick передаётся вместе с первым запросом, даже с нулевым
+бюджетом; подтверждённые операции воспроизводятся на Rust, а при
+неизвестном ответе lease закрывается и один запрос выполняется
+на Rust ровно один раз. При открытии и сверках `NestedProof` сравнивает
+полное состояние корня, clock, quiet, pending/unstable, дочерние
+бюджеты, settled-on, клетки, уровни только реально объявленных
+маршрутов и отдельные драйверы общей шины. Не выполняется декартово
+произведение всех ALU и всех возможных каналов. Native VM не импортирует
+удалённые проекции. Движение и инвентарь внутри ALU пока исключены.
+
+Прежний default — Rust. При явном opt-in
+`YOG_VLSI_SCRIPT_SIMULATION=1` штатный `BoardChipSimulation::select`
+выбирает resident только для поддерживаемой свежей фиксированной
+топологии. Реальные generated provider Java/YogBus и нативный
+установленный selector проверены через отдельный JVM процесс:
+60 вложенных плат, 3600 сравнений, 540 явных сверок checkpoint,
+плюс 60 запросов реального keyed non-tabulable дерева; потеря ответа,
+смена provider generation и повреждение proof приводят к нативному
+fallback без повторного удалённого запроса. Табулируемая keyed плата,
+прогретая неподдерживаемая nested плата и default остались native.
+
+Подтверждён и настоящий host: официальная Fabric 1.19.2 beta.8,
+JDK 21, исходный Loader5c, Rust 1.100, отдельный loopback мир,
+одноразовый test-only hook устанавливает реальный `Installed`
+из `CircuitData::vm_with` с child key, нетабулируемым observer.
+В двух запусках с одним и тем же тестовым пакетом:
+
+- `VLSI-NESTED SCRIPT PASS: actual keyed Installed, 60 native comparisons`;
+- `VLSI-NESTED NATIVE PASS: actual keyed Installed, 60 native comparisons`.
+
+С обоими прошли прежние inventory/motion/static JNI smoke и
+Installed inventory probe; exit 0, все измерения мира сохранены
+в отдельном тестовом каталоге. Это не клиентский игровой прогон,
+не измерение скорости и не автоматическое включение JVM по умолчанию.

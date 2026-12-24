@@ -1,6 +1,7 @@
 //! Actual local generated JVM process for typed transport tests.
 use super::transport::{
-    AdvanceRequest, CloseRequest, InventoryOpenRequest, InventoryTransport, Request,
+    AdvanceRequest, CloseRequest, InventoryOpenRequest, NestedAdvanceRequest, NestedOpenRequest,
+    Request, ResidentTransport,
 };
 use std::io::{BufReader, Read, Write};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
@@ -15,7 +16,8 @@ pub(crate) struct Process {
     pub discard_next: bool,
     pub corrupt_next_motion_snapshot: bool,
     pub corrupt_next_inventory_snapshot: bool,
-    pub calls: [usize; 15],
+    pub corrupt_next_nested_inspect: bool,
+    pub calls: [usize; 16],
 }
 
 impl Process {
@@ -37,7 +39,8 @@ impl Process {
             discard_next: false,
             corrupt_next_motion_snapshot: false,
             corrupt_next_inventory_snapshot: false,
-            calls: [0; 15],
+            corrupt_next_nested_inspect: false,
+            calls: [0; 16],
         }
     }
 
@@ -71,7 +74,7 @@ impl Process {
     }
 }
 
-impl InventoryTransport for Process {
+impl ResidentTransport for Process {
     fn open_inventory(&mut self, request: &InventoryOpenRequest) -> Option<String> {
         self.call(9, request)
     }
@@ -82,6 +85,22 @@ impl InventoryTransport for Process {
         let mut reply: Vec<i32> = self.call(11, request)?;
         if std::mem::take(&mut self.corrupt_next_inventory_snapshot) {
             *reply.get_mut(7)? ^= 1;
+        }
+        Some(reply)
+    }
+    fn open_nested(&mut self, request: &NestedOpenRequest) -> Option<String> {
+        self.call(12, request)
+    }
+    fn advance_nested(&mut self, request: &NestedAdvanceRequest) -> Option<Vec<i32>> {
+        self.call(13, request)
+    }
+    fn snapshot_nested(&mut self, request: &Request) -> Option<Vec<i32>> {
+        self.call(14, request)
+    }
+    fn inspect_nested(&mut self, request: &Request) -> Option<Vec<i32>> {
+        let mut reply: Vec<i32> = self.call(15, request)?;
+        if std::mem::take(&mut self.corrupt_next_nested_inspect) {
+            *reply.last_mut()? ^= 1;
         }
         Some(reply)
     }

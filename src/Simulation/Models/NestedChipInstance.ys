@@ -120,6 +120,7 @@ public sealed class NestedChipInstance {
 
     // Detached inspection for native parity, not a recovery/save format.
     public readonly i32[] InspectSubtree(in i32[] channels) => this._workspace.InspectNestedTree(in channels);
+    public readonly i32[] InspectResidentSubtree() => this._workspace.InspectResidentTree();
 
     public readonly i32[] Inspect() {
         let state = this._workspace.Snapshot();

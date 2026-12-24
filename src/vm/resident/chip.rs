@@ -6,20 +6,28 @@ use super::batch::SimulationBatch;
 use super::checkpoint::{input_ports, inventory_checkpoint, output_ports};
 use super::inputs::PendingInputs;
 use super::journal::Journal;
-use super::transport::{InventoryOpenRequest, InventoryTransport, Session};
+use super::nested_definition::NestedDefinition;
+use super::nested_proof::NestedProof;
+use super::transport::{InventoryOpenRequest, ResidentTransport, Session};
+
+enum ResidentMode {
+    Inventory,
+    Nested { new_tick: bool },
+}
 
 /// A root installed chip: resident outputs, full native recovery anchor and
 /// a bounded journal. Never Clone: duplicating a remote lease is not ownership.
-pub(crate) struct ResidentChip<T: InventoryTransport> {
+pub(crate) struct ResidentChip<T: ResidentTransport> {
     native: RedstoneVM,
     transport: T,
     lease: Option<Session>,
     input: PendingInputs,
     outputs: BTreeMap<u32, u8>,
     journal: Journal,
+    mode: ResidentMode,
 }
 
-impl<T: InventoryTransport> ResidentChip<T> {
+impl<T: ResidentTransport> ResidentChip<T> {
     pub(crate) fn new(native: RedstoneVM, mut transport: T, tier_steps: u32) -> Self {
         let checkpoint = inventory_checkpoint(&native);
         let frame_words = checkpoint.as_ref().map_or(0, Vec::len);
@@ -33,15 +41,56 @@ impl<T: InventoryTransport> ResidentChip<T> {
             input,
             outputs,
             journal: Journal::new(frame_words, tier_steps),
+            mode: ResidentMode::Inventory,
+        }
+    }
+
+    pub(crate) fn new_nested(
+        native: RedstoneVM,
+        mut transport: T,
+        definition: NestedDefinition,
+        tier_steps: u32,
+    ) -> Self {
+        let frame_words = definition.indices.len()
+            + definition.state.len()
+            + definition.alus.len()
+            + definition.routes.len()
+            + definition.children.len();
+        let session = Self::session();
+        let request = session.open_nested(definition);
+        let lease = match transport.open_nested(&request) {
+            Some(epoch) if !epoch.is_empty() => Some(Session { epoch, ..session }),
+            _ => {
+                transport.close(&session.close());
+                None
+            }
+        };
+        let input = PendingInputs::new(input_ports(&native));
+        let outputs = output_ports(&native).collect();
+        let mut chip = Self {
+            native,
+            transport,
+            lease,
+            input,
+            outputs,
+            journal: Journal::new(frame_words, tier_steps),
+            mode: ResidentMode::Nested { new_tick: false },
+        };
+        // Prove the freshly opened lease before exposing resident outputs.
+        chip.reconcile();
+        chip
+    }
+
+    fn session() -> Session {
+        Session {
+            owner: uuid::Uuid::new_v4().to_string(),
+            token: uuid::Uuid::new_v4().to_string(),
+            epoch: String::new(),
         }
     }
 
     fn open(transport: &mut T, frame: Vec<i32>) -> Option<Session> {
-        let session = Session {
-            owner: uuid::Uuid::new_v4().to_string(),
-            token: uuid::Uuid::new_v4().to_string(),
-            epoch: String::new(),
-        };
+        let session = Self::session();
         let request = InventoryOpenRequest {
             owner: session.owner.clone(),
             token: session.token.clone(),
@@ -80,14 +129,29 @@ impl<T: InventoryTransport> ResidentChip<T> {
     }
 
     pub(crate) fn new_tick(&mut self) {
-        // Eligible root chips have no nested budget to reset.
         if self.lease.is_none() {
             self.native.new_tick();
+        } else if let ResidentMode::Nested { new_tick, .. } = &mut self.mode {
+            *new_tick = true;
         }
+    }
+
+    fn take_tick(&mut self) -> bool {
+        match &mut self.mode {
+            ResidentMode::Inventory => false,
+            ResidentMode::Nested { new_tick, .. } => std::mem::take(new_tick),
+        }
+    }
+
+    fn has_pending_tick(&self) -> bool {
+        matches!(self.mode, ResidentMode::Nested { new_tick: true, .. })
     }
 
     pub(crate) fn settle_until(&mut self, budget: u32, deadline: Instant) -> u32 {
         if self.lease.is_none() {
+            if self.take_tick() {
+                self.native.new_tick();
+            }
             return self.native.settle_until(budget, deadline);
         }
         let frames = self.input.take();
@@ -95,7 +159,7 @@ impl<T: InventoryTransport> ResidentChip<T> {
             self.advance(frames.transient, 0);
         }
         if budget == 0 {
-            if !frames.final_values.is_empty() {
+            if !frames.final_values.is_empty() || self.has_pending_tick() {
                 self.advance(frames.final_values, 0);
             }
             return 0;
@@ -135,11 +199,24 @@ impl<T: InventoryTransport> ResidentChip<T> {
     }
 
     fn advance(&mut self, updates: Vec<i32>, budget: u32) -> u32 {
+        let new_tick = self.take_tick();
         let Some(lease) = &self.lease else {
-            return self.advance_native(updates, budget);
+            return SimulationBatch::new(updates, budget, new_tick).apply(&mut self.native)[0]
+                as u32;
         };
-        let request = lease.advance(updates, budget as i32);
-        let reply = self.transport.advance_inventory(&request);
+        let (updates, reply) = match &self.mode {
+            ResidentMode::Inventory => {
+                let request = lease.advance(updates, budget as i32);
+                let reply = self.transport.advance_inventory(&request);
+                (request.updates, reply)
+            }
+            ResidentMode::Nested { .. } => {
+                let request = lease.advance_nested(updates, budget as i32, new_tick);
+                let reply = self.transport.advance_nested(&request);
+                (request.updates, reply)
+            }
+        };
+        let batch = SimulationBatch::new(updates, budget, new_tick);
         if let Some(reply) = reply.filter(|reply| self.valid(budget, reply)) {
             let steps = reply[0] as u32;
             for &[id, level] in reply[2..].as_chunks::<2>().0 {
@@ -147,33 +224,44 @@ impl<T: InventoryTransport> ResidentChip<T> {
                     *output = level as u8;
                 }
             }
-            self.journal
-                .record(SimulationBatch::new(request.updates, budget, false), reply);
+            self.journal.record(batch, reply);
             if self.journal.due() {
                 return self.reconcile().unwrap_or(steps);
             }
             return steps;
         }
-        // An uncertain remote request is never retried. Replay only the
-        // confirmed journal, close the lease, then execute this one once.
+        // Never retry an uncertain remote request. The confirmed journal and
+        // this one native batch (including any tick reset) recover exactly once.
         self.recover();
-        self.advance_native(request.updates, budget)
-    }
-
-    fn advance_native(&mut self, updates: Vec<i32>, budget: u32) -> u32 {
-        let reply = SimulationBatch::new(updates, budget, false).apply(&mut self.native);
-        reply[0] as u32
+        batch.apply(&mut self.native)[0] as u32
     }
 
     fn reconcile(&mut self) -> Option<u32> {
         let lease = self.lease.as_ref()?;
-        let remote = self.transport.snapshot_inventory(&lease.request());
+        let (remote, tree) = match &self.mode {
+            ResidentMode::Inventory => (self.transport.snapshot_inventory(&lease.request()), None),
+            ResidentMode::Nested { .. } => (
+                self.transport.snapshot_nested(&lease.request()),
+                self.transport.inspect_nested(&lease.request()),
+            ),
+        };
         let replay = self.journal.replay(&mut self.native);
-        let expected = inventory_checkpoint(&self.native);
-        if !replay.matched || expected.is_none() || remote != expected {
-            self.close_lease();
-        } else if let Some(expected) = expected {
-            self.journal.reset_limit(expected.len());
+        let verified_size = match &self.mode {
+            ResidentMode::Inventory => inventory_checkpoint(&self.native)
+                .filter(|expected| remote.as_ref() == Some(expected))
+                .map(|expected| expected.len()),
+            ResidentMode::Nested { .. } => remote
+                .as_ref()
+                .zip(tree.as_ref())
+                .filter(|(checkpoint, tree)| {
+                    NestedProof::capture(&self.native)
+                        .is_some_and(|proof| proof.matches(checkpoint, tree))
+                })
+                .map(|(checkpoint, _)| checkpoint.len()),
+        };
+        match verified_size {
+            Some(words) if replay.matched => self.journal.reset_limit(words),
+            _ => self.close_lease(),
         }
         replay.last_steps
     }
@@ -206,13 +294,14 @@ impl<T: InventoryTransport> ResidentChip<T> {
         // ever reading projected fields back into the authoritative VM.
         let frames = self.input.take();
         self.recover();
-        SimulationBatch::new(frames.transient, 0, false).apply(&mut self.native);
+        let new_tick = self.take_tick();
+        SimulationBatch::new(frames.transient, 0, new_tick).apply(&mut self.native);
         SimulationBatch::new(frames.final_values, 0, false).apply(&mut self.native);
         self.native.clone()
     }
 }
 
-impl<T: InventoryTransport> Drop for ResidentChip<T> {
+impl<T: ResidentTransport> Drop for ResidentChip<T> {
     fn drop(&mut self) {
         self.close_lease();
     }

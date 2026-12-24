@@ -211,15 +211,45 @@ public sealed class NestedAluSystem {
                 }
             }
         }
+        this.AppendChildStates(ref words, in channels, false);
+        return this.Detach(in words);
+    }
+
+    // One row per real route, not every ALU times every possible channel.
+    // In addition to observed levels, check individual connected drivers,
+    // even when a stronger driver masks them on their shared bus.
+    public readonly i32[] InspectResidentTree(in BoardGeometry geometry) {
+        let mut words = new List<i32>();
+        words.Add(this._aluRanks.Length);
+        for (let mut alu = 0; alu < this._aluRanks.Length; alu += 1) {
+            words.Add(geometry.Index(this._aluRanks[alu]));
+            words.Add(this._channels.Pending(alu) ? 1 : 0);
+            words.Add(this._unstable[alu] ? 1 : 0);
+            words.Add(this._ends[alu + 1] - this._ends[alu]);
+            for (let mut route = this._ends[alu]; route < this._ends[alu + 1]; route += 1) {
+                words.Add(this._channels.Level(this._sourceSlots[route]));
+                words.Add(this._driveActive[route] ? this._channels.DriverLevel(route) : 0);
+                words.Add(this._driveActive[route] ? this._channels.DrivenChannel(route) : 0);
+            }
+        }
+        let noChannels = new i32[0];
+        this.AppendChildStates(ref words, in noChannels, true);
+        return this.Detach(in words);
+    }
+
+    private readonly void AppendChildStates(ref List<i32> words, in i32[] channels, bool resident) {
         words.Add(this._children.Length);
         for (let mut child = 0; child < this._children.Length; child += 1) {
             let own = this._children[child].Inspect();
-            let subtree = this._children[child].InspectSubtree(in channels);
+            let subtree = resident ? this._children[child].InspectResidentSubtree() : this._children[child].InspectSubtree(in channels);
             words.Add(own.Length);
             for (let mut i = 0; i < own.Length; i += 1) { words.Add(own[i]); }
             words.Add(subtree.Length);
             for (let mut i = 0; i < subtree.Length; i += 1) { words.Add(subtree[i]); }
         }
+    }
+
+    private readonly i32[] Detach(in List<i32> words) {
         let mut result = new i32[words.Count];
         for (let mut i = 0; i < result.Length; i += 1) { result[i] = words[i]; }
         return result;

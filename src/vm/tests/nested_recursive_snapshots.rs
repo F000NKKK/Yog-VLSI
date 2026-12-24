@@ -95,7 +95,7 @@ fn simple_leaf() -> RedstoneVM {
     vm
 }
 
-fn board(case: u32) -> RedstoneVM {
+pub(crate) fn board(case: u32) -> RedstoneVM {
     if case >= 48 {
         // All-positive tier budgets make deep quiescence observable rather
         // than testing only circuits with indefinitely exhausted children.
@@ -114,6 +114,47 @@ fn board(case: u32) -> RedstoneVM {
             budgets[(case as usize + depth as usize) % budgets.len()],
         );
     }
+    vm
+}
+
+pub(crate) fn keyed_board(table_capable: bool) -> RedstoneVM {
+    fn install_keys(vm: &mut RedstoneVM, prefix: &str, table_capable: bool) {
+        for (&index, alu) in vm.nested.iter_mut() {
+            for child in &mut alu.chips {
+                let key = format!("{prefix}:{index}:{}", child.slot);
+                let mut definition = child.sim.vm_mut().clone();
+                if definition.nested.is_empty() && !table_capable {
+                    // Otherwise the simple leaf can adopt a lookup table.
+                    definition.set_block(
+                        3,
+                        2,
+                        3,
+                        BlockType::Observer {
+                            facing: Facing::West,
+                        },
+                    );
+                }
+                install_keys(&mut definition, &key, table_capable);
+                *child = NestedChip::new(
+                    child.slot,
+                    child.ports.clone(),
+                    child.budget,
+                    definition,
+                    &key,
+                );
+            }
+        }
+    }
+    let mut vm = board(49);
+    install_keys(
+        &mut vm,
+        if table_capable {
+            "nested:tabular"
+        } else {
+            "nested:stepped"
+        },
+        table_capable,
+    );
     vm
 }
 
@@ -249,4 +290,4 @@ fn three_nested_boards_settle_and_resume_after_a_changed_input() {
     }
 }
 
-mod resident;
+pub(in crate::vm) mod resident;

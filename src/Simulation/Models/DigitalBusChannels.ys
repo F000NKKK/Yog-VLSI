@@ -65,6 +65,9 @@ public sealed class DigitalBusChannels {
     }
 
     public readonly i32 Level(i32 slot) => slot < 0 ? 0 : this._levels[slot];
+    public readonly i32 DriverLevel(i32 contact) =>
+        this._driverSlot[contact] < 0 ? 0 : this._driverPower[contact];
+    public readonly i32 DrivenChannel(i32 contact) => this.Level(this._driverSlot[contact]);
     public readonly i32 Read(i32 run, i32 channel) {
         let slot = this._slots.TryGetValue(this.Key(run, channel));
         return slot == null ? 0 : this.Level(slot!);

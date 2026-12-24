@@ -177,6 +177,9 @@ public class RedstoneWorkspace {
     public readonly i32[] InspectNestedTree(in i32[] channels) =>
         !this._ready || this._nested == null ? new i32[0] : this._nested.InspectTree(in this._board.Geometry, in channels);
 
+    public readonly i32[] InspectResidentTree() =>
+        !this._ready || this._nested == null ? new i32[0] : this._nested!.InspectResidentTree(in this._board.Geometry);
+
     public i32 NestedChildCount => !this._ready || this._nested == null ? 0 : this._nested!.ChildCount;
     public readonly i32[] InspectNestedChild(i32 ordinal) =>
         !this._ready || this._nested == null ? new i32[0] : this._nested.InspectChild(ordinal);

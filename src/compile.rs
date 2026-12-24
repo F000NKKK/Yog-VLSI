@@ -249,6 +249,22 @@ impl ChipSim {
         }
     }
 
+    /// A resident fixed-geometry child must already use the native stepped
+    /// path. Do not silently unpack or disable a compiled lookup table.
+    pub(crate) fn resident_vm(&self) -> Option<&RedstoneVM> {
+        if self.place.is_some() {
+            return None;
+        }
+        if let Some(key) = &self.key {
+            // Fixed non-tabulable circuits (e.g. observers or nested ALUs)
+            // stay stepped. Respect a previously compiled table regardless.
+            if self.vm.tabulable().is_ok() || matches!(TABLES.lock().get(key), Some(Slot::Ready(_))) {
+                return None;
+            }
+        }
+        Some(&self.vm)
+    }
+
     /// The VM, stepped from now on (its table's place made real).
     pub fn vm_mut(&mut self) -> &mut RedstoneVM {
         self.unpack();

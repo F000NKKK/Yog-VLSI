@@ -174,6 +174,15 @@ public readonly sealed class ResidentSessions {
         }
     }
 
+    public readonly i32[] InspectNested(string owner, string token, string epoch) {
+        if (epoch != _epoch) { return new i32[0]; }
+        lock (_owners, ref let owners) {
+            let mut lease = owners.TryGetValue(owner);
+            if (lease == null || lease.Token != token) { return new i32[0]; }
+            return lease.Workspace.InspectResidentTree();
+        }
+    }
+
     // Close needs only the nonce known before Open. This also cleans up
     // an open whose successful response was lost. Stale tokens cannot
     // close a different lease of the same owner.

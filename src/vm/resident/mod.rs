@@ -4,6 +4,8 @@ mod checkpoint;
 mod chip;
 mod inputs;
 mod journal;
+mod nested_definition;
+mod nested_proof;
 pub(crate) mod transport;
 
 #[cfg(test)]
@@ -12,6 +14,7 @@ pub(crate) use checkpoint::supports_installed;
 #[cfg(test)]
 pub(crate) mod test_transport;
 pub(crate) use chip::ResidentChip;
+pub(crate) use nested_definition::NestedDefinition;
 pub(crate) use transport::GameBus;
 
 #[cfg(test)]
@@ -21,3 +24,9 @@ pub(crate) use super::tests::inventory_batch_snapshots::initial as inventory_fix
 pub(in crate::vm) use batch::SimulationBatch;
 #[cfg(test)]
 pub(in crate::vm) use journal::Journal;
+
+
+#[cfg(test)]
+pub(crate) use super::tests::nested_recursive_snapshots::{board as nested_fixture, keyed_board as keyed_nested_fixture};
+#[cfg(test)]
+pub(crate) use super::tests::nested_recursive_snapshots::resident::assert_native_anchor as assert_nested_native;

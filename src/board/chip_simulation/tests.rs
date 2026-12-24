@@ -2,7 +2,10 @@ use super::*;
 use crate::vm::resident::{
     inventory_checkpoint, inventory_fixture,
     test_transport::Process,
-    transport::{AdvanceRequest, CloseRequest, InventoryOpenRequest, Request},
+    transport::{
+        AdvanceRequest, CloseRequest, InventoryOpenRequest, NestedAdvanceRequest,
+        NestedOpenRequest, Request,
+    },
 };
 use crate::vm::{BlockType, PortMode};
 use std::cell::RefCell;
@@ -12,7 +15,7 @@ use std::time::Duration;
 #[derive(Clone)]
 struct Shared(Rc<RefCell<Process>>);
 
-impl InventoryTransport for Shared {
+impl ResidentTransport for Shared {
     fn open_inventory(&mut self, r: &InventoryOpenRequest) -> Option<String> {
         self.0.borrow_mut().open_inventory(r)
     }
@@ -22,13 +25,25 @@ impl InventoryTransport for Shared {
     fn snapshot_inventory(&mut self, r: &Request) -> Option<Vec<i32>> {
         self.0.borrow_mut().snapshot_inventory(r)
     }
+    fn open_nested(&mut self, r: &NestedOpenRequest) -> Option<String> {
+        self.0.borrow_mut().open_nested(r)
+    }
+    fn advance_nested(&mut self, r: &NestedAdvanceRequest) -> Option<Vec<i32>> {
+        self.0.borrow_mut().advance_nested(r)
+    }
+    fn snapshot_nested(&mut self, r: &Request) -> Option<Vec<i32>> {
+        self.0.borrow_mut().snapshot_nested(r)
+    }
+    fn inspect_nested(&mut self, r: &Request) -> Option<Vec<i32>> {
+        self.0.borrow_mut().inspect_nested(r)
+    }
     fn close(&mut self, r: &CloseRequest) -> Option<bool> {
         self.0.borrow_mut().close(r)
     }
 }
 
 struct NoCalls;
-impl InventoryTransport for NoCalls {
+impl ResidentTransport for NoCalls {
     fn open_inventory(&mut self, _: &InventoryOpenRequest) -> Option<String> {
         panic!("unexpected open")
     }
@@ -37,6 +52,18 @@ impl InventoryTransport for NoCalls {
     }
     fn snapshot_inventory(&mut self, _: &Request) -> Option<Vec<i32>> {
         panic!("unexpected snapshot")
+    }
+    fn open_nested(&mut self, _: &NestedOpenRequest) -> Option<String> {
+        panic!("unexpected nested open")
+    }
+    fn advance_nested(&mut self, _: &NestedAdvanceRequest) -> Option<Vec<i32>> {
+        panic!("unexpected nested advance")
+    }
+    fn snapshot_nested(&mut self, _: &Request) -> Option<Vec<i32>> {
+        panic!("unexpected nested snapshot")
+    }
+    fn inspect_nested(&mut self, _: &Request) -> Option<Vec<i32>> {
+        panic!("unexpected nested proof")
     }
     fn close(&mut self, _: &CloseRequest) -> Option<bool> {
         panic!("unexpected close")
@@ -63,7 +90,7 @@ fn ports(vm: &RedstoneVM) -> (Vec<Coordinates>, Vec<Coordinates>) {
     (inputs, outputs)
 }
 
-fn select<T: InventoryTransport>(
+fn select<T: ResidentTransport>(
     vm: RedstoneVM,
     preference: BackendPreference,
     transport: T,
@@ -84,7 +111,7 @@ fn deadline() -> Instant {
     Instant::now() + Duration::from_secs(30)
 }
 
-fn set<T: InventoryTransport>(
+fn set<T: ResidentTransport>(
     sim: &mut BoardChipSimulation<T>,
     native: &mut RedstoneVM,
     pos: Coordinates,
@@ -95,7 +122,7 @@ fn set<T: InventoryTransport>(
     native.set_port_input(x, y, z, level);
 }
 
-fn compare<T: InventoryTransport>(
+fn compare<T: ResidentTransport>(
     sim: &mut BoardChipSimulation<T>,
     native: &mut RedstoneVM,
     budget: u32,
@@ -112,7 +139,7 @@ fn compare<T: InventoryTransport>(
     }
 }
 
-fn assert_native<T: InventoryTransport>(sim: BoardChipSimulation<T>, expected: &RedstoneVM) {
+fn assert_native<T: ResidentTransport>(sim: BoardChipSimulation<T>, expected: &RedstoneVM) {
     let BoardChipSimulation::Resident(mut sim) = sim else {
         panic!("expected resident selection")
     };
@@ -299,4 +326,165 @@ fn installed_script_backend() {
     lost_open(&shared);
     dirty_round_trip_and_reload(&shared);
     Rc::try_unwrap(shared.0).ok().unwrap().into_inner().finish();
+}
+
+#[test]
+#[ignore = "actual generated JVM installed nested owner and native recovery"]
+fn installed_nested_backend() {
+    use crate::vm::resident::{assert_nested_native, keyed_nested_fixture, nested_fixture};
+    let shared = Shared(Rc::new(RefCell::new(Process::start())));
+    let mut checkpoints = 0;
+    for case in 0..60 {
+        let mut native = nested_fixture(case);
+        let mut sim = select(native.clone(), BackendPreference::Script, shared.clone());
+        assert!(
+            matches!(&sim, BoardChipSimulation::Resident(r) if r.live()),
+            "nested case {case}"
+        );
+        let (inputs, outputs) = ports(&native);
+        for batch in 0..60 {
+            if batch % (1 + case % 4) == 0 {
+                sim.new_tick();
+                native.new_tick();
+            }
+            if batch % 3 == 0 {
+                for (p, &pos) in inputs.iter().enumerate() {
+                    let power = match (batch / 3 + p as u32 + case) % 5 {
+                        0..=1 => 15,
+                        2 => 6,
+                        _ => 0,
+                    };
+                    if batch % 9 == 0 {
+                        set(&mut sim, &mut native, pos, 15 - power);
+                    }
+                    set(&mut sim, &mut native, pos, power);
+                }
+            }
+            let budget = [0, 1, 2, 4, 8, 16, 32][(batch as usize + case as usize) % 7];
+            let until = deadline();
+            assert_eq!(
+                sim.settle_until(budget, until),
+                native.settle_until(budget, until),
+                "nested case {case} batch {batch}"
+            );
+            for &(x, y, z) in &outputs {
+                assert_eq!(sim.output(x, y, z), native.get_port_output(x, y, z));
+            }
+            let BoardChipSimulation::Resident(r) = &mut sim else {
+                panic!("native selected")
+            };
+            if batch % 7 == 3 {
+                assert!(r.verify_checkpoint(), "nested checkpoint {case}/{batch}");
+                checkpoints += 1;
+            }
+            assert!(r.live(), "unexpected native fallback in {case}/{batch}");
+        }
+        let BoardChipSimulation::Resident(r) = sim else {
+            unreachable!()
+        };
+        assert_nested_native(&mut r.into_native(), &mut native);
+    }
+
+    // A real provider generation loss or a lost response must replay the
+    // confirmed native journal and apply the pending tick/input once.
+    for failure in 0..3 {
+        let mut native = nested_fixture(49);
+        let mut sim = select(native.clone(), BackendPreference::Script, shared.clone());
+        assert!(matches!(&sim, BoardChipSimulation::Resident(r) if r.live()));
+        let (inputs, outputs) = ports(&native);
+        for &pos in &inputs {
+            set(&mut sim, &mut native, pos, 15);
+        }
+        sim.new_tick();
+        native.new_tick();
+        assert_eq!(
+            sim.settle_until(2, deadline()),
+            native.settle_until(2, deadline())
+        );
+        match failure {
+            0 => shared.0.borrow_mut().discard_next = true,
+            1 => shared.0.borrow_mut().reload(),
+            _ => shared.0.borrow_mut().corrupt_next_nested_inspect = true,
+        }
+        if failure == 2 {
+            let BoardChipSimulation::Resident(r) = &mut sim else {
+                unreachable!()
+            };
+            assert!(!r.verify_checkpoint());
+        }
+        sim.new_tick();
+        native.new_tick();
+        for &pos in &inputs {
+            set(&mut sim, &mut native, pos, 0);
+        }
+        assert_eq!(
+            sim.settle_until(8, deadline()),
+            native.settle_until(8, deadline())
+        );
+        assert!(matches!(&sim, BoardChipSimulation::Resident(r) if !r.live()));
+        for &(x, y, z) in &outputs {
+            assert_eq!(sim.output(x, y, z), native.get_port_output(x, y, z));
+        }
+        let BoardChipSimulation::Resident(r) = sim else {
+            unreachable!()
+        };
+        assert_nested_native(&mut r.into_native(), &mut native);
+    }
+    let mut keyed = keyed_nested_fixture(false);
+    let mut sim = select(keyed.clone(), BackendPreference::Script, shared.clone());
+    assert!(
+        matches!(&sim, BoardChipSimulation::Resident(r) if r.live()),
+        "keyed stepped child not selected"
+    );
+    let (inputs, outputs) = ports(&keyed);
+    for batch in 0..60 {
+        sim.new_tick();
+        keyed.new_tick();
+        for &pos in &inputs {
+            set(
+                &mut sim,
+                &mut keyed,
+                pos,
+                if batch % 3 == 0 { 15 } else { 0 },
+            );
+        }
+        assert_eq!(
+            sim.settle_until(16, deadline()),
+            keyed.settle_until(16, deadline())
+        );
+        for &(x, y, z) in &outputs {
+            assert_eq!(sim.output(x, y, z), keyed.get_port_output(x, y, z));
+        }
+        let BoardChipSimulation::Resident(r) = &mut sim else {
+            unreachable!()
+        };
+        assert!(r.verify_checkpoint(), "keyed case {batch}");
+    }
+    let BoardChipSimulation::Resident(r) = sim else {
+        unreachable!()
+    };
+    assert_nested_native(&mut r.into_native(), &mut keyed);
+    assert!(matches!(
+        select(
+            keyed_nested_fixture(true),
+            BackendPreference::Script,
+            NoCalls
+        ),
+        BoardChipSimulation::Native(_)
+    ));
+    assert!(matches!(
+        select(nested_fixture(49), BackendPreference::Native, NoCalls),
+        BoardChipSimulation::Native(_)
+    ));
+    let mut warmed = nested_fixture(49);
+    warmed.settle(1);
+    assert!(matches!(
+        select(warmed, BackendPreference::Script, NoCalls),
+        BoardChipSimulation::Native(_)
+    ));
+    let process = Rc::try_unwrap(shared.0).ok().unwrap().into_inner();
+    process.finish();
+    eprintln!(
+        "60 real installed nested owners, 3600 native comparisons, {checkpoints} explicit reconciliations, 3 native failures recovered"
+    );
 }

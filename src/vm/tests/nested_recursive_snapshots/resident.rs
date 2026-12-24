@@ -35,6 +35,19 @@ fn request(vm: &mut RedstoneVM, case: u32) -> OpenRequest {
     let mut state = Vec::new();
     cell_state(&mut state, vm);
     let (alus, routes, children) = definitions(vm);
+    let actual = crate::vm::resident::NestedDefinition::capture(vm).expect("native fixed topology");
+    assert_eq!(actual.size, vm.size as i32);
+    assert_eq!(
+        actual.indices,
+        vm.active.iter().map(|&i| i as i32).collect::<Vec<_>>()
+    );
+    assert_eq!(actual.state, words(&state));
+    assert_eq!(
+        actual.alus,
+        alus.iter().map(|&i| i as i32).collect::<Vec<_>>()
+    );
+    assert_eq!(actual.routes, words(&routes));
+    assert_eq!(actual.children, words(&children));
     OpenRequest {
         owner: format!("nested-{case}"),
         token: uuid::Uuid::new_v4().to_string(),
@@ -110,7 +123,7 @@ fn assert_root(vm: &RedstoneVM, checkpoint: &[i32]) -> usize {
     count * 8
 }
 
-fn assert_native_anchor(anchor: &mut RedstoneVM, reference: &mut RedstoneVM) -> usize {
+pub(crate) fn assert_native_anchor(anchor: &mut RedstoneVM, reference: &mut RedstoneVM) -> usize {
     assert_eq!(anchor.tick, reference.tick);
     assert_eq!(anchor.quiet, reference.quiet);
     assert_eq!(anchor.alu_changes, reference.alu_changes);
@@ -142,10 +155,12 @@ fn reopen(
     assert!(snapshot(process, stale).is_empty());
     assert_eq!(process.call::<_, bool>(4, &stale.close()), Some(false));
     assert_eq!(snapshot(process, &lease), checkpoint);
-    assert!(process
-        .call::<_, Vec<i32>>(13, &advance(stale, Vec::new(), 0, true))
-        .unwrap()
-        .is_empty());
+    assert!(
+        process
+            .call::<_, Vec<i32>>(13, &advance(stale, Vec::new(), 0, true))
+            .unwrap()
+            .is_empty()
+    );
     assert_eq!(snapshot(process, &lease), checkpoint);
     lease
 }
@@ -168,17 +183,21 @@ fn fixed_nested_leases_restore_and_isolate() {
         let mut anchor = vm.clone();
         let mut journal = Journal::new(initial.len(), 32);
         open_request.token = uuid::Uuid::new_v4().to_string();
-        assert!(process
-            .call::<_, String>(12, &open_request)
-            .unwrap()
-            .is_empty());
+        assert!(
+            process
+                .call::<_, String>(12, &open_request)
+                .unwrap()
+                .is_empty()
+        );
         assert_eq!(snapshot(&mut process, &lease), initial);
         assert_eq!(process.call::<_, bool>(4, &lease.close()), Some(true));
         open_request.checkpoint = initial[..initial.len() - 1].to_vec();
-        assert!(process
-            .call::<_, String>(12, &open_request)
-            .unwrap()
-            .is_empty());
+        assert!(
+            process
+                .call::<_, String>(12, &open_request)
+                .unwrap()
+                .is_empty()
+        );
         open_request.checkpoint = initial;
         process.discard_next = true;
         assert!(process.call::<_, String>(12, &open_request).is_none());
@@ -217,10 +236,12 @@ fn fixed_nested_leases_restore_and_isolate() {
                 let bad = advance(&lease, invalid, budget, true);
                 assert!(process.call::<_, Vec<i32>>(13, &bad).unwrap().is_empty());
                 assert_eq!(snapshot(&mut process, &lease), previous);
-                assert!(process
-                    .call::<_, Vec<i32>>(11, &lease.request())
-                    .unwrap()
-                    .is_empty());
+                assert!(
+                    process
+                        .call::<_, Vec<i32>>(11, &lease.request())
+                        .unwrap()
+                        .is_empty()
+                );
             }
             if batch % 17 == 4 {
                 let stale = lease.clone();

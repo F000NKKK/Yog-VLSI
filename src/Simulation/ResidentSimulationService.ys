@@ -1,6 +1,6 @@
 using Yog.Native;
 
-// Internal infrastructure only. No native board selects this provider yet.
+// Internal infrastructure for explicitly selected, supported resident boards.
 // The static provider lives in the script host generation; it exposes no
 // unowned workspace and every caller must use a fresh lease token.
 public class ResidentSimulationService {
@@ -61,6 +61,10 @@ public class ResidentSimulationService {
     [Provide("yog-vlsi:resident_nested_snapshot")]
     public static i32[] SnapshotNested(string owner, string token, string epoch) =>
     _sessions.SnapshotNested(owner, token, epoch);
+
+    [Provide("yog-vlsi:resident_nested_inspect")]
+    public static i32[] InspectNested(string owner, string token, string epoch) =>
+    _sessions.InspectNested(owner, token, epoch);
 
     [Provide("yog-vlsi:resident_close")]
     public static bool Close(string owner, string token) =>

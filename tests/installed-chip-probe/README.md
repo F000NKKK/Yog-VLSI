@@ -53,3 +53,25 @@ VLSI-INSTALLED SCRIPT PASS: actual Installed constructor, JNI, 24 native compari
 The latter verified a live lease throughout the 24 comparisons and
 explicitly reconciled the final checkpoint. This is not a timing claim,
 physical player interaction or automatic default activation.
+
+The same disposable hook additionally creates a real keyed, non-tabulable
+nested circuit using `CircuitData::vm_with` and the real Installed
+constructor. Require both the existing inventory marker and
+`VLSI-NESTED NATIVE PASS` or `VLSI-NESTED SCRIPT PASS` respectively.
+The nested fixture uses an observer leaf (no lookup table) and compares
+60 batches with the independent native VM, including explicit server tick
+resets and zero budgets, then verifies the resident native anchor.
+
+Verified again on the same official Fabric beta.8/JDK21/Rust1.100 setup:
+both real keyed Installed nested modes passed the 60 comparisons,
+the existing 24-comparison inventory/default probe passed, and both
+servers exited 0 with all dimensions saved. Exact disposable artifacts:
+
+| Package | SHA256 |
+| --- | --- |
+| Test-copy VLSI | `f49af945ed79fb7c7d1840de4624703b3282d7044d395971277ed4646587e1ba` |
+| Pipes | `b3de6938e631f9934a9355c53ad0f9121672694de24669fb60e0f6525bdb8d80` |
+| Resident probe | `dec3be7cc7f322aaf9fdce222cca3417f8c96407ac8c3f60ca79c59375dff17e` |
+| Official Loader | `3a2aa48e11f780640b1cd1711e05d09ab8fc0f560c5e44050d62ea81a6cb5ef3` |
+
+No player interaction, CI benchmark or release was performed.

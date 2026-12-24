@@ -64,19 +64,19 @@ impl Transport for GameBus {
         yog_api::call_export("yog-vlsi", "resident_motion_snapshot", request)
     }
     fn open_inventory(&mut self, request: &InventoryOpenRequest) -> Option<String> {
-        crate::vm::resident::transport::InventoryTransport::open_inventory(
+        crate::vm::resident::transport::ResidentTransport::open_inventory(
             &mut crate::vm::resident::transport::GameBus,
             request,
         )
     }
     fn advance_inventory(&mut self, request: &AdvanceRequest) -> Option<Vec<i32>> {
-        crate::vm::resident::transport::InventoryTransport::advance_inventory(
+        crate::vm::resident::transport::ResidentTransport::advance_inventory(
             &mut crate::vm::resident::transport::GameBus,
             request,
         )
     }
     fn snapshot_inventory(&mut self, request: &Request) -> Option<Vec<i32>> {
-        crate::vm::resident::transport::InventoryTransport::snapshot_inventory(
+        crate::vm::resident::transport::ResidentTransport::snapshot_inventory(
             &mut crate::vm::resident::transport::GameBus,
             request,
         )
@@ -115,12 +115,12 @@ impl Transport for Process {
         Some(reply)
     }
     fn open_inventory(&mut self, request: &InventoryOpenRequest) -> Option<String> {
-        crate::vm::resident::transport::InventoryTransport::open_inventory(self, request)
+        crate::vm::resident::transport::ResidentTransport::open_inventory(self, request)
     }
     fn advance_inventory(&mut self, request: &AdvanceRequest) -> Option<Vec<i32>> {
-        crate::vm::resident::transport::InventoryTransport::advance_inventory(self, request)
+        crate::vm::resident::transport::ResidentTransport::advance_inventory(self, request)
     }
     fn snapshot_inventory(&mut self, request: &Request) -> Option<Vec<i32>> {
-        crate::vm::resident::transport::InventoryTransport::snapshot_inventory(self, request)
+        crate::vm::resident::transport::ResidentTransport::snapshot_inventory(self, request)
     }
 }

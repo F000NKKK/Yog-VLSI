@@ -20,3 +20,7 @@ VLSI_RESIDENT_JAVA="$JAVA_HOME/bin/java" VLSI_RESIDENT_CLASSPATH="$work/classes:
     cargo test --locked --manifest-path obj/Cargo.toml --lib \
     vm::tests::nested_recursive_snapshots::resident::fixed_nested_leases_restore_and_isolate \
     -- --ignored --exact --nocapture 2>&1 | tee "$work/resident.log"
+VLSI_RESIDENT_JAVA="$JAVA_HOME/bin/java" VLSI_RESIDENT_CLASSPATH="$work/classes:$YOG_JAVA_API_JAR" \
+    cargo test --locked --manifest-path obj/Cargo.toml --lib \
+    board::chip_simulation::tests::installed_nested_backend \
+    -- --ignored --exact --nocapture 2>&1 | tee "$work/installed.log"
