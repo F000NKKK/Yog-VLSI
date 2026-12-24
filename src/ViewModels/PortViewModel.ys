@@ -7,51 +7,51 @@ public sealed class PortViewModel {
     public bool Ready = false;
 
     private PortMode _mode = PortMode.Input;
-    public bool IsInput => this._mode == PortMode.Input;
-    public bool IsOutput => this._mode == PortMode.Output;
-    public bool IsBidirectional => this._mode == PortMode.Bidirectional;
+    public bool IsInput => _mode == PortMode.Input;
+    public bool IsOutput => _mode == PortMode.Output;
+    public bool IsBidirectional => _mode == PortMode.Bidirectional;
 
     public bool Load(string label, i32 mode, i32 channel, bool redstone, string chipTitle, string redstoneTitle, i32 channelLimit) {
-        this.Ready = false;
+        Ready = false;
         if (mode < 0 || mode > 2 || (redstone && mode == 2)
             || channelLimit < 0 || channel < 0 || channel > channelLimit || (!redstone && channel != 0)) {
             return false;
         }
-        this.ChipPort = !redstone;
-        this.Title = redstone ? redstoneTitle : chipTitle;
-        this.Label = label;
-        this.Channel = channel == 0 ? "" : channel.ToString();
-        this._mode = (PortMode)mode;
-        this.Ready = true;
+        ChipPort = !redstone;
+        Title = redstone ? redstoneTitle : chipTitle;
+        Label = label;
+        Channel = channel == 0 ? "" : channel.ToString();
+        _mode = (PortMode)mode;
+        Ready = true;
         return true;
     }
 
     public void SelectInput() {
-        if (this.Ready) {
-            this._mode = PortMode.Input;
+        if (Ready) {
+            _mode = PortMode.Input;
         }
     }
 
     public void SelectOutput() {
-        if (this.Ready) {
-            this._mode = PortMode.Output;
+        if (Ready) {
+            _mode = PortMode.Output;
         }
     }
 
     public void SelectBidirectional() {
-        if (this.Ready && this.ChipPort) {
-            this._mode = PortMode.Bidirectional;
+        if (Ready && ChipPort) {
+            _mode = PortMode.Bidirectional;
         }
     }
 
     public void Done() {
-        if (!this.Ready) {
+        if (!Ready) {
             return;
         }
         // Native owns the target and packet validation. Only edited fields
         // cross the generated VM boundary, never world identity or position.
-        if (Port.Submit(this.Label, (i32)this._mode, this.ChipPort ? "" : this.Channel)) {
-            this.Ready = false;
+        if (Port.Submit(Label, (i32)_mode, ChipPort ? "" : Channel)) {
+            Ready = false;
         }
     }
 }

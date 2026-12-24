@@ -7,7 +7,7 @@ public sealed class WorkbenchViewModel {
     private decimal _unsignedOffset = decimal.Parse("18446744073709551616");
 
     private readonly decimal Unsigned(i64 bits) {
-        return bits < 0 ? (decimal) bits + this._unsignedOffset : (decimal) bits;
+        return bits < 0 ? (decimal) bits + _unsignedOffset : (decimal) bits;
     }
 
     public readonly WorkbenchPresentation Project(in i64[] stored, in i64[] cost, in i64[] units,
@@ -22,7 +22,7 @@ public sealed class WorkbenchViewModel {
             if (units[i] <= 0) {
                 return new WorkbenchPresentation(false, new List<WorkbenchMaterialView>(), false);
             }
-            let balance = new MaterialBalance(this.Unsigned(stored[i]), this.Unsigned(cost[i]), (decimal) units[i]);
+            let balance = new MaterialBalance(Unsigned(stored[i]), Unsigned(cost[i]), (decimal) units[i]);
             canFabricate = canFabricate && balance.CostMet;
             rows.Add(new WorkbenchMaterialView(balance.Stored, balance.Required, balance.Vial(vialHeight, fullLog10), balance.CostMet));
         }

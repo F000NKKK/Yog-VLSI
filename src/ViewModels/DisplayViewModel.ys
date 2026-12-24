@@ -8,20 +8,20 @@ public sealed class DisplayViewModel {
     private i32 _maxFirst = 1;
     private string _summaryFormat = "";
     public bool Load(i32 size, i32 channel, i32 maxSize, i32 channels, i32 busChannels, string summaryFormat) {
-        this.Ready = false;
+        Ready = false;
         if (maxSize < 1 || channels < 1 || busChannels < channels
             || busChannels > 65535 || maxSize > 65535
             || size < 1 || size > maxSize || channel < 1 || channel > busChannels - channels + 1) {
             return false;
         }
-        this._originalSize = size;
-        this._maxSize = maxSize;
-        this._channels = channels;
-        this._maxFirst = busChannels - channels + 1;
-        this._summaryFormat = summaryFormat;
-        this.Size = size.ToString();
-        this.Channel = channel.ToString();
-        this.Ready = true;
+        _originalSize = size;
+        _maxSize = maxSize;
+        _channels = channels;
+        _maxFirst = busChannels - channels + 1;
+        _summaryFormat = summaryFormat;
+        Size = size.ToString();
+        Channel = channel.ToString();
+        Ready = true;
         return true;
     }
     private i32 ReadUnsigned(string text, i32 fallback, i32 maximum) {
@@ -43,12 +43,12 @@ public sealed class DisplayViewModel {
         if (value < 1) { return 1; }
         return value > maximum ? maximum : value;
     }
-    public i32 First => this.ReadUnsigned(this.Channel, 1, this._maxFirst);
-    public string ChannelSummary => this._summaryFormat.Replace("""{first}""", this.First.ToString())
-        .Replace("""{last}""", (this.First + this._channels - 1).ToString());
+    public i32 First => ReadUnsigned(Channel, 1, _maxFirst);
+    public string ChannelSummary => _summaryFormat.Replace("""{first}""", First.ToString())
+        .Replace("""{last}""", (First + _channels - 1).ToString());
     public void Done() {
-        if (!this.Ready) { return; }
-        let size = this.ReadUnsigned(this.Size, this._originalSize, this._maxSize);
-        if (Display.Submit(size, this.First)) { this.Ready = false; }
+        if (!Ready) { return; }
+        let size = ReadUnsigned(Size, _originalSize, _maxSize);
+        if (Display.Submit(size, First)) { Ready = false; }
     }
 }
