@@ -124,7 +124,6 @@ pub(crate) trait ResidentTransport {
     fn snapshot_inventory(&mut self, request: &Request) -> Option<Vec<i32>>;
     fn open_nested(&mut self, request: &NestedOpenRequest) -> Option<String>;
     fn advance_nested(&mut self, request: &NestedAdvanceRequest) -> Option<Vec<i32>>;
-    fn snapshot_nested(&mut self, request: &Request) -> Option<Vec<i32>>;
     fn inspect_nested(&mut self, request: &Request) -> Option<Vec<i32>>;
     fn close(&mut self, request: &CloseRequest) -> Option<bool>;
 }
@@ -146,9 +145,6 @@ impl ResidentTransport for GameBus {
     }
     fn advance_nested(&mut self, request: &NestedAdvanceRequest) -> Option<Vec<i32>> {
         yog_api::call_export("yog-vlsi", "resident_nested_advance", request)
-    }
-    fn snapshot_nested(&mut self, request: &Request) -> Option<Vec<i32>> {
-        yog_api::call_export("yog-vlsi", "resident_nested_snapshot", request)
     }
     fn inspect_nested(&mut self, request: &Request) -> Option<Vec<i32>> {
         yog_api::call_export("yog-vlsi", "resident_nested_inspect", request)

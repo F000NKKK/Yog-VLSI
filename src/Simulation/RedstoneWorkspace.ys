@@ -180,6 +180,29 @@ public class RedstoneWorkspace {
     public readonly i32[] InspectResidentTree() =>
         !this._ready || this._nested == null ? new i32[0] : this._nested!.InspectResidentTree(in this._board.Geometry);
 
+    // Reconciliation asks for only native-observable state, not the
+    // complete restorable checkpoint or a second call across JNI.
+    public readonly i32[] InspectResidentState() {
+        if (!this._ready || this._nested == null) { return new i32[0]; }
+        let count = this._board.Count;
+        let tree = this._nested!.InspectResidentTree(in this._board.Geometry);
+        let length = 9i64 + (i64)count * 9 + tree.Length;
+        if (length > 2147483647i64) { return new i32[0]; }
+        let mut frame = new i32[(i32)length];
+        frame[0] = 1; frame[1] = 1; frame[2] = this._board.Size;
+        frame[3] = (i32)this._tick; frame[4] = (i32)(this._tick >> 32);
+        frame[5] = this._quiet ? 1 : 0; frame[6] = count;
+        frame[7 + count] = count * 8;
+        for (let mut rank = 0; rank < count; rank += 1) {
+            frame[7 + rank] = this._board.Index(rank);
+        }
+        this._board.Columns.WriteState(ref frame, 8 + count);
+        let end = 8 + count * 9;
+        frame[end] = tree.Length;
+        for (let mut i = 0; i < tree.Length; i += 1) { frame[end + i + 1] = tree[i]; }
+        return frame;
+    }
+
     public i32 NestedChildCount => !this._ready || this._nested == null ? 0 : this._nested!.ChildCount;
     public readonly i32[] InspectNestedChild(i32 ordinal) =>
         !this._ready || this._nested == null ? new i32[0] : this._nested.InspectChild(ordinal);

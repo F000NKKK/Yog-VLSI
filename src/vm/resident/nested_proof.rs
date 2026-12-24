@@ -34,10 +34,14 @@ impl NestedProof {
         Some(Self { root, tree })
     }
 
-    pub fn matches(&self, checkpoint: &[i32], tree: &[i32]) -> bool {
-        checkpoint.len() > self.root.len()
-            && checkpoint.starts_with(&self.root)
-            && tree == self.tree
+    pub fn matches(&self, frame: &[i32]) -> bool {
+        let Some((length, tree)) = frame
+            .get(self.root.len()..)
+            .and_then(|tail| tail.split_first())
+        else {
+            return false;
+        };
+        frame.starts_with(&self.root) && *length == self.tree.len() as i32 && tree == self.tree
     }
 
     fn bus_level(vm: &RedstoneVM, index: u32, side: u8, channel: u16) -> u8 {

@@ -94,9 +94,6 @@ impl ResidentTransport for Process {
     fn advance_nested(&mut self, request: &NestedAdvanceRequest) -> Option<Vec<i32>> {
         self.call(13, request)
     }
-    fn snapshot_nested(&mut self, request: &Request) -> Option<Vec<i32>> {
-        self.call(14, request)
-    }
     fn inspect_nested(&mut self, request: &Request) -> Option<Vec<i32>> {
         let mut reply: Vec<i32> = self.call(15, request)?;
         if std::mem::take(&mut self.corrupt_next_nested_inspect) {

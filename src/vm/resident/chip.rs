@@ -238,12 +238,9 @@ impl<T: ResidentTransport> ResidentChip<T> {
 
     fn reconcile(&mut self) -> Option<u32> {
         let lease = self.lease.as_ref()?;
-        let (remote, tree) = match &self.mode {
-            ResidentMode::Inventory => (self.transport.snapshot_inventory(&lease.request()), None),
-            ResidentMode::Nested { .. } => (
-                self.transport.snapshot_nested(&lease.request()),
-                self.transport.inspect_nested(&lease.request()),
-            ),
+        let remote = match &self.mode {
+            ResidentMode::Inventory => self.transport.snapshot_inventory(&lease.request()),
+            ResidentMode::Nested { .. } => self.transport.inspect_nested(&lease.request()),
         };
         let replay = self.journal.replay(&mut self.native);
         let verified_size = match &self.mode {
@@ -252,12 +249,11 @@ impl<T: ResidentTransport> ResidentChip<T> {
                 .map(|expected| expected.len()),
             ResidentMode::Nested { .. } => remote
                 .as_ref()
-                .zip(tree.as_ref())
-                .filter(|(checkpoint, tree)| {
+                .filter(|proof_frame| {
                     NestedProof::capture(&self.native)
-                        .is_some_and(|proof| proof.matches(checkpoint, tree))
+                        .is_some_and(|proof| proof.matches(proof_frame))
                 })
-                .map(|(checkpoint, _)| checkpoint.len()),
+                .map(Vec::len),
         };
         match verified_size {
             Some(words) if replay.matched => self.journal.reset_limit(words),

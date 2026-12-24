@@ -296,4 +296,134 @@ fn verify_nested() -> bool {
         );
     }
     identical
+        && (std::env::var("VLSI_NESTED_BENCH").as_deref() != Ok("1")
+            || benchmark_nested(&mid, &load))
+}
+
+fn benchmark_nested(mid: &CircuitData, load: &dyn Fn(&str) -> Option<CircuitData>) -> bool {
+    const WARMUP: usize = 64;
+    const SAMPLES: usize = 512;
+    for units in [1u32, 16, 64] {
+        let mut circuit = CircuitData {
+            size: 16,
+            ..Default::default()
+        };
+        for unit in 0..units {
+            let y = 1 + (unit / 8) * 2;
+            let z = 1 + (unit % 8) * 2;
+            let wrapper = nested_wrapper(chip_meta("nested-probe-mid", mid));
+            for mut block in wrapper.blocks {
+                block.y = y;
+                block.z = z;
+                circuit.blocks.push(block);
+            }
+            for mut port in wrapper.ports {
+                port.y = y;
+                port.z = z;
+                port.label = format!("{}-{unit}", port.label);
+                circuit.ports.push(port);
+            }
+            for mut alu in wrapper.alus {
+                alu.y = y;
+                alu.z = z;
+                circuit.alus.push(alu);
+            }
+        }
+        let vm = circuit.vm_with(load, 0);
+        let inputs: Vec<_> = circuit
+            .ports
+            .iter()
+            .filter(|p| p.dir.inputs())
+            .map(|p| (p.x, p.y, p.z))
+            .collect();
+        let outputs: Vec<_> = circuit
+            .ports
+            .iter()
+            .filter(|p| p.dir.outputs())
+            .map(|p| (p.x, p.y, p.z))
+            .collect();
+        let mut native = BoardChipSimulation::select(
+            vm.clone(),
+            inputs.clone(),
+            outputs.clone(),
+            &format!("benchmark-native-{units}"),
+            8,
+            BackendPreference::Native,
+            crate::vm::resident::GameBus,
+        );
+        let mut script = BoardChipSimulation::select(
+            vm,
+            inputs.clone(),
+            outputs.clone(),
+            &format!("benchmark-script-{units}"),
+            8,
+            BackendPreference::Script,
+            crate::vm::resident::GameBus,
+        );
+        let mut native_times = Vec::with_capacity(SAMPLES);
+        let mut script_times = Vec::with_capacity(SAMPLES);
+        for batch in 0..WARMUP + SAMPLES {
+            let (n, s) = if batch % 2 == 0 {
+                let n = sample_nested(&mut native, &inputs, &outputs, batch);
+                let s = sample_nested(&mut script, &inputs, &outputs, batch);
+                (n, s)
+            } else {
+                let s = sample_nested(&mut script, &inputs, &outputs, batch);
+                let n = sample_nested(&mut native, &inputs, &outputs, batch);
+                (n, s)
+            };
+            if n.0 != s.0
+                || n.1 != s.1
+                || !matches!(&script, BoardChipSimulation::Resident(r) if r.live())
+            {
+                yog_api::error!("VLSI-NESTED BENCH FAIL: {units}/{batch}");
+                return false;
+            }
+            if batch >= WARMUP {
+                native_times.push(n.2);
+                script_times.push(s.2);
+            }
+        }
+        let BoardChipSimulation::Resident(mut owner) = script else {
+            return false;
+        };
+        if !owner.verify_checkpoint() {
+            return false;
+        }
+        native_times.sort_unstable();
+        script_times.sort_unstable();
+        let stats = |t: &[u128]| {
+            (
+                t[SAMPLES / 2],
+                t[SAMPLES * 95 / 100],
+                t.iter().sum::<u128>() / SAMPLES as u128,
+            )
+        };
+        let (np50, np95, navg) = stats(&native_times);
+        let (sp50, sp95, savg) = stats(&script_times);
+        yog_api::info!(
+            "VLSI-NESTED BENCH PASS units={units} warmup={WARMUP} samples={SAMPLES} native_ns_p50={np50} native_ns_p95={np95} native_ns_avg={navg} script_ns_p50={sp50} script_ns_p95={sp95} script_ns_avg={savg}"
+        );
+    }
+    true
+}
+
+fn sample_nested(
+    sim: &mut BoardChipSimulation,
+    inputs: &[(u32, u32, u32)],
+    outputs: &[(u32, u32, u32)],
+    batch: usize,
+) -> (u32, Vec<u8>, u128) {
+    let start = Instant::now();
+    sim.new_tick();
+    for (i, &(x, y, z)) in inputs.iter().enumerate() {
+        let level = if (batch / 3 + i) % 2 == 0 { 15 } else { 0 };
+        sim.set_input(x, y, z, level);
+    }
+    let steps = sim.settle_until(8, start + Duration::from_secs(30));
+    let levels = outputs
+        .iter()
+        .map(|&(x, y, z)| sim.output(x, y, z))
+        .collect();
+    (steps, levels, start.elapsed().as_nanos())
 }

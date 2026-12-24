@@ -75,3 +75,10 @@ servers exited 0 with all dimensions saved. Exact disposable artifacts:
 | Official Loader | `3a2aa48e11f780640b1cd1711e05d09ab8fc0f560c5e44050d62ea81a6cb5ef3` |
 
 No player interaction, CI benchmark or release was performed.
+
+Optional local benchmark: set `VLSI_NESTED_BENCH=1` on the same
+throwaway server. The hook alternates Native/Script installed selectors
+for 1, 16 and 64 independent keyed ALUs; 64 warmups and 512 samples
+each. It requires equal steps and outputs, a live Script lease, and
+a final verified checkpoint. The logged p50/p95/mean include the
+actual JNI and reconciliation costs, not just VM computation.

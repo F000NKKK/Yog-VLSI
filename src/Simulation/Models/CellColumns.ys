@@ -49,6 +49,20 @@ public sealed class CellColumns {
         this.Points[rank] = source.Points[from];
     }
 
+    public readonly void WriteState(ref i32[] frame, i32 offset) {
+        for (let mut rank = 0; rank < this.Count; rank += 1) {
+            let at = offset + rank * 8;
+            frame[at] = this.Codes[rank];
+            frame[at + 1] = this.Powers[rank];
+            frame[at + 2] = this.Strong[rank];
+            frame[at + 3] = this.Weak[rank];
+            frame[at + 4] = this.Timers[rank];
+            frame[at + 5] = this.Ports[rank];
+            frame[at + 6] = this.Watched[rank];
+            frame[at + 7] = this.Points[rank];
+        }
+    }
+
     // Only the detached native/test transport is packed; movement itself
     // uses typed changes and dense columns, not a frame of untyped integers.
     public bool Import(in i32[] state) {

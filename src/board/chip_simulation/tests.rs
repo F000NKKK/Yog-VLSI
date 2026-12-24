@@ -31,9 +31,6 @@ impl ResidentTransport for Shared {
     fn advance_nested(&mut self, r: &NestedAdvanceRequest) -> Option<Vec<i32>> {
         self.0.borrow_mut().advance_nested(r)
     }
-    fn snapshot_nested(&mut self, r: &Request) -> Option<Vec<i32>> {
-        self.0.borrow_mut().snapshot_nested(r)
-    }
     fn inspect_nested(&mut self, r: &Request) -> Option<Vec<i32>> {
         self.0.borrow_mut().inspect_nested(r)
     }
@@ -58,9 +55,6 @@ impl ResidentTransport for NoCalls {
     }
     fn advance_nested(&mut self, _: &NestedAdvanceRequest) -> Option<Vec<i32>> {
         panic!("unexpected nested advance")
-    }
-    fn snapshot_nested(&mut self, _: &Request) -> Option<Vec<i32>> {
-        panic!("unexpected nested snapshot")
     }
     fn inspect_nested(&mut self, _: &Request) -> Option<Vec<i32>> {
         panic!("unexpected nested proof")
@@ -483,6 +477,10 @@ fn installed_nested_backend() {
         BoardChipSimulation::Native(_)
     ));
     let process = Rc::try_unwrap(shared.0).ok().unwrap().into_inner();
+    // Owner reconciliation needs only one exact proof RPC. Full restorable
+    // checkpoint transport is exercised by the separate lease lifecycle test.
+    assert_eq!(process.calls[14], 0);
+    assert!(process.calls[15] > 0);
     process.finish();
     eprintln!(
         "60 real installed nested owners, 3600 native comparisons, {checkpoints} explicit reconciliations, 3 native failures recovered"
