@@ -1,0 +1,42 @@
+// Detached internal checkpoint. The same cursor is used for validation
+// and application, after the entire recursive state has been checked.
+public sealed class NestedCheckpoint {
+    private List<i32> _words = new List<i32>();
+    private i32 _position = 0;
+    private bool _valid = true;
+
+    public NestedCheckpoint() {}
+    public NestedCheckpoint(in i32[] words) {
+        for (let mut i = 0; i < words.Length; i += 1) { this._words.Add(words[i]); }
+    }
+
+    public bool Complete => this._valid && this._position == this._words.Count;
+    public void Rewind() { this._position = 0; this._valid = true; }
+    public void Write(i32 word) { this._words.Add(word); }
+    public void WriteArray(in i32[] words) {
+        this.Write(words.Length);
+        for (let mut i = 0; i < words.Length; i += 1) { this.Write(words[i]); }
+    }
+
+    public i32 Read() {
+        if (this._position == this._words.Count) { this._valid = false; return 0; }
+        let word = this._words[this._position];
+        this._position += 1;
+        return word;
+    }
+
+    public bool Match(i32 expected) => this.Read() == expected && this._valid;
+    public bool MatchArray(in i32[] expected) {
+        if (!this.Match(expected.Length)) { return false; }
+        for (let mut i = 0; i < expected.Length; i += 1) {
+            if (!this.Match(expected[i])) { return false; }
+        }
+        return true;
+    }
+
+    public readonly i32[] Detach() {
+        let mut frame = new i32[this._words.Count];
+        for (let mut i = 0; i < frame.Length; i += 1) { frame[i] = this._words[i]; }
+        return frame;
+    }
+}

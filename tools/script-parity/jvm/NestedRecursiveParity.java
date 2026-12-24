@@ -71,6 +71,7 @@ public final class NestedRecursiveParity {
         var workspace = new RedstoneWorkspace();
         int boards = 0, batches = 0, serverTicks = 0, quiet = 0, zero = 0, exhausted = 0, maxDepth = 0, maxActiveDepth = 0, deepQuiet = 0;
         long cells = 0, treeFields = 0, stepsTotal = 0;
+        int restored = 0, rejected = 0, wrongTopology = 0;
         while (input.hasRemaining()) {
             int size = input.getInt();
             int[] indices = read(input, input.getInt());
@@ -123,6 +124,42 @@ public final class NestedRecursiveParity {
                         || !Arrays.equals(tree, workspace.InspectNestedTree(channels)))
                         throw new AssertionError(label + " invalid live replacement");
                 }
+                if (batch % 7 == 3) {
+                    int[] checkpoint = workspace.CheckpointNested();
+                    if (checkpoint.length == 0) throw new AssertionError(label + " empty checkpoint");
+                    var resumed = new RedstoneWorkspace();
+                    if (!resumed.InitializeNestedChips(size, indices, initial, alus, routes, childFrame)
+                        || !resumed.RestoreNested(checkpoint))
+                        throw new AssertionError(label + " cannot restore identical topology");
+                    words(checkpoint, resumed.CheckpointNested(), label + " restored checkpoint");
+                    words(expected, resumed.Snapshot(), label + " restored cells");
+                    words(tree, resumed.InspectNestedTree(channels), label + " restored tree");
+                    int[] truncated = Arrays.copyOf(checkpoint, checkpoint.length - 1);
+                    int[] extra = Arrays.copyOf(checkpoint, checkpoint.length + 1);
+                    int[] invalid = checkpoint.clone();
+                    invalid[invalid.length - 1] = Integer.MAX_VALUE;
+                    for (int[] damaged : new int[][]{truncated, extra, invalid}) {
+                        if (resumed.RestoreNested(damaged)) throw new AssertionError(label + " accepted corrupted checkpoint");
+                        words(checkpoint, resumed.CheckpointNested(), label + " corrupted restore mutated live state");
+                        rejected++;
+                    }
+                    int[] other = routes.clone();
+                    for (int route = 0; route < other.length; route += 7) {
+                        if (other[route + 1] == 1) {
+                            other[route + 3] ^= 0x8000;
+                            var different = new RedstoneWorkspace();
+                            if (different.InitializeNestedChips(size, indices, initial, alus, other, childFrame)) {
+                                int[] previous = different.CheckpointNested();
+                                if (different.RestoreNested(checkpoint)) throw new AssertionError(label + " accepted mismatched topology");
+                                words(previous, different.CheckpointNested(), label + " changed topology mutated");
+                                wrongTopology++;
+                            }
+                            break;
+                        }
+                    }
+                    workspace = resumed;
+                    restored++;
+                }
                 if (expectedQuiet == 1) quiet++;
                 if (budget == 0) zero++;
                 if (budget > 0 && expectedSteps == budget && expectedQuiet == 0) exhausted++;
@@ -137,10 +174,11 @@ public final class NestedRecursiveParity {
         equal(3600, batches, "batches");
         equal(3, maxDepth, "actual max nested board depth");
         equal(3, maxActiveDepth, "executed nested board depth");
-        if (quiet == 0 || zero == 0 || exhausted == 0 || deepQuiet == 0 || serverTicks == batches) throw new AssertionError("missing settle coverage");
+        if (quiet == 0 || zero == 0 || exhausted == 0 || deepQuiet == 0 || serverTicks == batches || restored == 0 || wrongTopology == 0) throw new AssertionError("missing settle coverage");
         if (!workspace.Initialize(4, new int[]{0}, new int[]{1,0,0,0,0,0,0,0})
             || workspace.InspectNestedTree(new int[]{0}).length != 0 || workspace.SettleNestedBudget(1).length != 0)
             throw new AssertionError("recursive state leaked into static workspace");
+        System.out.printf("Recursive checkpoint: %d fresh restores, %d rejected corrupt frames, %d rejected topology changes%n", restored, rejected, wrongTopology);
         System.out.printf("Recursive settle parity: %d boards, %d batches, %d outer steps, %d server ticks, depth %d (active %d), %d quiet (%d deep), %d zero, %d exhausted, %d parent fields, %d recursive tree fields%n",
             boards, batches, stepsTotal, serverTicks, maxDepth, maxActiveDepth, quiet, deepQuiet, zero, exhausted, cells, treeFields);
     }

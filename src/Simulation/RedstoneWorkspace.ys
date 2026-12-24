@@ -532,6 +532,80 @@ public class RedstoneWorkspace {
         return true;
     }
 
+    // A recursive checkpoint is internal and tied to the same validated
+    // immutable board topology, not a game save or an Installed request.
+    public readonly i32[] CheckpointNested() {
+        if (!this._ready || this._nested == null) { return new i32[0]; }
+        let mut checkpoint = new NestedCheckpoint();
+        checkpoint.Write(1);
+        this.CaptureState(ref checkpoint);
+        return checkpoint.Detach();
+    }
+
+    public bool RestoreNested(in i32[] frame) {
+        if (!this._ready || this._nested == null) { return false; }
+        let mut checkpoint = new NestedCheckpoint(in frame);
+        if (!checkpoint.Match(1) || !this.RestoreState(ref checkpoint, false) || !checkpoint.Complete) { return false; }
+        checkpoint.Rewind();
+        return checkpoint.Match(1) && this.RestoreState(ref checkpoint, true) && checkpoint.Complete;
+    }
+
+    // Child workspaces can be leaves; neither dynamic motion nor inventory
+    // belongs to the fixed-topology checkpoint format.
+    public readonly void CaptureState(ref NestedCheckpoint checkpoint) {
+        checkpoint.Write(this._nested == null ? 0 : 1);
+        checkpoint.Write(this._board.Size);
+        checkpoint.Write((i32)this._tick);
+        checkpoint.Write((i32)(this._tick >> 32));
+        checkpoint.Write(this._quiet ? 1 : 0);
+        let indices = this.SnapshotIndices();
+        let state = this.Snapshot();
+        checkpoint.WriteArray(in indices);
+        checkpoint.WriteArray(in state);
+        if (this._nested != null) { this._nested!.Capture(ref checkpoint); }
+    }
+
+    private readonly bool MatchesCode(i32 old, i32 current) {
+        if (old == current) { return true; }
+        return BlockCode.Kind(old) == BlockCode.Torch && BlockCode.Kind(current) == BlockCode.Torch
+            && BlockCode.AttachedFace(old) == BlockCode.AttachedFace(current) && Supports(current);
+    }
+
+    private bool RestoreCells(ref NestedCheckpoint checkpoint, bool apply) {
+        let count = this._board.Count;
+        if (!checkpoint.Match(count)) { return false; }
+        for (let mut i = 0; i < count; i += 1) {
+            if (!checkpoint.Match(this._board.Index(i))) { return false; }
+        }
+        if (!checkpoint.Match(count * 8)) { return false; }
+        let mut state = new i32[count * 8];
+        for (let mut i = 0; i < state.Length; i += 1) { state[i] = checkpoint.Read(); }
+        for (let mut i = 0; i < count; i += 1) {
+            if (!this.MatchesCode(this._board.Columns.Codes[i], state[i * 8])) { return false; }
+        }
+        let mut columns = new CellColumns(count);
+        if (!columns.Import(in state)) { return false; }
+        if (apply) { this._board.Columns = move columns; }
+        return true;
+    }
+
+    public bool RestoreState(ref NestedCheckpoint checkpoint, bool apply) {
+        if (!this._ready || this._motion != null || this._inventory != null
+            || !checkpoint.Match(this._nested == null ? 0 : 1) || !checkpoint.Match(this._board.Size)) { return false; }
+        let low = checkpoint.Read();
+        let high = checkpoint.Read();
+        let tick = (i64)(((u64)(i64)high << 32) | ((u64)(i64)low & 4294967295u64));
+        let quiet = checkpoint.Read();
+        if (tick < 0 || quiet < 0 || quiet > 1 || (quiet == 1 && tick == 0)
+            || !this.RestoreCells(ref checkpoint, apply)) { return false; }
+        if (this._nested != null && !this._nested!.Restore(ref checkpoint, apply)) { return false; }
+        if (apply) {
+            this._tick = tick;
+            this._quiet = quiet == 1;
+        }
+        return true;
+    }
+
     public readonly i32[] SnapshotIndices() {
         if (!this._ready) { return new i32[0]; }
         let mut indices = new i32[this._board.Count];

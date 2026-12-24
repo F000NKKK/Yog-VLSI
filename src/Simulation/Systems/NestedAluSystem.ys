@@ -349,4 +349,62 @@ public sealed class NestedAluSystem {
             }
         }
     }
+
+    // Structural columns are compared exactly: same-sized boards with
+    // different routes must not consume each other's scheduling state.
+    private readonly void CaptureTopology(ref NestedCheckpoint checkpoint) {
+        checkpoint.WriteArray(in this._aluRanks);
+        checkpoint.WriteArray(in this._childEnds);
+        checkpoint.WriteArray(in this._ends);
+        checkpoint.WriteArray(in this._sourceChildren);
+        checkpoint.WriteArray(in this._sourcePorts);
+        checkpoint.WriteArray(in this._sourceFaces);
+        checkpoint.WriteArray(in this._sourceSlots);
+        checkpoint.WriteArray(in this._sinkFaces);
+        for (let mut route = 0; route < this._driveActive.Length; route += 1) {
+            checkpoint.Write(this._driveActive[route] ? 1 : 0);
+        }
+    }
+
+    private bool MatchTopology(ref NestedCheckpoint checkpoint) {
+        if (!checkpoint.MatchArray(in this._aluRanks) || !checkpoint.MatchArray(in this._childEnds)
+            || !checkpoint.MatchArray(in this._ends) || !checkpoint.MatchArray(in this._sourceChildren)
+            || !checkpoint.MatchArray(in this._sourcePorts) || !checkpoint.MatchArray(in this._sourceFaces)
+            || !checkpoint.MatchArray(in this._sourceSlots) || !checkpoint.MatchArray(in this._sinkFaces)) { return false; }
+        for (let mut route = 0; route < this._driveActive.Length; route += 1) {
+            if (!checkpoint.Match(this._driveActive[route] ? 1 : 0)) { return false; }
+        }
+        return true;
+    }
+
+    public readonly void Capture(ref NestedCheckpoint checkpoint) {
+        this.CaptureTopology(ref checkpoint);
+        checkpoint.Write(this._primed ? 1 : 0);
+        for (let mut alu = 0; alu < this._unstable.Length; alu += 1) { checkpoint.Write(this._unstable[alu] ? 1 : 0); }
+        this._channels.Capture(ref checkpoint);
+        checkpoint.Write(this._children.Length);
+        for (let mut child = 0; child < this._children.Length; child += 1) { this._children[child].Capture(ref checkpoint); }
+    }
+
+    public bool Restore(ref NestedCheckpoint checkpoint, bool apply) {
+        if (!this.MatchTopology(ref checkpoint)) { return false; }
+        let primed = checkpoint.Read();
+        if (primed < 0 || primed > 1) { return false; }
+        let mut unstableCount = 0;
+        for (let mut alu = 0; alu < this._unstable.Length; alu += 1) {
+            let unstable = checkpoint.Read();
+            if (unstable < 0 || unstable > 1 || (primed == 0 && unstable != 0)) { return false; }
+            if (unstable == 1) { unstableCount += 1; }
+            if (apply) { this._unstable[alu] = unstable == 1; }
+        }
+        if (!this._channels.Restore(ref checkpoint, apply) || !checkpoint.Match(this._children.Length)) { return false; }
+        for (let mut child = 0; child < this._children.Length; child += 1) {
+            if (!this._children[child].Restore(ref checkpoint, apply)) { return false; }
+        }
+        if (apply) {
+            this._primed = primed == 1;
+            this._unstableCount = unstableCount;
+        }
+        return true;
+    }
 }

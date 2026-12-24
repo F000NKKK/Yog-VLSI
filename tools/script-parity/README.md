@@ -461,3 +461,8 @@ queried channel levels, pending/unstable, child budgets, settled-on
 inputs, clock/quiet and every cell word. The nested initialization tree
 is validated separately from runtime state and is not a restore format.
 The resident protocol and default native backend are unchanged.
+
+The recursive settle fixture also exercises the internal fixed-topology checkpoint:
+a freshly initialized workspace resumes from the live tree every seven batches,
+then continues against the original native oracle. Truncated, trailing, corrupt
+and mismatched-route frames must leave the live checkpoint unchanged.

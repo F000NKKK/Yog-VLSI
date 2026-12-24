@@ -125,4 +125,51 @@ public sealed class NestedChipInstance {
         for (let mut i = 0; i < state.Length; i += 1) { reply[start + i + 2] = state[i]; }
         return reply;
     }
+
+    public readonly void Capture(ref NestedCheckpoint checkpoint) {
+        checkpoint.Write(this._budget);
+        checkpoint.WriteArray(in this._inputs);
+        checkpoint.WriteArray(in this._outputs);
+        checkpoint.WriteArray(in this._sources);
+        checkpoint.Write(this._left);
+        checkpoint.Write(this._pending ? 1 : 0);
+        checkpoint.Write(this._settled ? 1 : 0);
+        checkpoint.Write(this._publish ? 1 : 0);
+        checkpoint.WriteArray(in this._sample);
+        checkpoint.WriteArray(in this._settledOn);
+        checkpoint.WriteArray(in this._outputLevels);
+        this._workspace.CaptureState(ref checkpoint);
+    }
+
+    private bool RestoreLevels(ref NestedCheckpoint checkpoint, ref i32[] levels, bool apply) {
+        if (!checkpoint.Match(levels.Length)) { return false; }
+        for (let mut i = 0; i < levels.Length; i += 1) {
+            let level = checkpoint.Read();
+            if (level < 0 || level > 15) { return false; }
+            if (apply) { levels[i] = level; }
+        }
+        return true;
+    }
+
+    public bool Restore(ref NestedCheckpoint checkpoint, bool apply) {
+        if (!checkpoint.Match(this._budget) || !checkpoint.MatchArray(in this._inputs)
+            || !checkpoint.MatchArray(in this._outputs) || !checkpoint.MatchArray(in this._sources)) { return false; }
+        let left = checkpoint.Read();
+        let pending = checkpoint.Read();
+        let settled = checkpoint.Read();
+        let publish = checkpoint.Read();
+        if (left < 0 || left > this._budget || pending < 0 || pending > 1 || settled < 0 || settled > 1
+            || publish != 0) { return false; }
+        if (!this.RestoreLevels(ref checkpoint, ref this._sample, apply)
+            || !this.RestoreLevels(ref checkpoint, ref this._settledOn, apply)
+            || !this.RestoreLevels(ref checkpoint, ref this._outputLevels, apply)
+            || !this._workspace.RestoreState(ref checkpoint, apply)) { return false; }
+        if (apply) {
+            this._left = left;
+            this._pending = pending == 1;
+            this._settled = settled == 1;
+            this._publish = false;
+        }
+        return true;
+    }
 }

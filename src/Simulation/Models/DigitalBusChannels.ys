@@ -3,6 +3,7 @@
 public sealed class DigitalBusChannels {
     private Dictionary<i64, i32> _slots = new Dictionary<i64, i32>();
     private i32 _count = 0;
+    private i64[] _slotKeys;
     private i32[] _levels;
     private i32[] _driverHead;
     private i32[] _readerHead;
@@ -16,6 +17,7 @@ public sealed class DigitalBusChannels {
 
     public DigitalBusChannels(i32 contacts, i32 alus) {
         this._pending = new bool[alus];
+        this._slotKeys = new i64[contacts * 2];
         this._levels = new i32[contacts * 2];
         this._driverHead = new i32[contacts * 2];
         this._readerHead = new i32[contacts * 2];
@@ -37,6 +39,7 @@ public sealed class DigitalBusChannels {
         let slot = this._count;
         this._count += 1;
         this._slots.Add(key, slot);
+        this._slotKeys[slot] = key;
         this._driverHead[slot] = -1;
         this._readerHead[slot] = -1;
         return slot;
@@ -97,5 +100,63 @@ public sealed class DigitalBusChannels {
         for (let mut at = this._readerHead[slot]; at >= 0; at = this._readerNext[at]) {
             this._pending[this._readerAlu[at]] = true;
         }
+    }
+
+    // Slot identity, driver power and pending readers are authoritative at a
+    // completed step. Changed flags are transient between Drive and Publish.
+    public readonly void Capture(ref NestedCheckpoint checkpoint) {
+        checkpoint.Write(this._count);
+        checkpoint.WriteArray(in this._driverSlot);
+        checkpoint.WriteArray(in this._driverNext);
+        checkpoint.WriteArray(in this._readerNext);
+        checkpoint.WriteArray(in this._readerAlu);
+        for (let mut slot = 0; slot < this._count; slot += 1) {
+            let key = this._slotKeys[slot];
+            checkpoint.Write((i32)key);
+            checkpoint.Write((i32)(key >> 32));
+            checkpoint.Write(this._levels[slot]);
+        }
+        for (let mut i = 0; i < this._driverPower.Length; i += 1) { checkpoint.Write(this._driverPower[i]); }
+        for (let mut i = 0; i < this._pending.Length; i += 1) { checkpoint.Write(this._pending[i] ? 1 : 0); }
+    }
+
+    public bool Restore(ref NestedCheckpoint checkpoint, bool apply) {
+        if (!checkpoint.Match(this._count) || !checkpoint.MatchArray(in this._driverSlot)
+            || !checkpoint.MatchArray(in this._driverNext) || !checkpoint.MatchArray(in this._readerNext)
+            || !checkpoint.MatchArray(in this._readerAlu)) { return false; }
+        let mut levels = new i32[this._count];
+        for (let mut slot = 0; slot < this._count; slot += 1) {
+            let key = this._slotKeys[slot];
+            if (!checkpoint.Match((i32)key) || !checkpoint.Match((i32)(key >> 32))) { return false; }
+            let level = checkpoint.Read();
+            if (level < 0 || level > 15) { return false; }
+            levels[slot] = level;
+        }
+        let mut power = new i32[this._driverPower.Length];
+        for (let mut i = 0; i < power.Length; i += 1) {
+            let level = checkpoint.Read();
+            if (level < 0 || level > 15 || (this._driverSlot[i] < 0 && level != 0)) { return false; }
+            power[i] = level;
+        }
+        for (let mut slot = 0; slot < this._count; slot += 1) {
+            let mut maximum = 0;
+            for (let mut at = this._driverHead[slot]; at >= 0; at = this._driverNext[at]) {
+                maximum = Math.Max(maximum, power[at]);
+            }
+            if (maximum != levels[slot]) { return false; }
+        }
+        for (let mut i = 0; i < this._pending.Length; i += 1) {
+            let pending = checkpoint.Read();
+            if (pending < 0 || pending > 1) { return false; }
+            if (apply) { this._pending[i] = pending == 1; }
+        }
+        if (apply) {
+            for (let mut slot = 0; slot < this._count; slot += 1) {
+                this._levels[slot] = levels[slot];
+                this._changed[slot] = false;
+            }
+            this._driverPower = move power;
+        }
+        return true;
     }
 }
