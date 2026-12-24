@@ -1,5 +1,7 @@
 //! Dedicated-server-only smoke probe. Never install in a production world.
 mod display;
+mod inventory;
+mod inventory_fixture;
 mod motion;
 mod port;
 mod service;
@@ -10,6 +12,12 @@ use std::sync::{Arc, Mutex};
 use yog_api::{Mod, Registry};
 
 struct Probe;
+
+struct ProbeLeases {
+    electrical: Session,
+    motion: Session,
+    inventory: Session,
+}
 
 fn check(session: &Session, input: i32) -> bool {
     let Some(reply) = session.advance(vec![0, input], 32) else {
@@ -75,7 +83,15 @@ impl Mod for Probe {
                 && display::verify("START")
                 && workbench::verify("START")
             {
-                startup().and_then(|session| motion::startup().map(|dynamic| (session, dynamic)))
+                startup().and_then(|electrical| {
+                    let motion = motion::startup()?;
+                    let inventory = inventory::startup()?;
+                    Some(ProbeLeases {
+                        electrical,
+                        motion,
+                        inventory,
+                    })
+                })
             } else {
                 None
             };
@@ -101,17 +117,21 @@ impl Mod for Probe {
             let Ok(mut state) = ticking.lock() else {
                 return;
             };
-            let Some((stale, dynamic)) = state.as_ref() else {
+            let Some(stale) = state.as_ref() else {
                 return;
             };
-            let Some(ok) = after_reload(stale) else {
+            let Some(ok) = after_reload(&stale.electrical) else {
                 return;
             };
-            let Some(motion_ok) = motion::after_reload(dynamic) else {
+            let Some(motion_ok) = motion::after_reload(&stale.motion) else {
+                return;
+            };
+            let Some(inventory_ok) = inventory::after_reload(&stale.inventory) else {
                 return;
             };
             if ok
                 && motion_ok
+                && inventory_ok
                 && port::verify("RELOAD")
                 && display::verify("RELOAD")
                 && workbench::verify("RELOAD")

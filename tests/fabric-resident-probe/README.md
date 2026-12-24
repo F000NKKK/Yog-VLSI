@@ -225,3 +225,51 @@ VLSI-RESIDENT RELOAD PASS: old epoch rejected, fresh lease works
 
 The public release jar was not modified. The test did not cover other
 Minecraft versions, actual player interaction or rendered client UI.
+
+### Combined inventory checkpoint probe
+
+The native fixture in `src/inventory_fixture.rs` contains the exact
+initial, extended, retracted and re-extended VM frames and results.
+The ordinary native test `game_probe_frames_match_native_vm` verifies
+these against actual VM execution (including slot IDs/counts, RNG and
+all cell fields). The probe sends the same data through generated
+typed JNI exports, checks invalid updates leave state unchanged, then
+reopens from the authoritative extended frame after hot reload.
+
+To regenerate the fixture from the real VM (only when the board
+scenario deliberately changes), run from the VLSI root:
+
+```sh
+VLSI_INVENTORY_PROBE_SOURCE="$(realpath tests/fabric-resident-probe/src/inventory_fixture.rs)" \
+  cargo test --locked --manifest-path obj/Cargo.toml --lib \
+  vm::tests::script_batch::resident::inventory::export_inventory_probe -- --ignored --exact
+rustfmt --edition 2024 tests/fabric-resident-probe/src/inventory_fixture.rs
+```
+
+Latest actual Linux x86_64 Fabric 1.19.2 run, exact Loader beta.8
+Java API, JDK 21, Rust 1.100, CLI 0.61:
+
+| Package | SHA256 |
+| --- | --- |
+| Pipes | `f03dcdf29471031b21d6a878c10fee80d79b8f7883096d5cad8bf400aec0faa9` |
+| VLSI | `8a0ee710e59aecb085d9b8ccd6c2a6b503ea13e619dcdc4f780366fe4aaecf64` |
+| Probe | `f4a7a9e1c0f6b0387b172f5131f7517cff9d473dc0907472831838622d9c1f5a` |
+
+Exact-source dev runtime SHA256:
+`002a0a78ad2eeedba03890db4bf9857af4699853638e1710bbded44fc47ea566`.
+Test-only Fabric jar SHA256:
+`5e50e51a8afad36343e717ee2972a8725be75a0b051016d253e0ef4f0e41d1b8`.
+The original public artifact was verified unchanged; all other
+entries of the dev copy were byte-identical. Both runs exited 0
+with the test world saved. All existing static/motion/UI service
+probe checks also passed. Dedicated game evidence:
+
+```text
+VLSI-INVENTORY START PASS: actual JNI native checkpoint, items, geometry and RNG
+VLSI-INVENTORY RELOAD PASS: old lease rejected, authoritative inventory restored
+VLSI-RESIDENT lifecycle PASS (see server log)
+```
+
+The startup marker was observed on both public and dev runtimes;
+reload was tested only with the authenticated dev runtime and returned
+`yog-vlsi: ok`. This is not a player/client or default gameplay test.

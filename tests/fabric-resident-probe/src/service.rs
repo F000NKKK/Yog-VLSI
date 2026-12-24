@@ -27,6 +27,13 @@ struct MotionOpen {
 }
 
 #[derive(Schema)]
+struct InventoryOpen {
+    owner: String,
+    token: String,
+    frame: Vec<i32>,
+}
+
+#[derive(Schema)]
 struct Advance {
     owner: String,
     token: String,
@@ -52,6 +59,7 @@ struct Close {
 enum Mode {
     Static,
     Motion,
+    Inventory,
 }
 
 pub struct Session {
@@ -76,6 +84,28 @@ impl Session {
             uuid::Uuid::new_v4().to_string(),
             Mode::Motion,
         )
+    }
+
+    pub fn fresh_inventory(frame: &[i32]) -> Option<Self> {
+        Self::open_inventory(uuid::Uuid::new_v4().to_string(), frame)
+    }
+
+    pub fn reopen_inventory(&self, frame: &[i32]) -> Option<Self> {
+        Self::open_inventory(self.owner.clone(), frame)
+    }
+
+    fn open_inventory(owner: String, frame: &[i32]) -> Option<Self> {
+        let token = uuid::Uuid::new_v4().to_string();
+        let reply = yog_api::call_export::<_, String>(
+            "yog-vlsi",
+            "resident_inventory_open",
+            &InventoryOpen {
+                owner: owner.clone(),
+                token: token.clone(),
+                frame: frame.to_vec(),
+            },
+        );
+        Self::from_reply(owner, token, Mode::Inventory, reply)
     }
 
     pub fn reopen(&self) -> Option<Self> {
@@ -144,7 +174,12 @@ impl Session {
                 };
                 yog_api::call_export::<_, String>("yog-vlsi", "resident_motion_open", &request)
             }
+            Mode::Inventory => return None,
         };
+        Self::from_reply(owner, token, mode, reply)
+    }
+
+    fn from_reply(owner: String, token: String, mode: Mode, reply: Option<String>) -> Option<Self> {
         match reply {
             Some(epoch) if !epoch.is_empty() => Some(Self {
                 owner,
@@ -170,6 +205,7 @@ impl Session {
             match self.mode {
                 Mode::Static => "resident_advance",
                 Mode::Motion => "resident_motion_advance",
+                Mode::Inventory => "resident_inventory_advance",
             },
             &Advance {
                 owner: self.owner.clone(),
@@ -187,6 +223,7 @@ impl Session {
             match self.mode {
                 Mode::Static => "resident_snapshot",
                 Mode::Motion => "resident_motion_snapshot",
+                Mode::Inventory => "resident_inventory_snapshot",
             },
             &Snapshot {
                 owner: self.owner.clone(),

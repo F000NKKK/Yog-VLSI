@@ -69,6 +69,9 @@ public final class ResidentServiceProcess {
                     case 6 -> reply = generation.answer("OpenMotion", request);
                     case 7 -> reply = generation.answer("AdvanceMotion", request);
                     case 8 -> reply = generation.answer("SnapshotMotion", request);
+                    case 9 -> reply = generation.answer("OpenInventory", request);
+                    case 10 -> reply = generation.answer("AdvanceInventory", request);
+                    case 11 -> reply = generation.answer("SnapshotInventory", request);
                     default -> throw new IllegalArgumentException("unknown method " + method);
                 }
                 output.writeInt(Integer.reverseBytes(reply.length));

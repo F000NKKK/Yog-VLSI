@@ -36,7 +36,7 @@ pub(super) fn motion_open_request(
     })
 }
 
-fn cell_state(c: &Cell) -> Option<[i32; CELL_FIELDS]> {
+pub(super) fn cell_state(c: &Cell) -> Option<[i32; CELL_FIELDS]> {
     Some([
         i32::try_from(c.block.code()).ok()?,
         i32::from(c.power),

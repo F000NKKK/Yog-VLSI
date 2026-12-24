@@ -24,6 +24,13 @@ pub(super) struct MotionOpenRequest {
 }
 
 #[derive(Schema)]
+pub(super) struct InventoryOpenRequest {
+    pub owner: String,
+    pub token: String,
+    pub frame: Vec<i32>,
+}
+
+#[derive(Schema)]
 pub(super) struct AdvanceRequest {
     owner: String,
     token: String,
@@ -87,6 +94,9 @@ pub(super) trait Transport {
     fn open_motion(&mut self, request: &MotionOpenRequest) -> Option<String>;
     fn advance_motion(&mut self, request: &AdvanceRequest) -> Option<Vec<i32>>;
     fn snapshot_motion(&mut self, request: &Request) -> Option<Vec<i32>>;
+    fn open_inventory(&mut self, request: &InventoryOpenRequest) -> Option<String>;
+    fn advance_inventory(&mut self, request: &AdvanceRequest) -> Option<Vec<i32>>;
+    fn snapshot_inventory(&mut self, request: &Request) -> Option<Vec<i32>>;
 }
 
 /// Production-shaped adapter, not connected to a board in this release.
@@ -114,6 +124,15 @@ impl Transport for GameBus {
     fn snapshot_motion(&mut self, request: &Request) -> Option<Vec<i32>> {
         yog_api::call_export("yog-vlsi", "resident_motion_snapshot", request)
     }
+    fn open_inventory(&mut self, request: &InventoryOpenRequest) -> Option<String> {
+        yog_api::call_export("yog-vlsi", "resident_inventory_open", request)
+    }
+    fn advance_inventory(&mut self, request: &AdvanceRequest) -> Option<Vec<i32>> {
+        yog_api::call_export("yog-vlsi", "resident_inventory_advance", request)
+    }
+    fn snapshot_inventory(&mut self, request: &Request) -> Option<Vec<i32>> {
+        yog_api::call_export("yog-vlsi", "resident_inventory_snapshot", request)
+    }
 }
 
 /// Actual Rust Message bytes over a local process pipe, decoded and encoded
@@ -124,6 +143,7 @@ pub(super) struct Process {
     output: BufReader<ChildStdout>,
     pub discard_next: bool,
     pub corrupt_next_motion_snapshot: bool,
+    pub corrupt_next_inventory_snapshot: bool,
 }
 
 impl Process {
@@ -144,6 +164,7 @@ impl Process {
             output,
             discard_next: false,
             corrupt_next_motion_snapshot: false,
+            corrupt_next_inventory_snapshot: false,
         }
     }
 
@@ -202,6 +223,20 @@ impl Transport for Process {
             // owner must reject it without importing or retrying remote state.
             let count = reply.get_mut(3)?;
             *count += 1;
+        }
+        Some(reply)
+    }
+    fn open_inventory(&mut self, request: &InventoryOpenRequest) -> Option<String> {
+        self.call(9, request)
+    }
+    fn advance_inventory(&mut self, request: &AdvanceRequest) -> Option<Vec<i32>> {
+        self.call(10, request)
+    }
+    fn snapshot_inventory(&mut self, request: &Request) -> Option<Vec<i32>> {
+        let mut reply: Vec<i32> = self.call(11, request)?;
+        if std::mem::take(&mut self.corrupt_next_inventory_snapshot) {
+            // A well-encoded but inconsistent RNG bit pattern.
+            *reply.get_mut(7)? ^= 1;
         }
         Some(reply)
     }

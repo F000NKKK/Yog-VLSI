@@ -1,5 +1,6 @@
 use super::{
     checkpoint,
+    inventory::{inventory_checkpoint, inventory_open_request},
     motion::{motion_checkpoint, motion_open_request},
     native_advance, open_request, *,
 };
@@ -11,6 +12,7 @@ use transport::{AdvanceRequest, Session, Transport};
 enum Mode {
     Static,
     Motion,
+    Inventory,
 }
 
 /// Test-only resident owner. The native checkpoint and complete request
@@ -46,6 +48,14 @@ impl<T: Transport> Owner<T> {
         Self::open_mode(transport, native, owner, Mode::Motion)
     }
 
+    pub(super) fn open_inventory_for(
+        transport: Rc<RefCell<T>>,
+        native: RedstoneVM,
+        owner: String,
+    ) -> Option<Self> {
+        Self::open_mode(transport, native, owner, Mode::Inventory)
+    }
+
     fn open_mode(
         transport: Rc<RefCell<T>>,
         native: RedstoneVM,
@@ -60,6 +70,9 @@ impl<T: Transport> Owner<T> {
             Mode::Motion => transport
                 .borrow_mut()
                 .open_motion(&motion_open_request(&native, &owner, &token)?),
+            Mode::Inventory => transport
+                .borrow_mut()
+                .open_inventory(&inventory_open_request(&native, &owner, &token)?),
         };
         let mut session = Session {
             owner,
@@ -148,6 +161,7 @@ impl<T: Transport> Owner<T> {
         let reply = match self.mode {
             Mode::Static => self.transport.borrow_mut().advance(&frame),
             Mode::Motion => self.transport.borrow_mut().advance_motion(&frame),
+            Mode::Inventory => self.transport.borrow_mut().advance_inventory(&frame),
         };
         // Even a missing reply may mean the request executed. Keep it
         // separate from the confirmed journal, never retry it remotely.
@@ -174,6 +188,10 @@ impl<T: Transport> Owner<T> {
             Mode::Motion => (
                 self.transport.borrow_mut().snapshot_motion(&request),
                 motion_checkpoint(&native),
+            ),
+            Mode::Inventory => (
+                self.transport.borrow_mut().snapshot_inventory(&request),
+                inventory_checkpoint(&native).expect("supported native inventory"),
             ),
         };
         if actual.as_deref() != Some(expected.as_slice()) {

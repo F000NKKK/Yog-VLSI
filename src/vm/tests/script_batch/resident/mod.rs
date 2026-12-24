@@ -1,4 +1,5 @@
 //! Typed service lifecycle and lossless native fallback before activation.
+mod inventory;
 mod motion;
 mod owner;
 mod transport;

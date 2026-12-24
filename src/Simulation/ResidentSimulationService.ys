@@ -33,6 +33,20 @@ public class ResidentSimulationService {
     public static i32[] SnapshotMotion(string owner, string token, string epoch) =>
     _sessions.SnapshotMotion(owner, token, epoch);
 
+    // Complete versioned inventory frame, distinct from the electrical
+    // and motion-only leases. The native owner is still authoritative.
+    [Provide("yog-vlsi:resident_inventory_open")]
+    public static string OpenInventory(string owner, string token, i32[] frame) =>
+    _sessions.OpenInventory(owner, token, in frame);
+
+    [Provide("yog-vlsi:resident_inventory_advance")]
+    public static i32[] AdvanceInventory(string owner, string token, string epoch, i32[] updates, i32 budget) =>
+    _sessions.AdvanceInventory(owner, token, epoch, in updates, budget);
+
+    [Provide("yog-vlsi:resident_inventory_snapshot")]
+    public static i32[] SnapshotInventory(string owner, string token, string epoch) =>
+    _sessions.SnapshotInventory(owner, token, epoch);
+
     [Provide("yog-vlsi:resident_close")]
     public static bool Close(string owner, string token) =>
     _sessions.Close(owner, token);
