@@ -36,6 +36,8 @@ mod mesh_window_tests;
 mod raster_tests;
 #[cfg(test)]
 mod register_tests;
+#[cfg(test)]
+mod triangle_tests;
 
 /// A mesh drawn with a transform.
 #[derive(Debug, Clone, PartialEq, Schema)]
@@ -310,45 +312,16 @@ impl Raster {
 
     /// A filled triangle of screen points with depths (bigger is nearer).
     fn triangle(&mut self, p: [[f32; 3]; 3], c: [u8; 4]) {
-        let edge = |a: [f32; 3], b: [f32; 3], x: f32, y: f32| {
-            (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])
-        };
-        let area = edge(p[0], p[1], p[2][0], p[2][1]);
-        if area.abs() < 1e-6 {
-            return;
-        }
-        let lo = |i: usize| {
-            p.iter()
-                .map(|q| q[i])
-                .fold(f32::MAX, f32::min)
-                .floor()
-                .max(0.0) as i32
-        };
-        let hi = |i: usize, max: i32| {
-            p.iter()
-                .map(|q| q[i])
-                .fold(f32::MIN, f32::max)
-                .ceil()
-                .min(max as f32 - 1.0) as i32
-        };
-        for y in lo(1)..=hi(1, self.h) {
-            for x in lo(0)..=hi(0, self.w) {
-                let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
-                let w = [
-                    edge(p[1], p[2], fx, fy) / area,
-                    edge(p[2], p[0], fx, fy) / area,
-                    edge(p[0], p[1], fx, fy) / area,
-                ];
-                if w.iter().all(|&w| w >= 0.0) {
-                    let z = w[0] * p[0][2] + w[1] * p[1][2] + w[2] * p[2][2];
-                    let i = (y * self.w + x) as usize;
-                    if z >= self.depth[i] {
-                        self.depth[i] = z;
-                        self.px[i] = c;
-                    }
-                }
-            }
-        }
+        let triangle = yog_script_native::YsRasterTriangle::new(
+            p[0][0], p[0][1], p[0][2], p[1][0], p[1][1], p[1][2], p[2][0], p[2][1], p[2][2],
+        );
+        triangle.ys_Draw(
+            self.px.as_flattened_mut(),
+            &mut self.depth,
+            self.w,
+            self.h,
+            &c,
+        );
     }
 }
 
