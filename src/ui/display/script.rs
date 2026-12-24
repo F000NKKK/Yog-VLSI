@@ -3,7 +3,7 @@ use std::ffi::OsStr;
 use yog_api::sync::{LazyLock, Mutex};
 use yog_api::{Registry, Schema};
 
-use super::{DisplayEdit, CHANNEL};
+use super::{CHANNEL, DisplayEdit};
 use crate::{
     cables::BUS_CHANNELS,
     display::{CHANNELS, MAX_SIZE},

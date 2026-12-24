@@ -4,7 +4,7 @@
 use yog_api::ui::Pointer;
 
 use super::layout::PinAt;
-use super::{Drag, Graph, GRIP, HEAD, OFF_GRAPH, ROW};
+use super::{Drag, GRIP, Graph, HEAD, OFF_GRAPH, ROW};
 use crate::board::{self, AluId, BoardView, Node, Request, Wire};
 
 /// What the pointer did on the graph `g`; whether the graph took it.

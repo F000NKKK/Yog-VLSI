@@ -214,8 +214,12 @@ fn assert_same_state(native: &RedstoneVM, scripted: &RedstoneVM) {
         let a = native.get(index);
         let b = scripted.get(index);
         assert_eq!(
-            (a.block, a.power, a.strong, a.weak, a.timer, a.port_in, a.watched, a.points),
-            (b.block, b.power, b.strong, b.weak, b.timer, b.port_in, b.watched, b.points)
+            (
+                a.block, a.power, a.strong, a.weak, a.timer, a.port_in, a.watched, a.points
+            ),
+            (
+                b.block, b.power, b.strong, b.weak, b.timer, b.port_in, b.watched, b.points
+            )
         );
     }
 }

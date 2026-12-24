@@ -25,8 +25,9 @@ pub(in crate::vm) use batch::SimulationBatch;
 #[cfg(test)]
 pub(in crate::vm) use journal::Journal;
 
-
-#[cfg(test)]
-pub(crate) use super::tests::nested_recursive_snapshots::{board as nested_fixture, keyed_board as keyed_nested_fixture};
 #[cfg(test)]
 pub(crate) use super::tests::nested_recursive_snapshots::resident::assert_native_anchor as assert_nested_native;
+#[cfg(test)]
+pub(crate) use super::tests::nested_recursive_snapshots::{
+    board as nested_fixture, keyed_board as keyed_nested_fixture,
+};

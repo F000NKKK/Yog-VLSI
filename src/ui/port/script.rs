@@ -3,7 +3,7 @@ use std::ffi::OsStr;
 use yog_api::sync::{LazyLock, Mutex};
 use yog_api::{Registry, Schema};
 
-use super::{mode_from_wire, valid_fields, PortEdit, CHANNEL};
+use super::{CHANNEL, PortEdit, mode_from_wire, valid_fields};
 use crate::{cables, res::Strings, vm::PortMode};
 
 yog_api::ui_include!("Views/Port");

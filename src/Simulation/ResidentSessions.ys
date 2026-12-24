@@ -175,10 +175,14 @@ public readonly sealed class ResidentSessions {
     }
 
     public readonly i32[] InspectNested(string owner, string token, string epoch) {
-        if (epoch != _epoch) { return new i32[0]; }
+        if (epoch != _epoch) {
+            return new i32[0];
+        }
         lock (_owners, ref let owners) {
             let mut lease = owners.TryGetValue(owner);
-            if (lease == null || lease.Token != token) { return new i32[0]; }
+            if (lease == null || lease.Token != token) {
+                return new i32[0];
+            }
             return lease.Workspace.InspectResidentState();
         }
     }

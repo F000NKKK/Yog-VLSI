@@ -20,8 +20,8 @@
 use std::collections::HashMap;
 use yog_api::sync::{LazyLock, Mutex};
 
-use yog_api::yog_ids::{game, gamemode};
 use yog_api::Schema;
+use yog_api::yog_ids::{game, gamemode};
 use yog_api::{BlockPos, EventPhase, Registry};
 
 use crate::cables;

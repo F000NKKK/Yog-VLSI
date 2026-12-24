@@ -258,7 +258,8 @@ impl ChipSim {
         if let Some(key) = &self.key {
             // Fixed non-tabulable circuits (e.g. observers or nested ALUs)
             // stay stepped. Respect a previously compiled table regardless.
-            if self.vm.tabulable().is_ok() || matches!(TABLES.lock().get(key), Some(Slot::Ready(_))) {
+            if self.vm.tabulable().is_ok() || matches!(TABLES.lock().get(key), Some(Slot::Ready(_)))
+            {
                 return None;
             }
         }

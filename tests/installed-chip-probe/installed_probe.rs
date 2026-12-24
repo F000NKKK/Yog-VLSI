@@ -1,12 +1,12 @@
 //! Test-only hook copied into a disposable VLSI source tree, never registered
 //! by the shipping mod. Exercises the root Installed constructor on a real host.
 use super::{
-    Installed,
     chip_simulation::{BackendPreference, BoardChipSimulation},
+    Installed,
 };
 use crate::chip::{ChipMeta, CircuitBlock, CircuitData, Port, SavedAlu};
 use crate::content::Tier;
-use crate::vm::{Facing, NestedPin, PortMode, resident::inventory_checkpoint};
+use crate::vm::{resident::inventory_checkpoint, Facing, NestedPin, PortMode};
 use std::time::{Duration, Instant};
 
 fn block(x: u32, y: u32, z: u32, state: &str, items: Vec<(u8, String, u8)>) -> CircuitBlock {
