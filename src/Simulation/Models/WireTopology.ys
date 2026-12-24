@@ -1,3 +1,5 @@
+using System.Linq;
+
 // Build actual-wire CSR from the board's existing sparse geometry.
 // This pass runs only on topology replacement, not on each propagation tick.
 public sealed class WireTopology {
@@ -64,11 +66,9 @@ public sealed class WireTopology {
         if (!Valid(in offsets, in links)) { return false; }
         let count = offsets.Length - 1;
         let mut cellRanks = new i32[count];
-        let mut ownedOffsets = new i32[offsets.Length];
-        let mut ownedLinks = new i32[links.Length];
+        let ownedOffsets = offsets.ToArray();
+        let ownedLinks = links.ToArray();
         for (let mut i = 0; i < count; i += 1) { cellRanks[i] = i; }
-        for (let mut i = 0; i < offsets.Length; i += 1) { ownedOffsets[i] = offsets[i]; }
-        for (let mut i = 0; i < links.Length; i += 1) { ownedLinks[i] = links[i]; }
         _cellRanks = move cellRanks;
         _offsets = move ownedOffsets;
         _links = move ownedLinks;
