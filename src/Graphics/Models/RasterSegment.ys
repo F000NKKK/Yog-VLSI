@@ -1,5 +1,5 @@
 // A directed screen-space segment owns the Bresenham geometry and walk budget.
-// The pixel-storage backend consumes its plan without converting the framebuffer.
+// Native mutable byte borrows address the existing RGBA allocation directly.
 public sealed class RasterSegment {
     // Preserve the display's existing upper bound on off-screen walking.
     private const i32 MaximumSteps = 131072;
@@ -26,5 +26,38 @@ public sealed class RasterSegment {
     public readonly i32 Steps(i32 width, i32 height) {
         let limit = 2 * (width + height) + DistanceX - DistanceY;
         return limit < MaximumSteps ? limit : MaximumSteps;
+    }
+
+    public readonly void Draw(ref u8[] pixels, i32 width, i32 height, in u8[] color) {
+        let mut x = _fromX;
+        let mut y = _fromY;
+        let dx = DistanceX;
+        let dy = DistanceY;
+        let stepX = StepX;
+        let stepY = StepY;
+        let mut error = dx + dy;
+        let steps = Steps(width, height);
+        for (let mut step = 0; step < steps; step += 1) {
+            if (x >= 0 && x < width && y >= 0 && y < height) {
+                Paint(ref pixels, (y * width + x) * 4, in color);
+            }
+            if (x == _toX && y == _toY) { break; }
+            let doubled = 2 * error;
+            if (doubled >= dy) {
+                error += dy;
+                x += stepX;
+            }
+            if (doubled <= dx) {
+                error += dx;
+                y += stepY;
+            }
+        }
+    }
+
+    private readonly void Paint(ref u8[] pixels, i32 index, in u8[] color) {
+        pixels[index] = color[0];
+        pixels[index + 1] = color[1];
+        pixels[index + 2] = color[2];
+        pixels[index + 3] = color[3];
     }
 }

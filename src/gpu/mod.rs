@@ -278,26 +278,10 @@ impl Raster {
         }
     }
 
-    fn line(&mut self, (mut x0, mut y0): (i32, i32), (x1, y1): (i32, i32), c: [u8; 4]) {
+    fn line(&mut self, (x0, y0): (i32, i32), (x1, y1): (i32, i32), c: [u8; 4]) {
         let segment = yog_script_native::YsRasterSegment::new(x0, y0, x1, y1);
-        let (dx, dy) = (segment.ys_DistanceX(), segment.ys_DistanceY());
-        let (sx, sy) = (segment.ys_StepX(), segment.ys_StepY());
-        let mut err = dx.wrapping_add(dy);
-        for _ in 0..segment.ys_Steps(self.w, self.h) {
-            self.put(x0, y0, c);
-            if x0 == x1 && y0 == y1 {
-                break;
-            }
-            let e2 = err.wrapping_mul(2);
-            if e2 >= dy {
-                err = err.wrapping_add(dy);
-                x0 = x0.wrapping_add(sx);
-            }
-            if e2 <= dx {
-                err = err.wrapping_add(dx);
-                y0 = y0.wrapping_add(sy);
-            }
-        }
+        // Borrow the existing RGBA allocation as bytes, no repacking/scratch.
+        segment.ys_Draw(self.px.as_flattened_mut(), self.w, self.h, &c);
     }
 
     /// A filled triangle of screen points with depths (bigger is nearer).
