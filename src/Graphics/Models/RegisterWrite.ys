@@ -1,0 +1,46 @@
+// A byte written to a display register. A latched high byte takes precedence
+// over sign extension. The wire representation stays an unsigned 16-bit word.
+public sealed class RegisterWrite {
+    public const i32 Command = 0;
+    public const i32 Color = 1;
+    public const i32 Background = 2;
+    public const i32 X = 3;
+    public const i32 Y = 4;
+    public const i32 SecondX = 5;
+    public const i32 SecondY = 6;
+    public const i32 VertexPointer = 7;
+    public const i32 VertexData = 8;
+    public const i32 IndexPointer = 9;
+    public const i32 IndexData = 10;
+    public const i32 Mode = 11;
+    public const i32 FirstIndex = 12;
+    public const i32 IndexCount = 13;
+    public const i32 Yaw = 14;
+    public const i32 Pitch = 15;
+    public const i32 Roll = 16;
+    public const i32 Scale = 17;
+    public const i32 SpinYaw = 18;
+    public const i32 SpinPitch = 19;
+    public const i32 SpinRoll = 20;
+    public const i32 Width = 21;
+    public const i32 Height = 22;
+    public const i32 Count = 23;
+    public const i32 HighByte = 255;
+
+    private readonly i32 _address;
+    private readonly i32 _data;
+    private readonly i32 _highByte;
+
+    public RegisterWrite(i32 address, i32 data, i32 highByte) {
+        _address = address;
+        _data = data;
+        _highByte = highByte;
+    }
+
+    private bool IsSigned => _address == VertexData || _address == SpinYaw
+        || _address == SpinPitch || _address == SpinRoll;
+
+    private i32 ByteValue => IsSigned && _data >= 128 ? 65280 + _data : _data;
+
+    public i32 Value => _highByte >= 0 ? _highByte * 256 + _data : ByteValue;
+}

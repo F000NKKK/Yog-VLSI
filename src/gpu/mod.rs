@@ -30,6 +30,9 @@ pub mod cmd;
 pub mod mode;
 pub mod reg;
 
+#[cfg(test)]
+mod register_tests;
+
 /// A mesh drawn with a transform.
 #[derive(Debug, Clone, PartialEq, Schema)]
 pub struct Draw {
@@ -124,11 +127,7 @@ impl Gpu {
             self.high = Some(data);
             return;
         }
-        let value = match self.high.take() {
-            Some(h) => (h as u16) << 8 | data as u16,
-            None if reg::signed(r) => data as i8 as i16 as u16,
-            None => data as u16,
-        };
+        let value = reg::decode(r, data, self.high.take());
         self.set(r, value);
     }
 
