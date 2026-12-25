@@ -3,7 +3,9 @@
 //! buses under the In panel and the chips in columns between.
 
 use std::collections::HashMap;
-use yog_script_native::{YsGraphColumnLayout, YsGraphPinRanges, YsGraphRowLayout};
+use yog_script_native::{
+    YsGraphColumnLayout, YsGraphPinHit, YsGraphPinRanges, YsGraphPoint, YsGraphRowLayout,
+};
 
 use super::flow::{flow_depths, flow_layout};
 use super::{
@@ -95,10 +97,17 @@ impl Layout {
 
     /// The pin nearest `(x, y)` within reach.
     pub(super) fn hit(&self, x: f32, y: f32) -> Option<&PinAt> {
-        self.pins
-            .iter()
-            .filter(|p| (p.y - y).abs() <= p.reach_y && (p.x - x).abs() <= REACH * 2.0)
-            .min_by(|a, b| (a.x - x).abs().total_cmp(&(b.x - x).abs()))
+        let mut hit = YsGraphPinHit::new(YsGraphPoint::new(x, y), REACH * 2.0);
+        let mut nearest = None;
+        for pin in &self.pins {
+            if hit.ys_Consider(YsGraphPoint::new(pin.x, pin.y), pin.reach_y) {
+                nearest = Some(pin);
+                if hit.ys_Exact() {
+                    break;
+                }
+            }
+        }
+        nearest
     }
 
     /// The node whose title bar is at `(x, y)` (the topmost).
@@ -441,3 +450,7 @@ mod row_layout_tests;
 #[cfg(test)]
 #[path = "../../Alu/Tests/pin_ranges_tests.rs"]
 mod pin_ranges_tests;
+
+#[cfg(test)]
+#[path = "../../Alu/Tests/pin_hit_tests.rs"]
+mod pin_hit_tests;

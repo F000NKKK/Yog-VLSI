@@ -1,0 +1,28 @@
+// Nearest contact to a pointer. Equal horizontal distances retain the
+// first visible contact; an exact horizontal hit cannot be improved.
+public sealed class GraphPinHit {
+    private readonly GraphPoint _pointer;
+    private f32 _distance;
+
+    public GraphPinHit(GraphPoint pointer, f32 reachX) {
+        _pointer = pointer;
+        _distance = reachX;
+    }
+
+    public bool Found { get; private set; } = false;
+    public readonly bool Exact => Found && _distance == 0.0f32;
+
+    public bool Consider(GraphPoint point, f32 reachY) {
+        let y = Math.Abs(point.Y - _pointer.Y);
+        if (!(y <= reachY)) {
+            return false;
+        }
+        let x = Math.Abs(point.X - _pointer.X);
+        if (!(x <= _distance) || (Found && x == _distance)) {
+            return false;
+        }
+        _distance = x;
+        Found = true;
+        return true;
+    }
+}
