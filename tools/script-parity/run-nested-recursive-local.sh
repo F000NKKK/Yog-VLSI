@@ -14,8 +14,10 @@ cargo run --locked --manifest-path tools/script-parity/Cargo.toml --example emit
     "$work/generated/vlsi/parity"
 "$JAVA_HOME/bin/javac" --release 17 -encoding UTF-8 -cp "$YOG_JAVA_API_JAR" \
     -d "$work/classes" "$work/generated/vlsi/parity/"*.java \
-    tools/script-parity/jvm/NestedRecursiveParity.java tools/script-parity/jvm/ResidentServiceProcess.java
+    tools/script-parity/jvm/NestedRecursiveParity.java tools/script-parity/jvm/ResidentServiceProcess.java \
+    tools/script-parity/jvm/FixedSettleContract.java
 "$JAVA_HOME/bin/java" -cp "$work/classes:$YOG_JAVA_API_JAR" vlsi.parity.NestedRecursiveParity "$work/native.bin" | tee "$work/jvm.log"
+"$JAVA_HOME/bin/java" -cp "$work/classes:$YOG_JAVA_API_JAR" vlsi.parity.FixedSettleContract | tee "$work/scalar-contract.log"
 VLSI_RESIDENT_JAVA="$JAVA_HOME/bin/java" VLSI_RESIDENT_CLASSPATH="$work/classes:$YOG_JAVA_API_JAR" \
     cargo test --locked --manifest-path obj/Cargo.toml --lib \
     vm::tests::nested_recursive_snapshots::resident::fixed_nested_leases_restore_and_isolate \

@@ -79,11 +79,4 @@ public class SettleHistory {
         UpdateMotion(in board);
         return skip;
     }
-
-    public static i32[] Result(i32 steps, bool settled) {
-        let mut result = new i32[2];
-        result[0] = steps;
-        result[1] = settled ? 1 : 0;
-        return result;
-    }
 }

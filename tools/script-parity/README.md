@@ -628,3 +628,37 @@ At 1 and 4 chips the scan-only baseline is faster by roughly 14 and
 This is a membership microbenchmark, not the entire layout or FPS.
 The three existing canvas recordings were byte-identical to the
 previous native layout (9,065 operations).
+
+## Nested scalar settle allocations
+
+`RedstoneWorkspace.SettleFixedSteps` returns the consumed step count (or
+-1 on refusal); the existing workspace owns its quiet flag. A nested
+chip's input sampling, execution and budget commit remain separate.
+The child no longer builds a two-word result array, and resident advance
+builds only the final reply rather than a status array and a reply.
+Existing JVM/native wire-format entry points still return the same
+detached arrays. `FixedSettleContract` checks negative budgets, zero
+steps, quiet/clock state, invalidation and refusal of dynamic workspaces.
+
+Run the recursive fixture oracle first, then the local replay benchmark:
+
+```sh
+tools/script-parity/run-nested-recursive-local.sh "$work"
+tools/script-parity/run-nested-settle-allocation-local.sh "$work"
+```
+
+The benchmark compiles on JDK 21, replays all 60 boards / 3,600 batches,
+warms 30 replays and measures seven samples of five replays each. Board
+initialization and fixture parsing are outside the measured region. Its
+CSV columns are sample, wall ns/batch, caller CPU ns/batch, allocated
+bytes/batch, batches and checksum. It does not launch Minecraft.
+
+On local AMD EPYC 9V45 / Azul JDK 21, pinned CPU 3 and 4 (two alternating
+processes per revision and core; median of the final five samples per
+process), actual caller allocation fell from 48.253 to 6.488 / 9.358
+bytes per batch after JIT warmup. Caller CPU time was 4.568→4.756 µs
+and 4.811→4.572 µs respectively; wall timings varied substantially,
+so these results demonstrate lower allocation, not a sustained speedup.
+The static, piston, inventory batch and recursive native/JVM fixtures
+matched 4,244,558 fields in both revisions, including 540 fresh restores,
+1,620 rejected corrupt frames and 144 rejected topology changes.

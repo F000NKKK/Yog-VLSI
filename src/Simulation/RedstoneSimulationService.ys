@@ -13,13 +13,13 @@ public class RedstoneSimulationService {
             return new i32[0];
         }
         workspace.ResumeClock(hasTicked);
-        let result = workspace.SettleBudget(budget);
-        if (result.Length != 2) {
+        let steps = workspace.SettleFixedSteps(budget);
+        if (steps < 0) {
             return new i32[0];
         }
         let snapshot = workspace.Snapshot();
         let mut reply = new i32[snapshot.Length + 2];
-        reply[0] = result[0]; reply[1] = result[1];
+        reply[0] = steps; reply[1] = workspace.IsQuiet ? 1 : 0;
         for (let mut i = 0; i < snapshot.Length; i += 1) { reply[i + 2] = snapshot[i]; }
         return reply;
     }

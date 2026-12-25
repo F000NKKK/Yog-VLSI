@@ -92,20 +92,37 @@ public sealed class NestedChipInstance {
         if (!_pending) { return true; }
         _pending = false;
         if (SettledOnSample()) { return true; }
+        return ApplySample() && Advance();
+    }
+
+    private bool ApplySample() {
         for (let mut port = 0; port < _inputs.Length; port += 1) {
             if (!_workspace.SetPortInput(_inputs[port], _sample[port])) { return false; }
         }
+        return true;
+    }
+
+    private bool Advance() {
         // Inputs are written even when no steps remain this server tick.
         if (_left == 0) { _pending = true; return true; }
-        let result = _nested ? _workspace.SettleNestedBudget(_left) : _workspace.SettleBudget(_left);
-        if (result.Length != 2 || result[0] < 0 || result[0] > _left) { return false; }
-        _publish = true;
-        _settled = result[0] < _left;
-        _left -= result[0];
-        if (_settled) {
-            for (let mut port = 0; port < _sample.Length; port += 1) { _settledOn[port] = _sample[port]; }
-        } else { _pending = true; }
+        let used = _workspace.SettleFixedSteps(_left);
+        if (used < 0 || used > _left) { return false; }
+        CommitProgress(used);
         return true;
+    }
+
+    private void CommitProgress(i32 used) {
+        _publish = true;
+        _settled = used < _left;
+        _left -= used;
+        if (_settled) { RememberSample(); }
+        else { _pending = true; }
+    }
+
+    private void RememberSample() {
+        for (let mut port = 0; port < _sample.Length; port += 1) {
+            _settledOn[port] = _sample[port];
+        }
     }
 
     // The parent publishes output slots only after every child has run.
