@@ -1,0 +1,59 @@
+// Keeps the board's wire order within each chip slot. Non-chip endpoints
+// are represented by -1 at the host boundary; only u8 slots are indexed.
+public sealed class GraphWireIndex {
+    private i32[] _ends = new i32[257];
+    private i32[] _ranks = new i32[0];
+
+    public readonly i32 Start(i32 slot) => _ends[slot];
+    public readonly i32 End(i32 slot) => _ends[slot + 1];
+
+    public i32 this[i32 offset] {
+        get => _ranks[offset];
+    }
+
+    public void Rebuild(in i32[] slots) {
+        Count(in slots);
+        let count = Prefix();
+        let ranks = new i32[count];
+        _ranks = move ranks;
+        Place(in slots);
+        RestoreEnds(count);
+    }
+
+    private void Count(in i32[] slots) {
+        for (let mut slot = 0; slot < _ends.Length; slot += 1) {
+            _ends[slot] = 0;
+        }
+        foreach (let slot in slots) {
+            if (slot >= 0 && slot < _ends.Length - 1) {
+                _ends[slot + 1] += 1;
+            }
+        }
+    }
+
+    private i32 Prefix() {
+        for (let mut slot = 1; slot < _ends.Length; slot += 1) {
+            _ends[slot] += _ends[slot - 1];
+        }
+        return _ends[_ends.Length - 1];
+    }
+
+    private void Place(in i32[] slots) {
+        // Fill backward so each range retains the original wire order.
+        for (let mut rank = slots.Length - 1; rank >= 0; rank -= 1) {
+            let slot = slots[rank];
+            if (slot >= 0 && slot < _ends.Length - 1) {
+                _ends[slot + 1] -= 1;
+                _ranks[_ends[slot + 1]] = rank;
+            }
+        }
+    }
+
+    private void RestoreEnds(i32 count) {
+        for (let mut slot = 1; slot < _ends.Length; slot += 1) {
+            _ends[slot - 1] = _ends[slot];
+        }
+        let last = _ends.Length - 1;
+        _ends[last] = count;
+    }
+}

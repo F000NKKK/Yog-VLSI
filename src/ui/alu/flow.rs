@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use yog_script_native::YsGraphFlowDepths;
 
+use super::connections::Connections;
 use super::layout::chip_height;
 use super::{EDGE, GAP, HEAD, ROW};
 use crate::board::{BoardView, ChipView, Node, Pin};
@@ -61,6 +62,7 @@ pub(super) fn flow_layout(
         .collect();
     let mut f = Flow {
         view,
+        connections: Connections::new(view),
         placed,
         source_y,
         at: HashMap::new(),
@@ -102,13 +104,15 @@ fn sort_by(column: &mut Vec<&ChipView>, key: &dyn Fn(u8) -> Option<f32>) {
     *column = idx.into_iter().map(|i| column[i]).collect();
 }
 
-fn mean(ys: &[f32]) -> Option<f32> {
-    (!ys.is_empty()).then(|| ys.iter().sum::<f32>() / ys.len() as f32)
+fn mean(ys: impl Iterator<Item = f32>) -> Option<f32> {
+    let (total, count) = ys.fold((-0.0_f32, 0usize), |(sum, count), y| (sum + y, count + 1));
+    (count != 0).then(|| total / count as f32)
 }
 
 /// The columns being laid out: where each chip is so far.
 struct Flow<'a> {
     view: &'a BoardView,
+    connections: Connections<'a>,
     placed: &'a dyn Fn(Node) -> Option<(f32, f32)>,
     source_y: &'a dyn Fn(&Pin) -> Option<f32>,
     at: HashMap<u8, (f32, f32)>,
@@ -150,26 +154,20 @@ impl Flow<'_> {
 
     /// The mean height of what feeds the chip in `slot`.
     fn fed_from(&self, slot: u8) -> Option<f32> {
-        let ys: Vec<f32> = self
-            .view
-            .wires
-            .iter()
-            .filter(|w| w.to.node == Node::Chip(slot))
-            .filter_map(|w| (self.source_y)(&w.from).or_else(|| self.chip_pin_y(&w.from, true)))
-            .collect();
-        mean(&ys)
+        mean(
+            self.connections.incoming(slot).filter_map(|w| {
+                (self.source_y)(&w.from).or_else(|| self.chip_pin_y(&w.from, true))
+            }),
+        )
     }
 
     /// The mean height of what the chip in `slot` feeds.
     fn feeds(&self, slot: u8) -> Option<f32> {
-        let ys: Vec<f32> = self
-            .view
-            .wires
-            .iter()
-            .filter(|w| w.from.node == Node::Chip(slot))
-            .filter_map(|w| self.input_y(&w.to))
-            .collect();
-        mean(&ys)
+        mean(
+            self.connections
+                .outgoing(slot)
+                .filter_map(|w| self.input_y(&w.to)),
+        )
     }
 
     /// Stacks `column` at `x`, each chip level with what feeds it where

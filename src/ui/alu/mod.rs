@@ -19,6 +19,9 @@
 yog_api::ui_include!("ui/alu");
 
 mod camera;
+mod connections;
+#[cfg(test)]
+mod connections_tests;
 mod draw;
 mod flow;
 #[cfg(test)]

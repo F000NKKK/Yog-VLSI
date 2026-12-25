@@ -596,3 +596,35 @@ The ignored native `graph_depth_layout_benchmark` measures two old
 calculations, one old calculation and one generated model through the
 actual BoardView adapter. Run locally in Release; it does not start
 Minecraft or measure FPS.
+
+## ALU ordered wire membership
+
+`GraphWireIndex.ys` owns the incoming/outgoing slot ranges used in the
+real three-sweep ALU layout. Each range preserves wire order; panel/bus
+endpoints are not indexed as chips. The host chooses direct traversal
+when the chip/wire pair count does not amortize the slot-domain index.
+The per-chip mean no longer builds temporary vectors.
+
+```sh
+work=$(mktemp -d)
+cargo run --locked --manifest-path tools/script-parity/Cargo.toml \
+  --example emit_graph_wire_index > "$work/GraphWireIndexScript.java"
+"$JAVA_HOME/bin/javac" --release 17 -cp "$YOG_JAVA_API_JAR" \
+  -d "$work/classes" "$work/GraphWireIndexScript.java" tools/script-parity/alu-flow/GraphWireIndexProbe.java
+"$JAVA_HOME/bin/java" -cp "$work/classes:$YOG_JAVA_API_JAR" GraphWireIndexProbe
+```
+
+The JVM probe checks 13 builds, 7,239 ordered ranks and 6,656 range
+boundaries. Native tests verify both directions over real BoardView wires.
+The local ignored `graph_wire_index_benchmark` includes constructing the
+index and traversing both directions three times, compared with direct
+scanning without the old mean allocations. On two pinned cores of AMD
+EPYC 9V45, Rust 1.100 Release, median of 18 alternating samples:
+at 16 chips / 64 wires 1.77–1.79 µs versus 0.64–0.65 µs;
+64 / 256: 34.9–36.3 µs versus 1.90–2.02 µs;
+256 / 1024: 678.6–679.0 µs versus 7.51–7.62 µs.
+At 1 and 4 chips the scan-only baseline is faster by roughly 14 and
+96–105 ns, respectively; small graphs use the direct traversal branch.
+This is a membership microbenchmark, not the entire layout or FPS.
+The three existing canvas recordings were byte-identical to the
+previous native layout (9,065 operations).
