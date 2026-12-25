@@ -1,0 +1,3 @@
+// A mesh vertex retains its view coordinates for face lighting and its
+// projected coordinates for the rasterizer, in one value.
+public record ProjectedVertex(ViewVertex View, ScreenVertex Screen);

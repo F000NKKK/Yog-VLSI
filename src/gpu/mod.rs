@@ -16,6 +16,9 @@
 //! Colors are RGB332 bytes (`rrrgggbb`). Turns are in 256ths of a turn.
 
 use yog_api::Schema;
+use yog_script_native::{
+    YsPerspectiveProjection, YsProjectedVertex, YsScreenVertex, YsViewTransform,
+};
 
 /// The widest and tallest a screen can be, in pixels.
 pub const MAX_SIZE: u16 = 1024;
@@ -34,6 +37,8 @@ pub mod reg;
 mod lighting_tests;
 #[cfg(test)]
 mod mesh_window_tests;
+#[cfg(test)]
+mod projection_tests;
 #[cfg(test)]
 mod raster_tests;
 #[cfg(test)]
@@ -327,30 +332,30 @@ impl Raster {
     }
 }
 
-/// A whole turn, and the scale drawn at its size, in their registers' units.
+/// A whole turn in the registers' units.
 const TURN: f32 = 256.0;
-const SCALE_ONE: f32 = 16.0;
-/// How far back the eye stands from a default-sized screen.
-const EYE: f32 = 600.0;
-/// A draw's vertices turned (`turn` in 256ths of a turn) and scaled: x
-/// right, y up, z toward the viewer.
-fn transform(d: &Draw, turn: [f32; 3]) -> Vec<[f32; 3]> {
+
+/// The host retains the existing paired binary32 trigonometric operation.
+/// Scale, rotation and perspective are executed by the generated models.
+fn project_mesh(d: &Draw, turn: [f32; 3], width: i32, height: i32) -> Vec<YsProjectedVertex> {
     let a = |t: f32| t * std::f32::consts::TAU / TURN;
     let (sy, cy) = a(turn[0]).sin_cos();
     let (sp, cp) = a(turn[1]).sin_cos();
     let (sr, cr) = a(turn[2]).sin_cos();
-    let s = d.scale as f32 / SCALE_ONE;
+    let transform = YsViewTransform::new(sy, cy, sp, cp, sr, cr, i32::from(d.scale));
+    let projection = YsPerspectiveProjection::new(width, height, i32::from(DEFAULT_SIZE));
     d.vertices
         .iter()
-        .map(|v| {
-            let (x, y, z) = (v[0] as f32 * s, v[1] as f32 * s, v[2] as f32 * s);
-            // Yaw about y, then pitch about x, then roll about z.
-            let (x, z) = (x * cy + z * sy, -x * sy + z * cy);
-            let (y, z) = (y * cp - z * sp, y * sp + z * cp);
-            let (x, y) = (x * cr - y * sr, x * sr + y * cr);
-            [x, y, z]
+        .map(|&[x, y, z]| {
+            let view = transform.ys_Transform(i32::from(x), i32::from(y), i32::from(z));
+            projection.ys_Project(view)
         })
         .collect()
+}
+
+/// Extract the existing rasterizer's screen coordinate representation.
+fn screen_point(p: YsScreenVertex) -> [f32; 3] {
+    [p.ys_X(), p.ys_Y(), p.ys_Z()]
 }
 
 /// A frame as an image `ticks` after it was shown: its width, height and
@@ -387,20 +392,10 @@ impl Raster {
     /// A draw `ticks` after it was shown: turned by its spin, seen from the
     /// eye, drawn as its mode says.
     fn mesh(&mut self, d: &Draw, ticks: f32) {
-        // The eye stands back as far for any size: a picture looks the same.
-        let eye = EYE * self.w.max(self.h) as f32 / f32::from(DEFAULT_SIZE);
-        let (cx, cy) = (self.w as f32 / 2.0, self.h as f32 / 2.0);
         let turn = [0, 1, 2].map(|i| d.turn[i] as f32 + d.spin[i] as f32 * ticks);
-        let view = transform(d, turn);
-        let screen: Vec<[f32; 3]> = view
-            .iter()
-            .map(|v| {
-                let f = eye / (eye - v[2]).max(1.0);
-                [cx + v[0] * f, cy - v[1] * f, v[2]]
-            })
-            .collect();
-        let at = |i: u16| screen.get(i as usize).copied();
-        let xy = |p: [f32; 3]| (p[0].round() as i32, p[1].round() as i32);
+        let vertices = project_mesh(d, turn, self.w, self.h);
+        let at = |i: u16| vertices.get(i as usize).map(|p| p.ys_Screen());
+        let xy = |p: YsScreenVertex| (p.ys_X().round() as i32, p.ys_Y().round() as i32);
         let color = rgba(d.color, 1.0);
         match d.mode {
             mode::LINES => {
@@ -419,31 +414,31 @@ impl Raster {
                     }
                 }
             }
-            mode::FACES => self.faces(d, &view, &screen),
+            mode::FACES => self.faces(d, &vertices),
             _ => {}
         }
     }
 
     /// A draw's triangles that face the eye, lit by how they face the light.
-    fn faces(&mut self, d: &Draw, view: &[[f32; 3]], screen: &[[f32; 3]]) {
+    fn faces(&mut self, d: &Draw, vertices: &[YsProjectedVertex]) {
         let lighting = yog_script_native::YsFaceLighting::new();
-        let at = |i: u16| {
-            Some((
-                screen.get(i as usize).copied()?,
-                view.get(i as usize).copied()?,
-            ))
-        };
+        let at = |i: u16| vertices.get(i as usize).copied();
         for &[i, j, k] in d.indices.as_chunks::<3>().0 {
-            let (Some((a, va)), Some((b, vb)), Some((c, vc))) = (at(i), at(j), at(k)) else {
+            let (Some(a), Some(b), Some(c)) = (at(i), at(j), at(k)) else {
                 continue;
             };
+            let (va, vb, vc) = (a.ys_View(), b.ys_View(), c.ys_View());
+            let (a, b, c) = (
+                screen_point(a.ys_Screen()),
+                screen_point(b.ys_Screen()),
+                screen_point(c.ys_Screen()),
+            );
             // On screen y grows down: counter-clockwise faces us when this is negative.
             let facing = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
             if facing >= 0.0 {
                 continue;
             }
-            let vertex = |p: [f32; 3]| yog_script_native::YsViewVertex::new(p[0], p[1], p[2]);
-            let shade = lighting.ys_Shade(vertex(va), vertex(vb), vertex(vc));
+            let shade = lighting.ys_Shade(va, vb, vc);
             self.triangle([a, b, c], rgba(d.color, shade));
         }
     }

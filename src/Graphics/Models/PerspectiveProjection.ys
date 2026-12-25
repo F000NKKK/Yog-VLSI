@@ -1,0 +1,27 @@
+// The eye and centre of the current framebuffer. A projected vertex keeps
+// its original depth, and the eye never divides by less than one unit.
+public sealed class PerspectiveProjection {
+    private readonly i32 _width;
+    private readonly i32 _height;
+    private readonly i32 _defaultSize;
+
+    public PerspectiveProjection(i32 width, i32 height, i32 defaultSize) {
+        _width = width;
+        _height = height;
+        _defaultSize = defaultSize;
+    }
+
+    public readonly ProjectedVertex Project(ViewVertex vertex) {
+        let largestSide = _width > _height ? _width : _height;
+        let eye = 600.0f32 * (f32)largestSide / (f32)_defaultSize;
+        let centerX = (f32)_width / 2.0f32;
+        let centerY = (f32)_height / 2.0f32;
+        let distance = eye - vertex.Z;
+        // The original Rust max ignores NaN. Ordered comparison keeps that
+        // behavior instead of the JVM Math.Max rule for NaN.
+        let factor = eye / (distance > 1.0f32 ? distance : 1.0f32);
+        let x = centerX + vertex.X * factor;
+        let y = centerY - vertex.Y * factor;
+        return new ProjectedVertex(vertex, new ScreenVertex(x, y, vertex.Z));
+    }
+}

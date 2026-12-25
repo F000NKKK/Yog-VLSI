@@ -1,0 +1,36 @@
+// The per-draw rotation coefficients are prepared once by the host's
+// binary32 sin_cos implementation. Every vertex uses the same scale and
+// yaw, pitch, roll sequence, without changing floating-point grouping.
+public sealed class ViewTransform {
+    private readonly f32 _sinYaw;
+    private readonly f32 _cosYaw;
+    private readonly f32 _sinPitch;
+    private readonly f32 _cosPitch;
+    private readonly f32 _sinRoll;
+    private readonly f32 _cosRoll;
+    private readonly i32 _scale;
+
+    public ViewTransform(f32 sinYaw, f32 cosYaw, f32 sinPitch, f32 cosPitch, f32 sinRoll, f32 cosRoll, i32 scale) {
+        _sinYaw = sinYaw;
+        _cosYaw = cosYaw;
+        _sinPitch = sinPitch;
+        _cosPitch = cosPitch;
+        _sinRoll = sinRoll;
+        _cosRoll = cosRoll;
+        _scale = scale;
+    }
+
+    public readonly ViewVertex Transform(i32 x, i32 y, i32 z) {
+        let scale = (f32)_scale / 16.0f32;
+        let scaledX = (f32)x * scale;
+        let scaledY = (f32)y * scale;
+        let scaledZ = (f32)z * scale;
+        let yawX = scaledX * _cosYaw + scaledZ * _sinYaw;
+        let yawZ = -scaledX * _sinYaw + scaledZ * _cosYaw;
+        let pitchY = scaledY * _cosPitch - yawZ * _sinPitch;
+        let pitchZ = scaledY * _sinPitch + yawZ * _cosPitch;
+        let rollX = yawX * _cosRoll - pitchY * _sinRoll;
+        let rollY = yawX * _sinRoll + pitchY * _cosRoll;
+        return new ViewVertex(rollX, rollY, pitchZ);
+    }
+}
