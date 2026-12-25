@@ -364,3 +364,5 @@ mod piston_tick_snapshots;
 mod inventory_snapshots;
 
 pub(crate) mod inventory_batch_snapshots;
+
+mod fingerprint_tests;

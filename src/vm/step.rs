@@ -1,7 +1,8 @@
 //! Settling and stepping: a step is one redstone tick; settling steps
 //! until nothing changes, skipping the ticks only timers count down.
 
-use super::{BlockType, RedstoneVM};
+use super::{BlockType, FNV_OFFSET, RedstoneVM};
+use yog_script_native::YsCircuitFingerprint;
 
 impl RedstoneVM {
     /// A new server tick: every nested ALU's chips get their tier's steps
@@ -125,16 +126,18 @@ impl RedstoneVM {
     /// settled, what its input ports get. Two VMs of one circuit with the
     /// same fingerprint go on alike.
     pub(crate) fn fingerprint(&self, inputs: &[(u32, u32, u32)]) -> u64 {
-        let mut h = self.state() ^ u64::from(self.quiet) << 63;
+        let mut fingerprint = self
+            .state_fingerprint()
+            .ys_WithQuiet((u64::from(self.quiet) << 63) as i64);
         for &(x, y, z) in inputs {
             let v = if self.in_bounds(x as i32, y as i32, z as i32) {
                 self.get(self.idx(x, y, z)).port_in
             } else {
                 0
             };
-            h = (h ^ u64::from(v)).wrapping_mul(0x0100_0000_01b3);
+            fingerprint = fingerprint.ys_Mix(i64::from(v));
         }
-        h
+        fingerprint.ys_Full() as u64
     }
 
     /// Whether a table can stand for it ([`crate::compile`]): only redstone
@@ -169,32 +172,40 @@ impl RedstoneVM {
 
     /// [`state`](Self::state), and the same without the timers.
     pub(super) fn state_parts(&self) -> (u64, u64) {
-        let mut u: u64 = 0xcbf2_9ce4_8422_2325;
-        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-        let mut mix = |v: u64| {
-            h ^= v;
-            h = h.wrapping_mul(0x0100_0000_01b3);
-        };
-        mix(self.alu_changes);
+        let fingerprint = self.state_fingerprint();
+        (
+            fingerprint.ys_Full() as u64,
+            fingerprint.ys_Untimed() as u64,
+        )
+    }
+
+    /// The generated value record performs the wrapping hash. Borrow each live
+    /// cell directly; no packed array or allocation is needed.
+    #[inline]
+    fn state_fingerprint(&self) -> YsCircuitFingerprint {
+        let changes = self.alu_changes as i64;
+        let mut result =
+            YsCircuitFingerprint::new(FNV_OFFSET as i64, FNV_OFFSET as i64).ys_Mix(changes);
         for &i in &self.logic {
             let c = self.get(i);
             let code = c.block.code();
-            mix(code);
             let untimed = u64::from(c.power)
                 | u64::from(c.strong) << 8
                 | u64::from(c.weak) << 16
                 | u64::from(i) << 32;
-            mix(untimed | u64::from(c.timer) << 24);
-            mix(u64::from(c.watched));
-            u = (u ^ untimed ^ u64::from(c.watched) << 40 ^ code.rotate_left(17))
-                .wrapping_mul(0x0100_0000_01b3);
+            result = result.ys_IncludeCell(
+                code as i64,
+                untimed as i64,
+                i64::from(c.timer),
+                i64::from(c.watched),
+            );
         }
         // A nested ALU still running (a clock in a chip, a chip out of
         // steps): the circuit isn't settled.
         if self.nested.values().any(|a| !a.stable) {
-            mix(self.tick);
+            result = result.ys_Mix(self.tick as i64);
         }
-        (h, u ^ self.alu_changes)
+        result.ys_Finish(changes)
     }
 
     pub fn step(&mut self) {

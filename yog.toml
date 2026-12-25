@@ -50,6 +50,7 @@ target = "jvm"
 "src/Graphics/Models/ViewTransform.ys" = "rust"
 "src/Graphics/Models/PerspectiveProjection.ys" = "rust"
 "src/Graphics/Models/FaceLighting.ys" = "rust"
+"src/Simulation/Models/Compilation/CircuitFingerprint.ys" = "rust"
 "src/Simulation/Models/Compilation/TableInputMask.ys" = "rust"
 "src/Simulation/Models/Compilation/TableTransition.ys" = "rust"
 

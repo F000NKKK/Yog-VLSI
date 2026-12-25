@@ -1,0 +1,19 @@
+// The native circuit table uses two exact 64-bit wrapping fingerprints.
+// A signed i64 stores the same bit pattern, including the high bit.
+public record CircuitFingerprint(i64 Full, i64 Untimed) {
+    public readonly CircuitFingerprint Mix(i64 value) =>
+        new CircuitFingerprint((Full ^ value) * 1099511628211, Untimed);
+
+    // Input is the native cell's packed untimed representation; the
+    // observer word and block code are kept separate to preserve ordering.
+    public readonly CircuitFingerprint IncludeCell(i64 code, i64 untimed, i64 timer, i64 watched) =>
+        new CircuitFingerprint(
+            ((((Full ^ code) * 1099511628211) ^ (untimed | (timer << 24))) * 1099511628211 ^ watched) * 1099511628211,
+            (Untimed ^ untimed ^ (watched << 40) ^ ((code << 17) | ((code >> 47) & (562949953421311 >> 32)))) * 1099511628211);
+
+    public readonly CircuitFingerprint Finish(i64 aluChanges) =>
+        new CircuitFingerprint(Full, Untimed ^ aluChanges);
+
+    public readonly CircuitFingerprint WithQuiet(i64 quietMask) =>
+        new CircuitFingerprint(Full ^ quietMask, Untimed);
+}

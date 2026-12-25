@@ -68,6 +68,8 @@ type CellMap<V> = HashMap<u32, V, std::hash::BuildHasherDefault<Fnv>>;
 type FastMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<Fnv>>;
 type FastSet<K> = HashSet<K, std::hash::BuildHasherDefault<Fnv>>;
 
+const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+
 /// A fast hasher for fingerprints (FNV-1a): not for maps an adversary fills.
 #[derive(Default)]
 pub(crate) struct Fnv(u64);
@@ -78,7 +80,7 @@ impl std::hash::Hasher for Fnv {
     }
     fn write(&mut self, bytes: &[u8]) {
         if self.0 == 0 {
-            self.0 = 0xcbf2_9ce4_8422_2325;
+            self.0 = FNV_OFFSET;
         }
         for &b in bytes {
             self.0 ^= u64::from(b);
