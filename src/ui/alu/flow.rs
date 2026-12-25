@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use yog_script_native::YsGraphFlowDepths;
 
 use super::chip_lookup::ChipLookup;
+use super::column_groups::ColumnGroups;
 use super::connections::Connections;
 use super::layout::{chip_height, row_y};
 use super::{EDGE, GAP, HEAD, ROW};
@@ -50,17 +51,7 @@ pub(super) fn flow_layout(
     source_y: &dyn Fn(&Pin) -> Option<f32>,
 ) -> HashMap<u8, (f32, f32)> {
     let max_depth = depth.ys_Maximum() as usize;
-    let mut columns: Vec<Vec<&ChipView>> = (0..=max_depth)
-        .map(|d| {
-            view.chips
-                .iter()
-                .filter(|c| {
-                    depth.ys_get_Item(i32::from(c.slot)) == d as i32
-                        && placed(Node::Chip(c.slot)).is_none()
-                })
-                .collect()
-        })
-        .collect();
+    let mut columns = ColumnGroups::new(view, depth, placed);
     let mut f = Flow {
         view,
         connections: Connections::new(view),
@@ -72,7 +63,8 @@ pub(super) fn flow_layout(
     let x_of = |d: usize| x0 + d as f32 * pitch;
     for sweep in 0..SWEEPS {
         if sweep % 2 == 0 {
-            for (d, column) in columns.iter_mut().enumerate() {
+            for d in 0..columns.len() {
+                let column = columns.column_mut(d);
                 // The last times round, both ways: between what feeds it and what it feeds.
                 sort_by(column, &|slot| match (f.fed_from(slot), f.feeds(slot)) {
                     (Some(a), Some(b)) if sweep > 0 => Some((a + b) / 2.0),
@@ -81,7 +73,8 @@ pub(super) fn flow_layout(
                 f.stack(column, x_of(d));
             }
         } else {
-            for (d, column) in columns.iter_mut().enumerate().take(max_depth).rev() {
+            for d in (0..max_depth).rev() {
+                let column = columns.column_mut(d);
                 sort_by(column, &|slot| f.feeds(slot));
                 f.stack(column, x_of(d));
             }
@@ -91,19 +84,24 @@ pub(super) fn flow_layout(
 }
 
 /// `column` sorted by `key`, those with none keeping their place.
-fn sort_by(column: &mut Vec<&ChipView>, key: &dyn Fn(u8) -> Option<f32>) {
-    let keys: Vec<f32> = column
+fn sort_by(column: &mut [&ChipView], key: &dyn Fn(u8) -> Option<f32>) {
+    if column.len() < 2 {
+        return;
+    }
+    let mut ranked: Vec<_> = column
         .iter()
         .enumerate()
-        .map(|(i, c)| key(c.slot).unwrap_or(i as f32 * UNKNOWN_STEP + UNKNOWN))
+        .map(|(i, &chip)| {
+            (
+                key(chip.slot).unwrap_or(i as f32 * UNKNOWN_STEP + UNKNOWN),
+                chip,
+            )
+        })
         .collect();
-    let mut idx: Vec<usize> = (0..column.len()).collect();
-    idx.sort_by(|&a, &b| {
-        keys[a]
-            .total_cmp(&keys[b])
-            .then(column[a].slot.cmp(&column[b].slot))
-    });
-    *column = idx.into_iter().map(|i| column[i]).collect();
+    ranked.sort_by(|(a, ac), (b, bc)| a.total_cmp(b).then(ac.slot.cmp(&bc.slot)));
+    for (chip, (_, sorted)) in column.iter_mut().zip(ranked) {
+        *chip = sorted;
+    }
 }
 
 fn mean(ys: impl Iterator<Item = f32>) -> Option<f32> {
@@ -186,3 +184,7 @@ impl Flow<'_> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../Alu/Tests/flow_sort_tests.rs"]
+mod sort_tests;

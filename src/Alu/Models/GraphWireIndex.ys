@@ -1,5 +1,6 @@
-// Keeps the board's wire order within each chip slot. Non-chip endpoints
-// are represented by -1 at the host boundary; only u8 slots are indexed.
+// Ordered membership ranges over board positions. The original wire API
+// uses the u8 slot domain; variable domains also group chips by flow
+// depth. Negative/out-of-domain group IDs are excluded.
 public sealed class GraphWireIndex {
     private i32[] _ends = new i32[257];
     private i32[] _ranks = new i32[0];
@@ -12,6 +13,16 @@ public sealed class GraphWireIndex {
     }
 
     public void Rebuild(in i32[] slots) {
+        RebuildGroups(in slots, 256);
+    }
+
+    // One shared stable counting index for any nonnegative group count
+    // whose count plus the sentinel fits i32.
+    public void RebuildGroups(in i32[] slots, i32 groupCount) {
+        if (_ends.Length != groupCount + 1) {
+            let ends = new i32[groupCount + 1];
+            _ends = move ends;
+        }
         Count(in slots);
         let count = Prefix();
         let ranks = new i32[count];

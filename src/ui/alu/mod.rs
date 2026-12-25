@@ -20,6 +20,7 @@ yog_api::ui_include!("ui/alu");
 
 mod camera;
 mod chip_lookup;
+mod column_groups;
 mod connections;
 #[cfg(test)]
 mod connections_tests;
