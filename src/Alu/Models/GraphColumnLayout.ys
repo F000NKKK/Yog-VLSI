@@ -23,15 +23,15 @@ public sealed class GraphColumnLayout {
         let minimum = ChipWidth + Gap;
         let maximum = ChipWidth + MaximumPitchGaps * Gap;
         let spread = columns > 1.0f32
-            ? (_availableWidth - around - ChipWidth) / (columns - 1.0f32)
-            : ChipWidth;
+        ? (_availableWidth - around - ChipWidth) / (columns - 1.0f32)
+        : ChipWidth;
         let pitch = columns <= 1.0f32 ? ChipWidth
-            : spread < minimum ? minimum : spread > maximum ? maximum : spread;
+        : spread < minimum ? minimum : spread > maximum ? maximum : spread;
         let neededWidth = around + ChipWidth + (columns - 1.0f32) * pitch;
         // Rust f32::max ignores a single NaN; retain that behavior.
         let width = neededWidth != neededWidth ? _availableWidth
-            : _availableWidth != _availableWidth ? neededWidth
-            : neededWidth > _availableWidth ? neededWidth : _availableWidth;
+        : _availableWidth != _availableWidth ? neededWidth
+        : neededWidth > _availableWidth ? neededWidth : _availableWidth;
         return new GraphColumnGeometry(pitch, width);
     }
 }
