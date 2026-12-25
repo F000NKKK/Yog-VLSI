@@ -1,10 +1,37 @@
 using Yog.Native;
+
+// Authored screen actions use the host's session model. The native
+// service retains ownership of the world target and packet validation.
 public class Display {
+    private readonly DisplayViewModel _model;
+
+    public Display(DisplayViewModel model) { _model = move model; }
+
+    public void Done() {
+        if (!_model.Ready) { return; }
+        if (Submit(_model.EffectiveSize, _model.First)) {
+            _model.Ready = false;
+        }
+    }
+
+    public void SizeSubmitted(string text) {
+        if (!_model.Ready) { return; }
+        _model.Size = text;
+        Done();
+    }
+
+    public void ChannelSubmitted(string text) {
+        if (!_model.Ready) { return; }
+        _model.Channel = text;
+        Done();
+    }
+
     [Provide("yog-vlsi:script_display_load")]
     public static bool Load(i32 size, i32 channel, i32 maxSize, i32 channels, i32 busChannels, string summaryFormat) {
         let mut model = ViewsDisplayViewHost.Model;
         return model.Load(size, channel, maxSize, channels, busChannels, summaryFormat);
     }
+
     [Service("yog-vlsi:script_display_commit")]
     public static extern bool Submit(i32 size, i32 channel);
 }

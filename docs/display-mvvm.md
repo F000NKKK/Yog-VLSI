@@ -2,9 +2,9 @@
 
 The existing Rust Display view remains the default until a real Minecraft
 client has been visually and interactively checked. The experimental view
-is authored in `src/Views/Display.yui` (`x:Language="YogScript"`),
-`src/Views/Display.ys` (typed code-behind service entry points) and
-`src/ViewModels/DisplayViewModel.ys` (editable state and commands).
+is authored in `src/Views/Display.yui` (`x:Class="Display"`),
+`src/Views/Display.ys` (typed code-behind screen actions and external service entry points) and
+`src/ViewModels/DisplayViewModel.ys` (editable properties and effective values).
 Yog CLI generates the Rust `obj/generated/Views/Display.g.rs` adapter
 and the JVM bridge; these are not maintained by hand.
 
@@ -18,7 +18,7 @@ resource labels and skin remain the same. Native passes the localized
 dynamic channel summary template and channel/size constraints once per
 open. The model calculates the effective channel and formats the summary
 locally, without a separate native call for each property or keystroke.
-The model sends only the edited numeric size and first channel on Done.
+The code-behind sends only the effective numeric size and first channel on Done. Enter in either text box uses the same checked code-behind, with the exact submitted text. The existing native target, server checks, packet format and snapshot fields are unchanged.
 
 Both screens now normalize the first channel to
 `1..=BUS_CHANNELS - CHANNELS + 1` (currently 1..239, spanning 18 channels
@@ -72,6 +72,30 @@ authenticated CLI reload returned `yog-vlsi: ok` and the server logged
 `VLSI-DISPLAY-MVVM RELOAD PASS`, `VLSI-PORT-MVVM RELOAD PASS` and
 `VLSI-RESIDENT RELOAD PASS`. The lifecycle runner exited 0 after a
 graceful stop and all dimensions saved. No production runtime was changed.
+
+The current source SDK adds typed TextBox `on_submit` with operations
+4 (size) and 5 (channel): existing operations 1 (size change),
+2 (channel change) and 3 (Done), service addresses and snapshot field order
+are unchanged. The generated native adapter differs only in the two new
+TextSubmitted event routes/private dispatch methods and source-line comments.
+The current authored Display, ViewModel and generated bridge can be compiled
+with Java17 and executed on JDK21 with a controlled native boundary:
+
+```sh
+export JAVA_HOME=/path/to/jdk21
+export YOG_LOADER_SOURCE=/path/to/Yog-Mod-Loader
+export YOG_SCRIPT_GENERATOR="$YOG_LOADER_SOURCE/rust/target/debug/yog-script-generator"
+export YOG_JAVA_API_JAR="$YOG_LOADER_SOURCE/java-api/build/libs/yog-java-api.jar"
+bash tools/script-parity/run-display-codebehind-local.sh
+```
+
+This checks invalid load, TwoWay edits, localized summary, clamping,
+invalid/overflow strings, actual Enter payload, rejected/accepted commit,
+duplicate-submit guard and reopen. The controlled service records the exact
+generated numeric request and returns a chosen authority outcome; it does not
+contact Minecraft or modify world state. The earlier real-game probe
+evidence above refers to the previous revision; the revised game probe
+also exercises both submitted payloads when run against a matching build.
 
 Remaining gate: a real rendered client must verify appearance, actual
 successful submission and resize/no-room behavior, cancellation/reopen,

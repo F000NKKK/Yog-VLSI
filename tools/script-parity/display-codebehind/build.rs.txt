@@ -1,0 +1,38 @@
+//! Build the actual generated Display bridge and authored VLSI sources with the
+//! source SDK. No world or native service is opened by this harness.
+use std::{env, fs, path::PathBuf};
+use yog_script_build::{JvmBuild, build_jar};
+fn main() {
+    let args: Vec<PathBuf> = env::args_os().skip(1).map(PathBuf::from).collect();
+    let [root, api, javac, work] = args.as_slice() else {
+        panic!("mod, API jar, javac, work directory required")
+    };
+    let sources = [
+        (
+            "DisplayBridge.ys",
+            "obj/generated/GeneratedYui56696577732f446973706c6179.yui.g.ys",
+        ),
+        ("Display.ys", "src/Views/Display.ys"),
+        ("DisplayViewModel.ys", "src/ViewModels/DisplayViewModel.ys"),
+    ]
+    .into_iter()
+    .map(|(name, path)| {
+        (
+            name.to_owned(),
+            fs::read_to_string(root.join(path)).unwrap(),
+        )
+    })
+    .collect::<Vec<_>>();
+    let build = JvmBuild {
+        javac,
+        release: 17,
+        classpath: std::slice::from_ref(api),
+        package: "vlsi.parity",
+        work: &work.join("jvm"),
+        to_server: true,
+        files: None,
+        mod_id: "yog-vlsi",
+        content: &[],
+    };
+    build_jar(&sources, &build, &work.join("display.jar")).unwrap_or_else(|e| panic!("{e:#?}"));
+}

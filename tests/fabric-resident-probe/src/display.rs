@@ -92,6 +92,17 @@ fn check() -> Option<bool> {
             return Some(false);
         }
     }
+    // Enter forwards its own payload, even without another TextChanged.
+    let entered_size = bind(4, "+64")?;
+    let entered_channel = bind(5, " 17 ")?;
+    if entered_size.size != "+64"
+        || !entered_size.ready
+        || entered_channel.channel != " 17 "
+        || !entered_channel.ready
+        || entered_channel.summary != "Каналы 17–34: данные"
+    {
+        return Some(false);
+    }
     // Real Submit is refused because no client edit is open on this server.
     if !bind(3, "")?.ready {
         return Some(false);
