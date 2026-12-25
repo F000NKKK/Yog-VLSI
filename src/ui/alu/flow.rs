@@ -4,6 +4,7 @@
 //! and cross little.
 
 use std::collections::HashMap;
+use yog_script_native::YsGraphFlowDepths;
 
 use super::layout::chip_height;
 use super::{EDGE, GAP, HEAD, ROW};
@@ -18,32 +19,21 @@ const UNKNOWN: f32 = f32::MAX / 2.0;
 /// The step between unknown keys, keeping their order.
 const UNKNOWN_STEP: f32 = 1e-3;
 
-/// How far down the flow each chip is: 0 fed only by the board's sides
-/// and buses, else one more than the farthest chip feeding it (a loop
-/// doesn't count twice).
-pub(super) fn flow_depths(view: &BoardView) -> HashMap<u8, usize> {
-    let mut depth: HashMap<u8, usize> = view.chips.iter().map(|c| (c.slot, 0)).collect();
-    for _ in 0..view.chips.len() {
-        let mut changed = false;
-        for w in &view.wires {
-            if let (Node::Chip(a), Node::Chip(b)) = (w.from.node, w.to.node)
-                && a != b
-            {
-                let d = depth.get(&a).copied().unwrap_or(0) + 1;
-                if let Some(e) = depth.get_mut(&b)
-                    && *e < d
-                    && d < view.chips.len()
-                {
-                    *e = d;
-                    changed = true;
-                }
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
-    depth
+/// Project board protocol slots and links into the authored depth model.
+pub(super) fn flow_depths(view: &BoardView) -> YsGraphFlowDepths {
+    let slots: Vec<i32> = view.chips.iter().map(|chip| i32::from(chip.slot)).collect();
+    let links: Vec<i32> = view
+        .wires
+        .iter()
+        .filter_map(|wire| match (wire.from.node, wire.to.node) {
+            (Node::Chip(from), Node::Chip(to)) => Some([i32::from(from), i32::from(to)]),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    let mut depths = YsGraphFlowDepths::new();
+    depths.ys_Calculate(&slots, &links);
+    depths
 }
 
 /// Where the chips the player hasn't placed go: a column each depth
@@ -53,17 +43,19 @@ pub(super) fn flow_depths(view: &BoardView) -> HashMap<u8, usize> {
 pub(super) fn flow_layout(
     view: &BoardView,
     placed: &dyn Fn(Node) -> Option<(f32, f32)>,
-    x0: f32,
-    pitch: f32,
+    depth: &YsGraphFlowDepths,
+    (x0, pitch): (f32, f32),
     source_y: &dyn Fn(&Pin) -> Option<f32>,
 ) -> HashMap<u8, (f32, f32)> {
-    let depth = flow_depths(view);
-    let max_depth = depth.values().copied().max().unwrap_or(0);
+    let max_depth = depth.ys_Maximum() as usize;
     let mut columns: Vec<Vec<&ChipView>> = (0..=max_depth)
         .map(|d| {
             view.chips
                 .iter()
-                .filter(|c| depth.get(&c.slot) == Some(&d) && placed(Node::Chip(c.slot)).is_none())
+                .filter(|c| {
+                    depth.ys_get_Item(i32::from(c.slot)) == d as i32
+                        && placed(Node::Chip(c.slot)).is_none()
+                })
                 .collect()
         })
         .collect();

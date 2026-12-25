@@ -575,3 +575,24 @@ its old item ID in both domains. The import contract checks detached arrays,
 late invalid slots, unchanged old state and clock, and a successful mode
 switch; the same inventory parity command runs the standalone
 `InventoryImportContract` against generated JVM classes.
+
+## ALU graph depths
+
+The same authored `GraphFlowDepths.ys` runs in the production Rust
+layout and can be verified on JVM with the published backend:
+
+```sh
+work=$(mktemp -d)
+cargo run --locked --manifest-path tools/script-parity/Cargo.toml \
+  --example emit_graph_flow_depths > "$work/GraphFlowDepthsScript.java"
+"$JAVA_HOME/bin/javac" --release 17 -cp "$YOG_JAVA_API_JAR" \
+  -d "$work/classes" "$work/GraphFlowDepthsScript.java" tools/script-parity/alu-flow/GraphFlowDepthsProbe.java
+"$JAVA_HOME/bin/java" -cp "$work/classes:$YOG_JAVA_API_JAR" GraphFlowDepthsProbe
+```
+
+The JVM and production Rust oracles cover 288 graphs and 73,728 slot
+depths, plus maxima, missing slots, cycles and repeated calculations.
+The ignored native `graph_depth_layout_benchmark` measures two old
+calculations, one old calculation and one generated model through the
+actual BoardView adapter. Run locally in Release; it does not start
+Minecraft or measure FPS.

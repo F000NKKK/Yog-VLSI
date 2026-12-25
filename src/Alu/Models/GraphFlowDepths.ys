@@ -1,0 +1,50 @@
+// The ALU protocol identifies chip slots with u8. Every slot has a depth
+// or is absent; wire order and the chip count bound cyclic relaxation.
+public sealed class GraphFlowDepths {
+    // Stored depth + 1; zero denotes an absent slot, including an empty model.
+    private i32[] _depths = new i32[256];
+    private i32 _maximum = 0;
+
+    public i32 Maximum => _maximum;
+
+    public i32 this[i32 slot] {
+        get => _depths[slot] - 1;
+    }
+
+    public void Calculate(in i32[] slots, in i32[] links) {
+        Reset(in slots);
+        if (links.Length % 2 != 0) { return; }
+        let limit = slots.Length;
+        for (let mut pass = 0; pass < limit; pass += 1) {
+            if (!Relax(in links, limit)) { break; }
+        }
+    }
+
+    private void Reset(in i32[] slots) {
+        _maximum = 0;
+        for (let mut slot = 0; slot < _depths.Length; slot += 1) {
+            _depths[slot] = 0;
+        }
+        foreach (let slot in slots) {
+            _depths[slot] = 1;
+        }
+    }
+
+    private bool Relax(in i32[] links, i32 limit) {
+        let mut changed = false;
+        for (let mut offset = 0; offset < links.Length; offset += 2) {
+            let from = links[offset];
+            let to = links[offset + 1];
+            if (from != to && _depths[to] != 0) {
+                let prior = _depths[from];
+                let candidate = prior < 1 ? 1 : prior;
+                if (_depths[to] <= candidate && candidate < limit) {
+                    _depths[to] = candidate + 1;
+                    if (candidate > _maximum) { _maximum = candidate; }
+                    changed = true;
+                }
+            }
+        }
+        return changed;
+    }
+}

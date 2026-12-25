@@ -90,12 +90,13 @@ pub(super) fn layout(
         out: Layout::default(),
     };
     let (in_w, out_w) = (l.panel_w(Node::In), l.panel_w(Node::Out));
-    let (pitch, room) = columns(view, w, in_w + out_w);
+    let depth = flow_depths(view);
+    let (pitch, room) = columns(depth.ys_Maximum() + 1, w, in_w + out_w);
     l.panel(Node::In, EDGE, in_w);
     l.panel(Node::Out, room - out_w - EDGE, out_w);
     let bus_at = l.buses();
     let chips_x = in_w + EDGE + SIDE_GAP;
-    let auto = flow_layout(view, &|n| l.placed(n), chips_x, pitch, &|pin| {
+    let auto = flow_layout(view, &|n| l.placed(n), &depth, (chips_x, pitch), &|pin| {
         l.source_y(pin, &bus_at)
     });
     for chip in &view.chips {
@@ -109,12 +110,8 @@ pub(super) fn layout(
 /// it's narrow — and the width laid out in: `w` (at zoom 1: the default
 /// places don't move as the view zooms), at least room for every column
 /// between the panels (`panels` wide together).
-fn columns(view: &BoardView, w: f32, panels: f32) -> (f32, f32) {
-    let columns = flow_depths(view)
-        .values()
-        .copied()
-        .max()
-        .map_or(1, |d| d + 1) as f32;
+fn columns(count: i32, w: f32, panels: f32) -> (f32, f32) {
+    let columns = count as f32;
     let around = panels + 2.0 * EDGE + 2.0 * SIDE_GAP;
     let pitch = if columns > 1.0 {
         ((w - around - CHIP_W) / (columns - 1.0)).clamp(CHIP_W + GAP, CHIP_W + MAX_PITCH_GAPS * GAP)

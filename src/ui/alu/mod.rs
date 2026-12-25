@@ -21,6 +21,8 @@ yog_api::ui_include!("ui/alu");
 mod camera;
 mod draw;
 mod flow;
+#[cfg(test)]
+mod flow_depth_tests;
 mod input;
 mod layout;
 #[cfg(test)]
