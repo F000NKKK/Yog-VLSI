@@ -28,11 +28,14 @@ use yog_api::sync::{LazyLock, Mutex};
 use yog_api::Schema;
 use yog_api::yog_ids::{game, gamemode, id, ns};
 use yog_api::{BlockPos, EventPhase, Registry};
-use yog_script_native::{YsEditorRegion, YsEditorRoom};
+use yog_script_native::{YsEditorRegion, YsEditorRoom, YsEditorSkinGrid};
 
 #[cfg(test)]
 #[path = "Editor/Tests/geometry_tests.rs"]
 mod geometry_tests;
+
+#[path = "Editor/skin.rs"]
+mod skin;
 
 use crate::board;
 use crate::cables::{self, RedstonePort};
@@ -54,15 +57,9 @@ pub const GENERATOR_ID: &str = "yog-vlsi:editor_terrain";
 const EDITOR_Y: i32 = 10;
 /// What the shell is made of: transparent, solid, unbreakable here.
 const WALL: &str = id!(ns::MINECRAFT, "barrier");
-/// The shell seen through the barriers: its wool, its grid and its lights.
-const SKIN: &str = id!(ns::MINECRAFT, "light_gray_wool");
-const GRID: &str = id!(ns::MINECRAFT, "cyan_wool");
-const LIGHT: &str = id!(ns::MINECRAFT, "sea_lantern");
 /// Where someone found in the editor without a session is sent: the
 /// overworld's spawn column, above the ground.
 const FALLBACK_RETURN: (f64, f64, f64) = (0.5, 100.0, 0.5);
-/// The grid's spacing, from the field's corner.
-const GRID_EVERY: i32 = 8;
 /// Lane 0's corner; each further lane is offset along X.
 const BASE_X: i32 = 0;
 const BASE_Z: i32 = 0;
@@ -199,63 +196,30 @@ fn interior(origin_x: i32, origin_z: i32, size: i32) -> (BlockPos, BlockPos) {
 }
 
 /// Preserve the world's write order: floor, ceiling, west, east, north, south.
-fn faces(region: YsEditorRegion) -> [(BlockPos, BlockPos); 6] {
+fn faces(region: YsEditorRegion) -> [YsEditorRegion; 6] {
     [
-        positions(region.ys_Face(1, false)),
-        positions(region.ys_Face(1, true)),
-        positions(region.ys_Face(0, false)),
-        positions(region.ys_Face(0, true)),
-        positions(region.ys_Face(2, false)),
-        positions(region.ys_Face(2, true)),
+        region.ys_Face(1, false),
+        region.ys_Face(1, true),
+        region.ys_Face(0, false),
+        region.ys_Face(0, true),
+        region.ys_Face(2, false),
+        region.ys_Face(2, true),
     ]
-}
-
-/// Paints one face of the skin: wool, a grid line every [`GRID_EVERY`]
-/// blocks from the field's corner `lo`, a lantern where two lines cross.
-fn paint_face((from, to): (BlockPos, BlockPos), lo: BlockPos) {
-    yog_api::event::world::fill_region(DIMENSION_ID, from, to, SKIN);
-    let get = |p: BlockPos, axis: usize| [p.x, p.y, p.z][axis];
-    let set = |mut p: BlockPos, axis: usize, v: i32| {
-        match axis {
-            0 => p.x = v,
-            1 => p.y = v,
-            _ => p.z = v,
-        }
-        p
-    };
-    // The two axes the face spans (the third is flat).
-    let span: Vec<usize> = (0..3).filter(|&a| get(from, a) != get(to, a)).collect();
-    let on_grid = |axis: usize, v: i32| (v - get(lo, axis)).rem_euclid(GRID_EVERY) == 0;
-    for &a in &span {
-        for v in get(from, a)..=get(to, a) {
-            if on_grid(a, v) {
-                yog_api::event::world::fill_region(
-                    DIMENSION_ID,
-                    set(from, a, v),
-                    set(to, a, v),
-                    GRID,
-                );
-            }
-        }
-    }
-    let (a, b) = (span[0], span[1]);
-    for u in (get(from, a)..=get(to, a)).filter(|&u| on_grid(a, u)) {
-        for v in (get(from, b)..=get(to, b)).filter(|&v| on_grid(b, v)) {
-            yog_api::event::block::set_state(DIMENSION_ID, set(set(from, a, u), b, v), LIGHT);
-        }
-    }
 }
 
 /// Wraps the lane's cube in its barrier shell and the skin that shows it,
 /// and empties it.
 fn build_room(origin_x: i32, origin_z: i32, size: i32) {
     let room = room(origin_x, origin_z, size);
-    let (lo, hi) = positions(room.ys_Bounds(0));
-    for (from, to) in faces(room.ys_Bounds(1)) {
+    let interior = room.ys_Bounds(0);
+    let (lo, hi) = positions(interior);
+    for face in faces(room.ys_Bounds(1)) {
+        let (from, to) = positions(face);
         yog_api::event::world::fill_region(DIMENSION_ID, from, to, WALL);
     }
+    let grid = YsEditorSkinGrid::new(interior);
     for face in faces(room.ys_Bounds(2)) {
-        paint_face(face, lo);
+        skin::paint_face(grid.ys_ForFace(face));
     }
     // What a previous design left inside.
     for yog_api::PlacedBlock { pos, state } in
@@ -563,10 +527,11 @@ fn remove_room(origin_x: i32, origin_z: i32, size: i32) {
     {
         yog_api::event::block::set_state(DIMENSION_ID, pos, game::AIR);
     }
-    for (from, to) in faces(room.ys_Bounds(1))
+    for face in faces(room.ys_Bounds(1))
         .into_iter()
         .chain(faces(room.ys_Bounds(2)))
     {
+        let (from, to) = positions(face);
         yog_api::event::world::fill_region(DIMENSION_ID, from, to, game::AIR);
     }
     board::forget_in(DIMENSION_ID, lo, hi);

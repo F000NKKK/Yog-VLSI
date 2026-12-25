@@ -502,3 +502,25 @@ snapshot-copy shape against the actual borrowed Move handler. Use
 `render_boards` and `tools/docs/render_board.py` for recorded canvas
 previews; `LANG_YRES=resources/Strings.ru_ru.yres` selects the real binary
 translation catalog. These previews do not launch the client.
+
+## Editor skin grid
+
+The production skin plan in `src/Editor/Models/` selects native Rust;
+the world adapter streams the ordered operations to the game. Compare the
+same authored models on the JVM before running Minecraft:
+
+```sh
+work=$(mktemp -d)
+cargo run --locked --manifest-path tools/script-parity/Cargo.toml \
+  --example emit_editor_skin_grid > "$work/EditorSkinGridScript.java"
+"$JAVA_HOME/bin/javac" --release 17 -cp "$YOG_JAVA_API_JAR" \
+  -d "$work/classes" "$work/EditorSkinGridScript.java" tools/script-parity/editor-skin-grid/EditorSkinGridProbe.java
+"$JAVA_HOME/bin/java" -cp "$work/classes:$YOG_JAVA_API_JAR" EditorSkinGridProbe
+```
+
+The JVM oracle compares 3,075,845 ordered writes. The native
+`skin_world_write_order_matches_historical_every_tier_and_axis` and
+`partial_face_without_a_grid_coordinate_has_no_lanterns` tests exercise
+the production adapter against the historical geometry, using a recording
+target instead of the game. The ignored `skin_grid_benchmark` uses an
+identical checksum target on both paths to exclude world I/O.

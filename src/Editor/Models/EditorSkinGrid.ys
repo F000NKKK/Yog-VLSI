@@ -1,0 +1,26 @@
+// The visible skin's grid is anchored to the editable cube, not the
+// world origin. Only coordinates on the grid are visited.
+public sealed class EditorSkinGrid {
+    private const i32 Spacing = 8;
+    private readonly EditorRegion _interior;
+
+    public EditorSkinGrid(EditorRegion interior) {
+        _interior = interior;
+    }
+
+    public readonly EditorGridFace ForFace(EditorRegion face) {
+        let first = face.MinX != face.MaxX ? 0 : 1;
+        let second = face.MinZ != face.MaxZ ? 2 : 1;
+        return new EditorGridFace(face, Run(face, first), Run(face, second));
+    }
+
+    private readonly EditorGridAxis Run(EditorRegion face, i32 axis) {
+        let min = face.Lower(axis);
+        let max = face.Upper(axis);
+        let remainder = (min - _interior.Lower(axis)) % Spacing;
+        let offset = remainder == 0 ? 0 : remainder < 0 ? -remainder : Spacing - remainder;
+        let first = min + offset;
+        let count = first > max ? 0 : (max - first) / Spacing + 1;
+        return new EditorGridAxis(axis, first, count, Spacing);
+    }
+}

@@ -45,7 +45,7 @@ fn editor_regions_keep_exact_order_and_inclusive_coordinates() {
                 assert_eq!(positions(geometry.ys_Bounds(0)), (lo, hi));
                 for margin in [1, 2] {
                     assert_eq!(
-                        faces(geometry.ys_Bounds(margin)),
+                        faces(geometry.ys_Bounds(margin)).map(positions),
                         reference_shell(lo, hi, margin)
                     );
                 }
@@ -62,7 +62,8 @@ fn shell_and_skin_cover_only_their_own_boundary_and_never_the_interior() {
         for margin in [1, 2] {
             let (lo, hi) = positions(geometry.ys_Bounds(margin));
             let mut cells = BTreeSet::new();
-            for (from, to) in faces(geometry.ys_Bounds(margin)) {
+            for face in faces(geometry.ys_Bounds(margin)) {
+                let (from, to) = positions(face);
                 for x in from.x..=to.x {
                     for y in from.y..=to.y {
                         for z in from.z..=to.z {
@@ -116,8 +117,8 @@ fn geometry_benchmark() {
                 let geometry = room(x, z, size);
                 black_box((
                     positions(geometry.ys_Bounds(0)),
-                    faces(geometry.ys_Bounds(1)),
-                    faces(geometry.ys_Bounds(2)),
+                    faces(geometry.ys_Bounds(1)).map(positions),
+                    faces(geometry.ys_Bounds(2)).map(positions),
                 ));
             }
             start.elapsed().as_nanos() as f64 / samples.len() as f64

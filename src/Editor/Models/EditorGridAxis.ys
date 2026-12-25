@@ -1,0 +1,4 @@
+// One ordered run of skin-grid coordinates along a world axis.
+public record EditorGridAxis(i32 Axis, i32 First, i32 Count, i32 Spacing) {
+    public readonly i32 At(i32 index) => First + index * Spacing;
+}

@@ -8,4 +8,15 @@ public record EditorRegion(i32 MinX, i32 MinY, i32 MinZ, i32 MaxX, i32 MaxY, i32
         axis == 0 && !upper ? MinX : MaxX,
         axis == 1 && !upper ? MinY : MaxY,
         axis == 2 && !upper ? MinZ : MaxZ);
+
+    public readonly i32 Lower(i32 axis) => axis == 0 ? MinX : axis == 1 ? MinY : MinZ;
+    public readonly i32 Upper(i32 axis) => axis == 0 ? MaxX : axis == 1 ? MaxY : MaxZ;
+
+    public readonly EditorRegion Slice(i32 axis, i32 coordinate) => new EditorRegion(
+        axis == 0 ? coordinate : MinX,
+        axis == 1 ? coordinate : MinY,
+        axis == 2 ? coordinate : MinZ,
+        axis == 0 ? coordinate : MaxX,
+        axis == 1 ? coordinate : MaxY,
+        axis == 2 ? coordinate : MaxZ);
 }
