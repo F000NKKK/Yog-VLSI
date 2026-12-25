@@ -4,19 +4,23 @@ The existing Rust Port screen remains the default until a real Minecraft
 client has been visually and interactively checked. The equivalent
 experimental screen is authored in:
 
-- `src/Views/Port.yui` (`x:Language="YogScript"`)
-- `src/Views/Port.ys` (typed code-behind service entry points)
-- `src/ViewModels/PortViewModel.ys` (state and commands)
+- `src/Views/Port.yui` (`x:Class="Port"`, `x:ViewModel="PortViewModel"`)
+- `src/Views/Port.ys` (instance Done handler and typed service entry points)
+- `src/ViewModels/PortViewModel.ys` (state and mode-selection commands)
 - `src/Models/PortMode.ys` (native-compatible domain mode)
 
 Yog CLI generates the Rust `obj/generated/Views/Port.g.rs` adapter and Java
 bridge. Neither is maintained by hand. The original widget/layout/theme and
 localization keys are retained. The localized title is supplied at open;
-the VM owns label, mode, channel text, visibility and command state.
+the VM owns label, mode, channel text, visibility and command state. The
+code-behind owns submission: `on_click="Done"` invokes the typed instance
+handler using the exact same VM as the generated snapshot. The legacy
+`script_port_load`/`script_port_commit` addresses remain unchanged.
 
 ## Opt in on a test client
 
-Build the mod with Yog CLI 0.61.0 and Loader 0.7.0-beta.8. Start the game
+Build the current source with the Loader source SDK that supports `x:Class`
+(the public beta.9 SDK predates this change). Start the game
 with the environment variable `YOG_VLSI_SCRIPT_PORT=1` in the **client**
 process, then right-click a port in a disposable test world. Without that
 variable, the existing Rust view is used; if the script provider fails to
@@ -62,6 +66,25 @@ lifecycle runner exited 0. All three chip modes, both redstone modes,
 TwoWay label/channel, checked and visible state, localized titles supplied
 by the load frame, invalid load and reopen are exercised. Done without a
 real client target safely remains uncommitted by the actual native service.
+
+For the x:Class migration, locally run the actual authored Port and generated
+bridge with the current source SDK and a **controlled native boundary**:
+
+```sh
+export JAVA_HOME=/path/to/jdk21
+export YOG_LOADER_SOURCE=/path/to/Yog-Mod-Loader
+export YOG_SCRIPT_GENERATOR="$YOG_LOADER_SOURCE/rust/target/debug/yog-script-generator"
+export YOG_JAVA_API_JAR="$YOG_LOADER_SOURCE/java-api/build/libs/yog-java-api.jar"
+bash tools/script-parity/run-port-codebehind-local.sh
+```
+
+The Java 17 compilation and actual JVM confirm invalid-load rejection, chip
+and redstone mode/label/channel changes, same-session code-behind invocation,
+rejected/accepted submission and duplicate-submit guard. This probe records
+the generated service request in a test-only substitute for the native bus;
+it does not claim delivery to Minecraft or world modification. The generated
+native `Views/Port.g.rs` before and after the migration is byte-identical
+(SHA256 `862349acded0c6319d5614c8f5e2dddef520616f61b5692f5e31759b0df9dc4e`).
 
 Remaining gate: launch a real client, check the rendering, click and edit
 every mode and channel, cancel/reopen, change language, and verify an

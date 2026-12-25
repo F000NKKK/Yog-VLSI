@@ -7,6 +7,7 @@ public sealed class PortViewModel {
     public bool Ready = false;
 
     private PortMode _mode = PortMode.Input;
+    public PortMode Mode => _mode;
     public bool IsInput => _mode == PortMode.Input;
     public bool IsOutput => _mode == PortMode.Output;
     public bool IsBidirectional => _mode == PortMode.Bidirectional;
@@ -44,14 +45,4 @@ public sealed class PortViewModel {
         }
     }
 
-    public void Done() {
-        if (!Ready) {
-            return;
-        }
-        // Native owns the target and packet validation. Only edited fields
-        // cross the generated VM boundary, never world identity or position.
-        if (Port.Submit(Label, (i32)_mode, ChipPort ? "" : Channel)) {
-            Ready = false;
-        }
-    }
 }

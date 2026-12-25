@@ -1,8 +1,21 @@
 using Yog.Native;
 
-// Authored screen code-behind: the two static service methods are bus entry
-// points, not view-model logic or a static state container.
+// Authored screen code-behind: owns the view action, the generated host owns
+// its session model. Static service methods remain the existing bus entry points.
 public class Port {
+    private readonly PortViewModel _model;
+
+    public Port(PortViewModel model) { _model = move model; }
+
+    public void Done() {
+        if (!_model.Ready) { return; }
+        // Native owns the target and packet validation. Only edited fields
+        // cross the generated VM boundary, never world identity or position.
+        if (Submit(_model.Label, (i32)_model.Mode, _model.ChipPort ? "" : _model.Channel)) {
+            _model.Ready = false;
+        }
+    }
+
     [Provide("yog-vlsi:script_port_load")]
     public static bool Load(string label, i32 mode, i32 channel, bool redstone, string chipTitle, string redstoneTitle, i32 channelLimit) {
         let mut model = ViewsPortViewHost.Model;
