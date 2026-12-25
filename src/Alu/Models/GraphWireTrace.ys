@@ -1,0 +1,2 @@
+// Control points and sample count resolved once for the whole stroke.
+public record GraphWireTrace(f32 ControlX1, f32 ControlX2, i32 Steps);

@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use yog_api::gfx_draw2d::{Draw2D, TextStyle};
 use yog_api::ui::{Color, Rect, Vec2};
+use yog_script_native::YsGraphWireCurve;
 
 use super::layout::{NodeAt, PinAt, layout};
 use super::{
@@ -22,14 +23,6 @@ const GLOW_W: f32 = 3.0;
 const DOT_RIM: f32 = 2.5;
 const DOT_FILL: f32 = 2.0;
 const DOT_HOLE: f32 = 0.75;
-/// How far a wire's curve pulls out of a pin: forward (a gentle S), and
-/// backward (a loop out and round) — each the least and the most.
-const PULL_FORWARD: (f32, f32) = (6.0, 60.0);
-const PULL_BACK: (f32, f32) = (30.0, 80.0);
-/// The middle weights of a cubic Bézier's Bernstein basis.
-const CUBIC_MID: f32 = 3.0;
-/// The fewest and most squares a wire is drawn with (about one a pixel).
-const TRACE_STEPS: (f32, f32) = (8.0, 2000.0);
 /// Where a bus's pull bar runs across it: its middle third.
 const GRIP_BAR: (f32, f32) = (1.0 / 3.0, 2.0 / 3.0);
 /// How far outside its box a text may stick before it's cut.
@@ -140,31 +133,13 @@ impl Clip<'_> {
     /// sink on a left edge): a smooth curve leaving and entering level —
     /// drawn as a run of small squares `width` across.
     fn trace(&self, (x1, y1): (f32, f32), (x2, y2): (f32, f32), color: u32, width: f32) {
-        let pull = if x2 >= x1 {
-            ((x2 - x1) / 2.0).clamp(PULL_FORWARD.0, PULL_FORWARD.1)
-        } else {
-            ((x1 - x2) / 2.0).clamp(PULL_BACK.0, PULL_BACK.1)
-        };
-        let (cx1, cx2) = (x1 + pull, x2 - pull);
-        let at = |t: f32| {
-            let u = 1.0 - t;
-            let (a, b, c, d) = (
-                u * u * u,
-                CUBIC_MID * u * u * t,
-                CUBIC_MID * u * t * t,
-                t * t * t,
-            );
-            (
-                a * x1 + b * cx1 + c * cx2 + d * x2,
-                a * y1 + b * y1 + c * y2 + d * y2,
-            )
-        };
-        // Roughly its length, a square every pixel.
-        let len = pull * 2.0 + (x2 - x1).abs() + (y2 - y1).abs();
-        let steps = len.clamp(TRACE_STEPS.0, TRACE_STEPS.1) as usize;
+        let curve = YsGraphWireCurve::new(x1, y1, x2, y2);
+        let trace = curve.ys_Resolve();
+        let steps = trace.ys_Steps();
         let h = width / 2.0;
         for k in 0..=steps {
-            let (x, y) = at(k as f32 / steps as f32);
+            let at = curve.ys_Sample(trace, k);
+            let (x, y) = (at.ys_X(), at.ys_Y());
             self.rect(x - h, y - h, x + h, y + h, color);
         }
     }
@@ -370,3 +345,7 @@ fn pin_color(view: &BoardView, p: &PinAt) -> u32 {
 #[cfg(test)]
 #[path = "../../Alu/Tests/zoom_layout_tests.rs"]
 mod zoom_layout_tests;
+
+#[cfg(test)]
+#[path = "../../Alu/Tests/wire_curve_tests.rs"]
+mod wire_curve_tests;

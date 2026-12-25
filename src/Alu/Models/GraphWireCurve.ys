@@ -1,0 +1,52 @@
+// Screen-space cubic wire curve. Both ends are horizontal, with a larger
+// pull for backwards links. The same geometry drives the live canvas.
+public sealed class GraphWireCurve {
+    private const f32 MinimumForwardPull = 6.0f32;
+    private const f32 MaximumForwardPull = 60.0f32;
+    private const f32 MinimumBackwardPull = 30.0f32;
+    private const f32 MaximumBackwardPull = 80.0f32;
+    private const f32 MinimumSteps = 8.0f32;
+    private const f32 MaximumSteps = 2000.0f32;
+
+    private readonly f32 _fromX;
+    private readonly f32 _fromY;
+    private readonly f32 _toX;
+    private readonly f32 _toY;
+
+    public GraphWireCurve(f32 fromX, f32 fromY, f32 toX, f32 toY) {
+        _fromX = fromX;
+        _fromY = fromY;
+        _toX = toX;
+        _toY = toY;
+    }
+
+    private readonly f32 Pull() {
+        let forward = _toX >= _fromX;
+        let distance = forward ? (_toX - _fromX) / 2.0f32 : (_fromX - _toX) / 2.0f32;
+        let minimum = forward ? MinimumForwardPull : MinimumBackwardPull;
+        let maximum = forward ? MaximumForwardPull : MaximumBackwardPull;
+        return distance < minimum ? minimum : distance > maximum ? maximum : distance;
+    }
+
+    public readonly GraphWireTrace Resolve() {
+        let pull = Pull();
+        let dx = _toX - _fromX;
+        let dy = _toY - _fromY;
+        let length = pull * 2.0f32 + (dx < 0.0f32 ? -dx : dx) + (dy < 0.0f32 ? -dy : dy);
+        let steps = (i32)(length < MinimumSteps ? MinimumSteps
+            : length > MaximumSteps ? MaximumSteps : length);
+        return new GraphWireTrace(_fromX + pull, _toX - pull, steps);
+    }
+
+    public readonly GraphPoint Sample(GraphWireTrace trace, i32 index) {
+        let t = (f32)index / (f32)trace.Steps;
+        let u = 1.0f32 - t;
+        let a = u * u * u;
+        let b = 3.0f32 * u * u * t;
+        let c = 3.0f32 * u * t * t;
+        let d = t * t * t;
+        let x = a * _fromX + b * trace.ControlX1 + c * trace.ControlX2 + d * _toX;
+        let y = a * _fromY + b * _fromY + c * _toY + d * _toY;
+        return new GraphPoint(x, y);
+    }
+}
