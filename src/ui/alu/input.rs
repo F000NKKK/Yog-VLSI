@@ -8,7 +8,12 @@ use super::{Camera, Drag, GRIP, Graph, HEAD, OFF_GRAPH, ROW};
 use crate::board::{self, AluId, BoardView, Node, Request, Wire};
 
 /// What the pointer did on the graph `g`; whether the graph took it.
-pub(super) fn pointer(g: &mut Graph, ev: Pointer) -> bool {
+pub(super) fn pointer(g: &mut Graph, ev: Pointer, size: (f32, f32)) -> bool {
+    pointer_with(g, ev, size, board::send)
+}
+
+/// Keep event routing testable without a loaded game host.
+fn pointer_with(g: &mut Graph, ev: Pointer, size: (f32, f32), send: impl FnOnce(&Request)) -> bool {
     let Some(view) = g.view.as_ref() else {
         return false;
     };
@@ -25,11 +30,16 @@ pub(super) fn pointer(g: &mut Graph, ev: Pointer) -> bool {
         }
         Pointer::Up { x, y } => {
             g.pointer = (x, y);
-            let target = g.layout.hit(x, y).filter(|p| p.usable).cloned();
+            let target = g.layout.hit(x, y).cloned();
             let drag = std::mem::replace(&mut g.drag, Drag::None);
+            if matches!(drag, Drag::FromSource { .. } | Drag::FromSink { .. })
+                && invalid_wire_drop(g, (x, y), size, target.as_ref())
+            {
+                return true;
+            }
             if let Some(request) = request(g, &view.alu, drag, target) {
                 show_now(g, &request);
-                board::send(&request);
+                send(&request);
             }
             true
         }
@@ -40,6 +50,24 @@ pub(super) fn pointer(g: &mut Graph, ev: Pointer) -> bool {
             false
         }
     }
+}
+
+/// Dropping outside the canvas or on a node body is cancellation. Only
+/// deliberate empty canvas space removes an existing wire.
+fn invalid_wire_drop(
+    g: &Graph,
+    (x, y): (f32, f32),
+    (w, h): (f32, f32),
+    target: Option<&PinAt>,
+) -> bool {
+    if x < 0.0 || y < 0.0 || x >= w || y >= h {
+        return true;
+    }
+    target.is_none()
+        && g.layout
+            .nodes
+            .iter()
+            .any(|n| x >= n.x && x <= n.x + n.w && y >= n.y && y <= n.y + n.h)
 }
 
 /// What pressing at `(x, y)` starts: pulling a bus's bar, a wire from a
@@ -116,22 +144,39 @@ fn dragged(g: &mut Graph, x: f32, y: f32) {
 /// What `drag` ended on `target` asks of the server.
 fn request(g: &Graph, alu: &AluId, drag: Drag, target: Option<PinAt>) -> Option<Request> {
     match drag {
-        Drag::FromSource { from, lifted } => match target.filter(|t| !t.source) {
-            Some(t) => Some(Request::Connect {
-                alu: alu.clone(),
-                from,
-                to: t.pin,
-            }),
+        Drag::FromSource { from, lifted } => match target {
+            Some(t) if t.usable && !t.source => match lifted {
+                Some(old_to) if old_to == t.pin => None,
+                Some(old_to) => Some(Request::Reconnect {
+                    alu: alu.clone(),
+                    from,
+                    old_to,
+                    to: t.pin,
+                }),
+                None => Some(Request::Connect {
+                    alu: alu.clone(),
+                    from,
+                    to: t.pin,
+                }),
+            },
+            // A pin that cannot take the connection is a cancelled drop,
+            // not a request to cut the existing wire.
+            Some(_) => None,
+            // The documented empty-space gesture deliberately removes it.
             None => lifted.map(|to| Request::Disconnect {
                 alu: alu.clone(),
                 to,
             }),
         },
-        Drag::FromSink { to } => target.filter(|t| t.source).map(|t| Request::Connect {
-            alu: alu.clone(),
-            from: t.pin,
-            to,
-        }),
+        Drag::FromSink { to } => {
+            target
+                .filter(|t| t.source && t.usable)
+                .map(|t| Request::Connect {
+                    alu: alu.clone(),
+                    from: t.pin,
+                    to,
+                })
+        }
         Drag::Node { node, .. } => g.edits.moved.get(&node).map(|&(x, y)| Request::Move {
             alu: alu.clone(),
             node,
@@ -154,11 +199,20 @@ fn show_now(g: &mut Graph, request: &Request) {
     };
     match request {
         Request::Connect { from, to, .. } => {
-            v.wires.retain(|w| &w.to != to);
-            v.wires.push(Wire {
+            Wire {
                 from: from.clone(),
                 to: to.clone(),
-            });
+            }
+            .install(&mut v.wires, None);
+        }
+        Request::Reconnect {
+            from, old_to, to, ..
+        } => {
+            Wire {
+                from: from.clone(),
+                to: to.clone(),
+            }
+            .install(&mut v.wires, Some(old_to));
         }
         Request::Disconnect { to, .. } => v.wires.retain(|w| &w.to != to),
         _ => {}

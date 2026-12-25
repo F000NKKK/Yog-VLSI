@@ -39,7 +39,7 @@ mod server;
 #[cfg(test)]
 mod tests;
 
-pub use protocol::{BoardView, BusView, ChipView, Request, SideView, send};
+pub use protocol::{BoardFrame, BoardView, BusView, ChipView, Request, SideView, send};
 pub use server::{forget_in, load, nested_wires, restore, save, setup, tick};
 
 /// The six sides, in the order the graph lists them.
@@ -108,6 +108,30 @@ impl Pin {
 pub struct Wire {
     pub from: Pin,
     pub to: Pin,
+}
+
+impl Wire {
+    /// Changes a connection only if the lifted wire still exists. Keep a
+    /// single driver per sink and clear inputs that become outputs.
+    pub(crate) fn install(self, wires: &mut Vec<Wire>, lifted: Option<&Pin>) -> bool {
+        if let Some(old) = lifted {
+            if !wires.iter().any(|w| w.from == self.from && &w.to == old) {
+                return false;
+            }
+            if old == &self.to {
+                return true;
+            }
+        }
+        wires.retain(|w| {
+            &w.to != lifted.unwrap_or(&self.to)
+                && w.to != self.to
+                && !(self.to.node == Node::Out
+                    && w.from.node == Node::In
+                    && w.from.name == self.to.name)
+        });
+        wires.push(self);
+        true
+    }
 }
 
 /// What's saved of a board.
@@ -268,20 +292,13 @@ impl Board {
 
     pub(super) fn apply(&mut self, request: Request) -> Result<(), String> {
         match request {
-            Request::Connect { from, to, .. } => {
-                if !self.is_source(&from) || !self.is_sink(&to) {
-                    return Err(crate::res::Strings::board_wire_direction());
-                }
-                // A sink takes one wire; a side that becomes an output stops
-                // being an input.
-                self.saved.wires.retain(|w| w.to != to);
-                if to.node == Node::Out {
-                    self.saved
-                        .wires
-                        .retain(|w| !(w.from.node == Node::In && w.from.name == to.name));
-                }
-                self.saved.wires.push(Wire { from, to });
+            Request::Connect { from, to, .. } => self.connect(Wire { from, to }, None)?,
+            Request::Reconnect {
+                from, old_to, to, ..
+            } => {
+                self.connect(Wire { from, to }, Some(&old_to))?;
             }
+            Request::Watch { .. } | Request::Unwatch { .. } => return Ok(()),
             Request::Disconnect { to, .. } => self.saved.wires.retain(|w| w.to != to),
             Request::Clear { .. } => self.saved.wires.clear(),
             Request::Move {
@@ -301,6 +318,16 @@ impl Board {
                 self.saved.bus_rows.retain(|(s, _)| *s != side);
                 self.saved.bus_rows.push((side, rows.max(1)));
             }
+        }
+        Ok(())
+    }
+
+    fn connect(&mut self, wire: Wire, lifted: Option<&Pin>) -> Result<(), String> {
+        if !self.is_source(&wire.from) || !self.is_sink(&wire.to) {
+            return Err(crate::res::Strings::board_wire_direction());
+        }
+        if !wire.install(&mut self.saved.wires, lifted) {
+            return Err(crate::res::Strings::board_wire_direction());
         }
         Ok(())
     }

@@ -194,3 +194,49 @@ fn a_bus_has_as_many_channels_as_the_tier_sees_each_both_ways() {
         .is_ok()
     );
 }
+
+#[test]
+fn reconnect_protocol_changes_only_the_expected_wire_atomically() {
+    let mut b = board();
+    let alu = AluId {
+        dimension: String::new(),
+        x: 0,
+        y: 0,
+        z: 0,
+    };
+    let from = Pin::new(Node::In, "N");
+    let old = Pin::new(Node::Chip(0), "A");
+    let dest = Pin::new(Node::Chip(1), "D");
+    connect(&mut b, from.clone(), old.clone()).unwrap();
+    connect(&mut b, Pin::new(Node::In, "S"), dest.clone()).unwrap();
+    let original = b.saved.wires.clone();
+    let send = |b: &mut Board, from: Pin, to: Pin| {
+        let request = Request::Reconnect {
+            alu: alu.clone(),
+            from,
+            old_to: old.clone(),
+            to,
+        };
+        let request =
+            yog_api::yog_data::read_bytes::<Request>(&yog_api::yog_data::to_bytes(&request))
+                .unwrap();
+        b.apply(request)
+    };
+    assert!(send(&mut b, from.clone(), Pin::new(Node::Chip(0), "Q")).is_err());
+    assert_eq!(b.saved.wires, original);
+    assert!(send(&mut b, Pin::new(Node::In, "S"), dest.clone()).is_err());
+    assert_eq!(b.saved.wires, original);
+    assert!(send(&mut b, from.clone(), old.clone()).is_ok());
+    assert_eq!(b.saved.wires, original);
+    assert!(send(&mut b, from.clone(), dest.clone()).is_ok());
+    assert_eq!(
+        b.saved.wires,
+        [Wire {
+            from: from.clone(),
+            to: dest.clone()
+        }]
+    );
+    // A duplicated or delayed move does not cut the replacement.
+    assert!(send(&mut b, from.clone(), Pin::new(Node::Out, "E")).is_err());
+    assert_eq!(b.saved.wires, [Wire { from, to: dest }]);
+}

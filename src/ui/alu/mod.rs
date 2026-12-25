@@ -38,7 +38,7 @@ use yog_api::ui::{Pointer, Rect, Surface};
 use yog_api::{GfxContext, Registry};
 use yog_kit::prelude::*;
 
-use crate::board::{self, BoardView, Node, Pin, Request};
+use crate::board::{self, BoardFrame, BoardView, Node, Pin, Request};
 use crate::res::{Colors, Strings};
 use crate::vm::MAX_POWER;
 use camera::Camera;
@@ -51,11 +51,28 @@ pub struct AluVm {
     view: Option<BoardView>,
 }
 
-impl ViewModel for AluVm {}
+impl ViewModel for AluVm {
+    fn on_open(&mut self, _cx: &mut Cx<'_, Self>) {
+        self.view = None;
+        let session = GRAPH.lock().open();
+        board::send(&Request::Watch { session });
+    }
+
+    fn on_close(&mut self, _cx: &mut Cx<'_, Self>) {
+        self.view = None;
+        let session = GRAPH.lock().close();
+        if let Some(session) = session {
+            board::send(&Request::Unwatch { session });
+        }
+    }
+}
 
 impl AluVm {
-    fn apply(&mut self, view: BoardView) {
-        self.view = Some(view);
+    fn apply(&mut self, graph: &mut Graph, frame: BoardFrame) {
+        if graph.accept(frame.session, &frame.view.alu) {
+            graph.take(frame.view.clone());
+            self.view = Some(frame.view);
+        }
     }
     pub fn title(&self) -> String {
         let Some(v) = &self.view else {
@@ -193,6 +210,9 @@ struct Graph {
     camera: Camera,
     /// The camera fits this board already (it's the player's from then on).
     fitted: bool,
+    /// Only snapshots tagged for the current inventory opening may be shown.
+    session: Option<u64>,
+    generation: u64,
 }
 
 impl Graph {
@@ -205,7 +225,29 @@ impl Graph {
             edits: Edits::default(),
             camera: Camera::default(),
             fitted: false,
+            session: None,
+            generation: 0,
         }
+    }
+
+    fn open(&mut self) -> u64 {
+        let session = self.generation.wrapping_add(1);
+        *self = Self::new(None);
+        self.generation = session;
+        self.session = Some(session);
+        session
+    }
+
+    fn close(&mut self) -> Option<u64> {
+        let session = self.session;
+        let generation = self.generation;
+        *self = Self::new(None);
+        self.generation = generation;
+        session
+    }
+
+    fn accept(&self, session: u64, alu: &board::AluId) -> bool {
+        self.session == Some(session) && self.view.as_ref().is_none_or(|v| &v.alu == alu)
     }
 
     /// The server's view arrived: what it has of the edits sent is dropped.
@@ -215,10 +257,6 @@ impl Graph {
             .retain(|node, p| !view.layout.iter().any(|(n, q)| n == node && q == p));
         e.rows
             .retain(|side, r| !view.buses.iter().any(|b| b.index == *side && b.rows == *r));
-        if self.view.as_ref().is_none_or(|v| v.alu != view.alu) {
-            e.moved.clear();
-            self.fitted = false;
-        }
         self.view = Some(view);
     }
 }
@@ -260,8 +298,8 @@ impl Surface for GraphSurface {
         true
     }
 
-    fn pointer(&self, ev: Pointer, _size: (f32, f32)) -> bool {
-        input::pointer(&mut GRAPH.lock(), ev)
+    fn pointer(&self, ev: Pointer, size: (f32, f32)) -> bool {
+        input::pointer(&mut GRAPH.lock(), ev, size)
     }
 }
 
@@ -275,11 +313,12 @@ pub fn setup(registry: &mut Registry) {
     SURFACE.call_once(|| yog_api::ui::surface::register(SURFACE_ID, Arc::new(GraphSurface)));
 
     registry.on_client_packet(board::VIEW_CHANNEL, move |ev| {
-        let Ok(view) = yog_api::yog_data::read_bytes::<BoardView>(&ev.payload) else {
+        let Ok(frame) = yog_api::yog_data::read_bytes::<BoardFrame>(&ev.payload) else {
             return;
         };
-        GRAPH.lock().take(view.clone());
-        screen.update(move |vm| vm.apply(view));
+        // Apply both the bindings and surface on the render thread. A frame
+        // queued before close must be checked again against the new opening.
+        screen.update(move |vm| vm.apply(&mut GRAPH.lock(), frame));
     });
 }
 

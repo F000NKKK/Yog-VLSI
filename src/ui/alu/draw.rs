@@ -175,11 +175,16 @@ pub(super) fn draw(d2: &dyn Canvas, g: &mut Graph, rect: Rect) {
     d2.rect(rect.x, rect.y, rect.x + rect.w, rect.y + rect.h, BG);
     let Some(view) = g.view.as_ref() else { return };
     let width_of = |t: &str| d2.text_width(t);
-    if !g.fitted {
+    // The automatic layout uses the width at the initial fit. A zoom
+    // or viewport resize changes the camera, not node positions.
+    let world_width = if g.fitted {
+        g.layout.world_width.unwrap_or(rect.w)
+    } else {
         g.camera = fit(view, &g.edits, rect, &width_of);
         g.fitted = true;
-    }
-    g.layout = layout(view, &g.edits, rect.w / g.camera.zoom, g.camera, &width_of);
+        rect.w
+    };
+    g.layout = layout(view, &g.edits, world_width, g.camera, &width_of);
     // Nothing drawn past the graph's box, however the view is moved.
     let c = Clip {
         d2,
@@ -361,3 +366,7 @@ fn pin_color(view: &BoardView, p: &PinAt) -> u32 {
         Node::Bus(_) => PIN_IN,
     }
 }
+
+#[cfg(test)]
+#[path = "../../Alu/Tests/zoom_layout_tests.rs"]
+mod zoom_layout_tests;

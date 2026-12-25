@@ -45,6 +45,9 @@ pub(super) struct NodeAt {
 
 #[derive(Default)]
 pub(super) struct Layout {
+    /// The unzoomed width used for automatic placement. Reuse it for
+    /// subsequent paints of this fitted board, not the visible world span.
+    pub(super) world_width: Option<f32>,
     pub(super) nodes: Vec<NodeAt>,
     pub(super) pins: Vec<PinAt>,
 }
@@ -87,7 +90,10 @@ pub(super) fn layout(
         edits,
         cam,
         width_of,
-        out: Layout::default(),
+        out: Layout {
+            world_width: Some(w),
+            ..Layout::default()
+        },
     };
     let (in_w, out_w) = (l.panel_w(Node::In), l.panel_w(Node::Out));
     let depth = flow_depths(view);

@@ -2,8 +2,8 @@
 //! whoever has its screen open.
 
 use super::{
-    AluId, Board, BoardView, Node, Pin, REQUEST_CHANNEL, Request, SEND_EVERY, SIDES, SYNC_EVERY,
-    Saved, TICK_BUDGET, VIEW_CHANNEL, Wire,
+    AluId, Board, BoardFrame, BoardView, Node, Pin, REQUEST_CHANNEL, Request, SEND_EVERY, SIDES,
+    SYNC_EVERY, Saved, TICK_BUDGET, VIEW_CHANNEL, Wire,
 };
 use crate::cables;
 use crate::content::Tier;
@@ -83,7 +83,35 @@ pub fn forget_in(dimension: &str, lo: BlockPos, hi: BlockPos) {
     });
 }
 /// Who has which ALU open, and what they were last sent.
-pub(super) type Watching = (AluId, Option<BoardView>);
+pub(super) struct Watching {
+    alu: AluId,
+    session: Option<u64>,
+    last: Option<BoardView>,
+}
+
+impl Watching {
+    fn new(alu: AluId) -> Self {
+        Self {
+            alu,
+            session: None,
+            last: None,
+        }
+    }
+
+    fn watch(&mut self, session: u64) {
+        self.session = Some(session);
+        self.last = None;
+    }
+
+    fn frame(&mut self, view: BoardView) -> Option<BoardFrame> {
+        let session = self.session?;
+        if self.last.as_ref() == Some(&view) {
+            return None;
+        }
+        self.last = Some(view.clone());
+        Some(BoardFrame { session, view })
+    }
+}
 pub(super) static WATCHERS: LazyLock<Mutex<HashMap<String, Watching>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 pub(super) static TICKS: Mutex<u64> = Mutex::new(0);
@@ -138,16 +166,62 @@ pub fn tick() {
 pub(super) fn send_views() {
     let boards = BOARDS.lock();
     let mut watchers = WATCHERS.lock();
-    for (player, (alu, last)) in watchers.iter_mut() {
-        let Some(board) = boards.get(alu) else {
-            continue;
-        };
-        let view = board.view(alu);
-        if last.as_ref() != Some(&view) {
-            let bytes = yog_api::yog_data::to_bytes(&view);
-            yog_api::event::net::send_to_player(player, VIEW_CHANNEL, &bytes);
-            *last = Some(view);
+    for (player, watching) in watchers.iter_mut() {
+        send_view(player, &boards, watching);
+    }
+}
+
+fn send_view(player: &str, boards: &HashMap<AluId, Board>, watching: &mut Watching) {
+    if watching.session.is_none() {
+        return;
+    }
+    let Some(board) = boards.get(&watching.alu) else {
+        return;
+    };
+    if let Some(frame) = watching.frame(board.view(&watching.alu)) {
+        let bytes = yog_api::yog_data::to_bytes(&frame);
+        yog_api::event::net::send_to_player(player, VIEW_CHANNEL, &bytes);
+    }
+}
+
+/// Acknowledges the opening immediately rather than waiting for the next tick.
+fn watch(player: &str, session: u64) {
+    let boards = BOARDS.lock();
+    if let Some(watching) = WATCHERS.lock().get_mut(player) {
+        watching.watch(session);
+        send_view(player, &boards, watching);
+    }
+}
+
+fn unwatch(player: &str, session: u64) {
+    let mut watchers = WATCHERS.lock();
+    if watchers
+        .get(player)
+        .is_some_and(|w| w.session == Some(session))
+    {
+        watchers.remove(player);
+    }
+}
+
+fn change_board(player: &str, request: Request) {
+    let Some(alu) = request.alu().cloned() else {
+        return;
+    };
+    let mut boards = BOARDS.lock();
+    let mut watchers = WATCHERS.lock();
+    let Some(watching) = watchers
+        .get_mut(player)
+        .filter(|w| w.alu == alu && w.session.is_some())
+    else {
+        return;
+    };
+    if let Some(board) = boards.get_mut(&alu) {
+        if let Err(error) = board.apply(request) {
+            yog_api::event::chat::actionbar(player, &error);
         }
+        // Also echo a rejected edit, so the optimistic local view is restored.
+        watching.last = None;
+        send_view(player, &boards, watching);
     }
 }
 
@@ -199,7 +273,9 @@ pub fn setup(registry: &mut Registry) {
             board.saved.tier = tier;
             board.sync_chips(&alu);
         }
-        WATCHERS.lock().insert(e.player_name.clone(), (alu, None));
+        WATCHERS
+            .lock()
+            .insert(e.player_name.clone(), Watching::new(alu));
         true // its inventory opens
     });
 
@@ -221,13 +297,14 @@ pub fn setup(registry: &mut Registry) {
         let Ok(request) = yog_api::yog_data::read_bytes::<Request>(&ev.payload) else {
             return;
         };
-        let alu = request.alu().clone();
-        let result = BOARDS.lock().get_mut(&alu).map(|b| b.apply(request));
-        if let Some(Err(e)) = result {
-            yog_api::event::chat::actionbar(&ev.player, &e);
-        }
-        if let Some((_, last)) = WATCHERS.lock().get_mut(&ev.player) {
-            *last = None;
+        match request {
+            Request::Watch { session } => watch(&ev.player, session),
+            Request::Unwatch { session } => unwatch(&ev.player, session),
+            request => change_board(&ev.player, request),
         }
     });
 }
+
+#[cfg(test)]
+#[path = "server_tests.rs"]
+mod tests;

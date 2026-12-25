@@ -335,3 +335,100 @@ fn render_boards() {
         std::fs::write(format!("{dir}/{name}.jsonl"), rec.0.borrow().join("\n")).unwrap();
     }
 }
+
+#[test]
+fn screen_reopen_rejects_delayed_frames_and_clears_all_old_board_edits() {
+    let a = view();
+    let mut b = a.clone();
+    b.alu.x += 1;
+    b.chips[0].name = "Other board".into();
+    let mut graph = Graph::new(None);
+    let mut vm = AluVm::default();
+    let first = graph.open();
+    let delayed = BoardFrame {
+        session: first,
+        view: a.clone(),
+    };
+    let framed = |frame: &BoardFrame| {
+        yog_api::yog_data::read_bytes::<BoardFrame>(&yog_api::yog_data::to_bytes(frame)).unwrap()
+    };
+    vm.apply(&mut graph, framed(&delayed));
+    assert_eq!(graph.view.as_ref(), Some(&a));
+    graph.edits.moved.insert(Node::In, (12.0, 5.0));
+    graph.edits.rows.insert(2, 8);
+    graph.drag = Drag::Pan {
+        from: (0.0, 0.0),
+        pan: (0.0, 0.0),
+    };
+    graph.fitted = true;
+    assert_eq!(graph.close(), Some(first));
+    vm.view = None;
+    vm.apply(&mut graph, framed(&delayed));
+    assert!(vm.view.is_none() && graph.view.is_none());
+    let second = graph.open();
+    assert_ne!(second, first);
+    vm.apply(&mut graph, framed(&delayed));
+    assert!(vm.view.is_none() && graph.view.is_none());
+    assert!(graph.edits.moved.is_empty() && graph.edits.rows.is_empty());
+    assert!(matches!(graph.drag, Drag::None));
+    assert!(!graph.fitted);
+    vm.apply(
+        &mut graph,
+        framed(&BoardFrame {
+            session: second,
+            view: b.clone(),
+        }),
+    );
+    assert_eq!(graph.view.as_ref(), Some(&b));
+    assert_eq!(vm.view.as_ref(), Some(&b));
+    // Another ALU using the same session is rejected even if the frame is malformed.
+    vm.apply(
+        &mut graph,
+        framed(&BoardFrame {
+            session: second,
+            view: a,
+        }),
+    );
+    assert_eq!(graph.view.as_ref(), Some(&b));
+}
+
+#[test]
+fn actual_alu_screen_open_close_never_reuses_previous_view() {
+    let a = view();
+    let mut b = a.clone();
+    b.alu.z += 1;
+    let mut host = yog_kit::testing::TestHost::<View>::new(AluVm::default());
+    host.open();
+    let first = GRAPH.lock().session.unwrap();
+    let frame = BoardFrame {
+        session: first,
+        view: a,
+    };
+    host.handle()
+        .update(move |vm| vm.apply(&mut GRAPH.lock(), frame));
+    host.frame();
+    assert!(host.vm().view.is_some());
+    host.close();
+    assert!(host.vm().view.is_none());
+    assert!(GRAPH.lock().view.is_none());
+    host.open();
+    let second = GRAPH.lock().session.unwrap();
+    assert_ne!(first, second);
+    let stale = BoardFrame {
+        session: first,
+        view: view(),
+    };
+    host.handle()
+        .update(move |vm| vm.apply(&mut GRAPH.lock(), stale));
+    host.frame();
+    assert!(host.vm().view.is_none());
+    let current = BoardFrame {
+        session: second,
+        view: b.clone(),
+    };
+    host.handle()
+        .update(move |vm| vm.apply(&mut GRAPH.lock(), current));
+    host.frame();
+    assert_eq!(host.vm().view.as_ref(), Some(&b));
+    host.close();
+}

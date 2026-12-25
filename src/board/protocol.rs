@@ -46,6 +46,13 @@ pub struct BoardView {
     pub levels: Vec<(Pin, u8)>,
 }
 
+/// A snapshot belongs to exactly one opening of the inventory screen.
+#[derive(Debug, Clone, PartialEq, Schema)]
+pub struct BoardFrame {
+    pub session: u64,
+    pub view: BoardView,
+}
+
 #[derive(Debug, Clone, Schema)]
 pub enum Request {
     Connect {
@@ -72,16 +79,30 @@ pub enum Request {
         side: u8,
         rows: u16,
     },
+    Reconnect {
+        alu: AluId,
+        from: Pin,
+        old_to: Pin,
+        to: Pin,
+    },
+    Watch {
+        session: u64,
+    },
+    Unwatch {
+        session: u64,
+    },
 }
 
 impl Request {
-    pub(super) fn alu(&self) -> &AluId {
+    pub(super) fn alu(&self) -> Option<&AluId> {
         match self {
             Request::Connect { alu, .. }
             | Request::Disconnect { alu, .. }
             | Request::Clear { alu }
             | Request::Move { alu, .. }
-            | Request::BusRows { alu, .. } => alu,
+            | Request::BusRows { alu, .. }
+            | Request::Reconnect { alu, .. } => Some(alu),
+            Request::Watch { .. } | Request::Unwatch { .. } => None,
         }
     }
 }
