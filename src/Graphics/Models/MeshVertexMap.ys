@@ -1,0 +1,65 @@
+// A mesh's referenced vertex addresses in ascending order, with the
+// transport rank of every referenced address. Sparse buffers use only
+// the range actually addressed by the draw.
+public sealed class MeshVertexMap {
+    private i32 _origin = 0;
+    private i32[] _ranks = new i32[0];
+    private i32[] _vertices = new i32[0];
+
+    public i32 Count => _vertices.Length;
+
+    public i32 this[i32 rank] {
+        get => _vertices[rank];
+    }
+
+    public readonly i32 Rank(i32 address) => _ranks[address - _origin] - 1;
+
+    public bool Rebuild(in i32[] indices) {
+        if (indices.Length == 0) {
+            _origin = 0;
+            let ranks = new i32[0];
+            let vertices = new i32[0];
+            _ranks = move ranks;
+            _vertices = move vertices;
+            return true;
+        }
+        let mut first = indices[0];
+        let mut last = first;
+        foreach (let address in indices) {
+            first = Math.Min(first, address);
+            last = Math.Max(last, address);
+        }
+        if (first < 0 || last >= MeshBufferWindow.Capacity) { return false; }
+        _origin = first;
+        let ranks = new i32[last - first + 1];
+        _ranks = move ranks;
+        let count = Mark(in indices);
+        let vertices = new i32[count];
+        _vertices = move vertices;
+        Index();
+        return true;
+    }
+
+    private i32 Mark(in i32[] indices) {
+        let mut count = 0;
+        foreach (let address in indices) {
+            let offset = address - _origin;
+            if (_ranks[offset] == 0) {
+                _ranks[offset] = 1;
+                count += 1;
+            }
+        }
+        return count;
+    }
+
+    private void Index() {
+        let mut rank = 0;
+        for (let mut offset = 0; offset < _ranks.Length; offset += 1) {
+            if (_ranks[offset] != 0) {
+                _vertices[rank] = _origin + offset;
+                rank += 1;
+                _ranks[offset] = rank;
+            }
+        }
+    }
+}

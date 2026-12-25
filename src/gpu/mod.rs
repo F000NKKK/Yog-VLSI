@@ -30,6 +30,9 @@ pub const BUFFER: usize = yog_script_native::YsMeshBufferWindow::k_Capacity as u
 const MAX_OPS: usize = 1024;
 
 pub mod cmd;
+mod mesh_snapshot;
+#[cfg(test)]
+mod mesh_snapshot_tests;
 pub mod mode;
 pub mod reg;
 
@@ -217,10 +220,7 @@ impl Gpu {
 
     /// Captures only referenced vertices and renumbers indices for transport.
     fn snapshot_draw(&self, indices: Vec<u16>) -> Draw {
-        // Only the vertices it uses, renumbered.
-        let mut used = indices.clone();
-        used.sort_unstable();
-        used.dedup();
+        let (vertices, indices) = self.snapshot_mesh(indices);
         Draw {
             mode: self.r(reg::MODE),
             color: self.r(reg::COLOR) as u8,
@@ -231,12 +231,8 @@ impl Gpu {
                 self.r(reg::SPIN_ROLL) as i16,
             ],
             scale: self.r(reg::SCALE),
-            vertices: used.iter().map(|&v| self.vertices[v as usize]).collect(),
-            // Every index is among `used`, made of them.
-            indices: indices
-                .iter()
-                .filter_map(|i| used.binary_search(i).ok().map(|k| k as u16))
-                .collect(),
+            vertices,
+            indices,
         }
     }
 
