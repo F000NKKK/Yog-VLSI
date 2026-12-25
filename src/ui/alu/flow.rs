@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use yog_script_native::YsGraphFlowDepths;
 
+use super::chip_lookup::ChipLookup;
 use super::connections::Connections;
 use super::layout::{chip_height, row_y};
 use super::{EDGE, GAP, HEAD, ROW};
@@ -63,6 +64,7 @@ pub(super) fn flow_layout(
     let mut f = Flow {
         view,
         connections: Connections::new(view),
+        chips: ChipLookup::new(view),
         placed,
         source_y,
         at: HashMap::new(),
@@ -113,6 +115,7 @@ fn mean(ys: impl Iterator<Item = f32>) -> Option<f32> {
 struct Flow<'a> {
     view: &'a BoardView,
     connections: Connections<'a>,
+    chips: ChipLookup<'a>,
     placed: &'a dyn Fn(Node) -> Option<(f32, f32)>,
     source_y: &'a dyn Fn(&Pin) -> Option<f32>,
     at: HashMap<u8, (f32, f32)>,
@@ -129,7 +132,7 @@ impl Flow<'_> {
         let Node::Chip(slot) = pin.node else {
             return None;
         };
-        let chip = self.view.chips.iter().find(|c| c.slot == slot)?;
+        let chip = self.chips.get(slot)?;
         let row = chip
             .pins
             .iter()

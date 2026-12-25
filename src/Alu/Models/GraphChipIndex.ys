@@ -1,0 +1,16 @@
+// The board protocol addresses chip slots with u8. Preserve the first
+// occurrence, including malformed snapshots with repeated chip slots.
+public sealed class GraphChipIndex {
+    public const i32 SlotCount = 256;
+    private i32[] _positions = new i32[256];
+
+    public void Include(i32 slot, i32 position) {
+        if (_positions[slot] == 0) {
+            _positions[slot] = position + 1;
+        }
+    }
+
+    public i32 this[i32 slot] {
+        get => _positions[slot] - 1;
+    }
+}
