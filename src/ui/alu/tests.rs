@@ -380,7 +380,7 @@ fn screen_reopen_rejects_delayed_frames_and_clears_all_old_board_edits() {
         }),
     );
     assert_eq!(graph.view.as_ref(), Some(&b));
-    assert_eq!(vm.view.as_ref(), Some(&b));
+    assert_eq!(vm.view.as_ref(), Some(&AluViewState::from(&b)));
     // Another ALU using the same session is rejected even if the frame is malformed.
     vm.apply(
         &mut graph,
@@ -429,6 +429,6 @@ fn actual_alu_screen_open_close_never_reuses_previous_view() {
     host.handle()
         .update(move |vm| vm.apply(&mut GRAPH.lock(), current));
     host.frame();
-    assert_eq!(host.vm().view.as_ref(), Some(&b));
+    assert_eq!(host.vm().view.as_ref(), Some(&AluViewState::from(&b)));
     host.close();
 }

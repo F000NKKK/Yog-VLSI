@@ -30,6 +30,7 @@ mod input;
 mod layout;
 #[cfg(test)]
 mod tests;
+mod view_state;
 
 use std::collections::HashMap;
 use yog_api::sync::{Arc, LazyLock, Mutex, Once};
@@ -44,12 +45,13 @@ use crate::res::{Colors, Strings};
 use crate::vm::MAX_POWER;
 use camera::Camera;
 use layout::Layout;
+use view_state::AluViewState;
 
 // ── The screen's view model ──────────────────────────────────────────────────
 
 #[derive(Default)]
 pub struct AluVm {
-    view: Option<BoardView>,
+    view: Option<AluViewState>,
 }
 
 impl ViewModel for AluVm {
@@ -71,23 +73,22 @@ impl ViewModel for AluVm {
 impl AluVm {
     fn apply(&mut self, graph: &mut Graph, frame: BoardFrame) {
         if graph.accept(frame.session, &frame.view.alu) {
-            graph.take(frame.view.clone());
-            self.view = Some(frame.view);
+            self.view = Some(AluViewState::from(&frame.view));
+            graph.take(frame.view);
         }
     }
     pub fn title(&self) -> String {
         let Some(v) = &self.view else {
             return String::new();
         };
-        let working = v.chips.iter().filter(|c| c.active).count();
-        Strings::screen_alu_title(v.tier.name(), working, v.tier.max_chips())
+        Strings::screen_alu_title(v.tier.name(), v.working, v.tier.max_chips())
     }
     pub fn slots_text(&self) -> String {
         let max = self.view.as_ref().map_or(0, |v| v.tier.max_chips());
         Strings::screen_alu_slots(max)
     }
     pub fn has_wires(&self) -> bool {
-        self.view.as_ref().is_some_and(|v| !v.wires.is_empty())
+        self.view.as_ref().is_some_and(|v| v.has_wires)
     }
     pub fn clear(&mut self) {
         if let Some(v) = &self.view {
@@ -324,3 +325,7 @@ pub fn setup(registry: &mut Registry) {
 #[cfg(test)]
 #[path = "../../Alu/Tests/camera_tests.rs"]
 mod camera_tests;
+
+#[cfg(test)]
+#[path = "../../Alu/Tests/view_state_tests.rs"]
+mod view_state_tests;
