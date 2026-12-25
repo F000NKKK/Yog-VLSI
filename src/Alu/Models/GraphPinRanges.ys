@@ -1,0 +1,22 @@
+// Dense node lookup. The board protocol provides two panels and eight-bit
+// chip/bus slots. An empty node has [0, 0); duplicate occurrences preserve
+// the original contact order, even when their intervals overlap.
+public sealed class GraphPinRanges {
+    public const i32 PanelCount = 2;
+    public const i32 SlotCount = 256;
+    // Two bounds per node: 2 * (2 panels + 256 chips + 256 buses).
+    private i32[] _ranges = new i32[1028];
+
+    public void Include(i32 node, i32 position) {
+        let slot = node * 2;
+        if (_ranges[slot + 1] == 0) {
+            _ranges[slot] = position;
+        }
+        _ranges[slot + 1] = position + 1;
+    }
+
+    public readonly GraphPinRange Range(i32 node) {
+        let slot = node * 2;
+        return new GraphPinRange(_ranges[slot], _ranges[slot + 1]);
+    }
+}

@@ -1,0 +1,2 @@
+// A half-open interval of rendered contacts belonging to one graph node.
+public record GraphPinRange(i32 Start, i32 End);

@@ -3,7 +3,7 @@
 //! buses under the In panel and the chips in columns between.
 
 use std::collections::HashMap;
-use yog_script_native::{YsGraphColumnLayout, YsGraphRowLayout};
+use yog_script_native::{YsGraphColumnLayout, YsGraphPinRanges, YsGraphRowLayout};
 
 use super::flow::{flow_depths, flow_layout};
 use super::{
@@ -50,13 +50,47 @@ pub(super) struct Layout {
     pub(super) world_width: Option<f32>,
     pub(super) nodes: Vec<NodeAt>,
     pub(super) pins: Vec<PinAt>,
+    pin_ranges: Option<YsGraphPinRanges>,
 }
 
 impl Layout {
     pub(super) fn pin(&self, pin: &Pin, source: bool) -> Option<&PinAt> {
-        self.pins
+        let candidates = self
+            .pin_ranges
+            .as_ref()
+            .and_then(|index| {
+                let range = index.ys_Range(node_key(pin.node));
+                self.pins
+                    .get(range.ys_Start() as usize..range.ys_End() as usize)
+            })
+            .unwrap_or(&self.pins);
+        candidates
             .iter()
             .find(|p| &p.pin == pin && p.source == source)
+    }
+
+    /// Two lookups per wire scan about one full contact list on average.
+    /// Build the dense index only when that estimated work exceeds its
+    /// initialization and one pass over contacts; tiny/few-wire graphs keep
+    /// the allocation-free linear lookup. This is a cost choice, not a limit.
+    fn prepare_pin_ranges(&mut self, wire_count: usize) {
+        let pins = self.pins.len();
+        let words =
+            2 * (YsGraphPinRanges::k_PanelCount + 2 * YsGraphPinRanges::k_SlotCount) as usize;
+        if wire_count.saturating_mul(pins) <= pins.saturating_add(words)
+            || i32::try_from(pins).is_err()
+        {
+            return;
+        }
+        self.build_pin_ranges();
+    }
+
+    fn build_pin_ranges(&mut self) {
+        let mut index = YsGraphPinRanges::new();
+        for (position, pin) in self.pins.iter().enumerate() {
+            index.ys_Include(node_key(pin.pin.node), position as i32);
+        }
+        self.pin_ranges = Some(index);
     }
 
     /// The pin nearest `(x, y)` within reach.
@@ -73,6 +107,18 @@ impl Layout {
             .iter()
             .rev()
             .find(|n| x >= n.x && x <= n.x + n.w && y >= n.y && y <= n.y + n.head)
+    }
+}
+
+/// Disjoint keys for the exact board protocol node variants.
+fn node_key(node: Node) -> i32 {
+    match node {
+        Node::In => 0,
+        Node::Out => 1,
+        Node::Chip(slot) => YsGraphPinRanges::k_PanelCount + i32::from(slot),
+        Node::Bus(slot) => {
+            YsGraphPinRanges::k_PanelCount + YsGraphPinRanges::k_SlotCount + i32::from(slot)
+        }
     }
 }
 
@@ -109,6 +155,7 @@ pub(super) fn layout(
         let at = auto.get(&chip.slot).copied().unwrap_or((chips_x, EDGE));
         l.chip(chip, at);
     }
+    l.out.prepare_pin_ranges(view.wires.len());
     l.out
 }
 
@@ -390,3 +437,7 @@ mod column_layout_tests;
 #[cfg(test)]
 #[path = "../../Alu/Tests/row_layout_tests.rs"]
 mod row_layout_tests;
+
+#[cfg(test)]
+#[path = "../../Alu/Tests/pin_ranges_tests.rs"]
+mod pin_ranges_tests;
