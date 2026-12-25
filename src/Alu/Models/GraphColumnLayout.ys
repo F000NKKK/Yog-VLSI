@@ -1,0 +1,37 @@
+// Fixed world-space geometry between the In/Out panels.
+// The camera changes the view, not the column pitch or layout width.
+public sealed class GraphColumnLayout {
+    public const f32 Edge = 2.0f32;
+    public const f32 ChipWidth = 100.0f32;
+    public const f32 Gap = 10.0f32;
+    public const f32 MaximumPitchGaps = 4.0f32;
+    public const f32 SideGap = 24.0f32;
+
+    private readonly i32 _count;
+    private readonly f32 _availableWidth;
+    private readonly f32 _panelWidth;
+
+    public GraphColumnLayout(i32 count, f32 availableWidth, f32 panelWidth) {
+        _count = count;
+        _availableWidth = availableWidth;
+        _panelWidth = panelWidth;
+    }
+
+    public readonly GraphColumnGeometry Resolve() {
+        let columns = (f32)_count;
+        let around = _panelWidth + 2.0f32 * Edge + 2.0f32 * SideGap;
+        let minimum = ChipWidth + Gap;
+        let maximum = ChipWidth + MaximumPitchGaps * Gap;
+        let spread = columns > 1.0f32
+            ? (_availableWidth - around - ChipWidth) / (columns - 1.0f32)
+            : ChipWidth;
+        let pitch = columns <= 1.0f32 ? ChipWidth
+            : spread < minimum ? minimum : spread > maximum ? maximum : spread;
+        let neededWidth = around + ChipWidth + (columns - 1.0f32) * pitch;
+        // Rust f32::max ignores a single NaN; retain that behavior.
+        let width = neededWidth != neededWidth ? _availableWidth
+            : _availableWidth != _availableWidth ? neededWidth
+            : neededWidth > _availableWidth ? neededWidth : _availableWidth;
+        return new GraphColumnGeometry(pitch, width);
+    }
+}

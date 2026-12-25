@@ -3,12 +3,12 @@
 //! buses under the In panel and the chips in columns between.
 
 use std::collections::HashMap;
+use yog_script_native::YsGraphColumnLayout;
 
 use super::flow::{flow_depths, flow_layout};
 use super::{
-    BUS_W, CHIP_LABEL_INSET, CHIP_W, Camera, EDGE, Edits, GAP, GRIP, HEAD, LABEL_INSET,
-    MAX_PITCH_GAPS, PANEL_PAD, PIN_NAME_CUT, REACH, ROW, SIDE_GAP, SIDE_MIN_W, TEXT, TEXT_DIM,
-    TITLE_CUT,
+    BUS_W, CHIP_LABEL_INSET, CHIP_W, Camera, EDGE, Edits, GAP, GRIP, HEAD, LABEL_INSET, PANEL_PAD,
+    PIN_NAME_CUT, REACH, ROW, SIDE_GAP, SIDE_MIN_W, TEXT, TEXT_DIM, TITLE_CUT,
 };
 use crate::board::{BoardView, ChipView, Node, Pin, SideView};
 use crate::res::Strings;
@@ -117,14 +117,8 @@ pub(super) fn layout(
 /// places don't move as the view zooms), at least room for every column
 /// between the panels (`panels` wide together).
 fn columns(count: i32, w: f32, panels: f32) -> (f32, f32) {
-    let columns = count as f32;
-    let around = panels + 2.0 * EDGE + 2.0 * SIDE_GAP;
-    let pitch = if columns > 1.0 {
-        ((w - around - CHIP_W) / (columns - 1.0)).clamp(CHIP_W + GAP, CHIP_W + MAX_PITCH_GAPS * GAP)
-    } else {
-        CHIP_W
-    };
-    (pitch, w.max(around + CHIP_W + (columns - 1.0) * pitch))
+    let layout = YsGraphColumnLayout::new(count, w, panels).ys_Resolve();
+    (layout.ys_Pitch(), layout.ys_Width())
 }
 
 /// A side's row text: its name, and its port's.
@@ -386,3 +380,7 @@ impl Layouter<'_> {
         });
     }
 }
+
+#[cfg(test)]
+#[path = "../../Alu/Tests/column_layout_tests.rs"]
+mod column_layout_tests;

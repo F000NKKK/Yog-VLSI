@@ -1,0 +1,2 @@
+// The column pitch and the total width of a fitted world-space layout.
+public record GraphColumnGeometry(f32 Pitch, f32 Width);

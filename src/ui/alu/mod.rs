@@ -37,6 +37,7 @@ use yog_api::sync::{Arc, LazyLock, Mutex, Once};
 use yog_api::ui::{Pointer, Rect, Surface};
 use yog_api::{GfxContext, Registry};
 use yog_kit::prelude::*;
+use yog_script_native::YsGraphColumnLayout;
 
 use crate::board::{self, BoardFrame, BoardView, Node, Pin, Request};
 use crate::res::{Colors, Strings};
@@ -104,17 +105,15 @@ const SURFACE_ID: &str = "yog-vlsi:alu_graph";
 const ROW: f32 = 10.0;
 const HEAD: f32 = 12.0;
 /// The margin round the graph's own edge.
-const EDGE: f32 = 2.0;
+const EDGE: f32 = YsGraphColumnLayout::k_Edge;
 /// The narrowest an In/Out panel gets (it widens to its ports' names), and
 /// the room beside its widest name.
 const SIDE_MIN_W: f32 = 40.0;
 const PANEL_PAD: f32 = 8.0;
-const CHIP_W: f32 = 100.0;
-const GAP: f32 = 10.0;
-/// The widest a column of chips is pitched: the chip and this many gaps.
-const MAX_PITCH_GAPS: f32 = 4.0;
+const CHIP_W: f32 = YsGraphColumnLayout::k_ChipWidth;
+const GAP: f32 = YsGraphColumnLayout::k_Gap;
 /// Room between the In/Out panels and the chips: the wires' curves.
-const SIDE_GAP: f32 = 24.0;
+const SIDE_GAP: f32 = YsGraphColumnLayout::k_SideGap;
 /// A bus node's width and the height of the bar that pulls it open.
 const BUS_W: f32 = 64.0;
 const GRIP: f32 = 4.0;
