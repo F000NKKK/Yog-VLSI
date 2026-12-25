@@ -963,7 +963,7 @@ restore остаются независимыми; native owner больше н�
 через JNI нет. Default остаётся Rust. Следующий приоритет —
 компиляция исходной Yog Script VM непосредственно в Rust.
 
-## Native fabrication quote
+## Native fabrication quote (initial migration, historical benchmark)
 
 `src/FabricationQuote.ys` compiles to Rust through the per-file
 `[script.files]` override in `yog.toml`; the remaining scripts default to JVM.
@@ -1023,6 +1023,62 @@ python3 tools/script-parity/run-native-fabrication-local.py \
 The runner checks that only the baseline JAR contains the quote class, uses
 a temporary mod directory, compiles the existing parity probe against the
 generated public Rust surface, and boots the real runtime headlessly.
+
+## Streaming fabrication model shared by previews and the provider
+
+The current production path uses `FabricationBill.ys`, a sealed model
+with six f64 balances (48 bytes in generated Rust). The Rust host walks
+the actual saved circuit tree and resolves recipe subtotals, borrowing each
+six-element stack row as it arrives. The model accumulates the same
+discounted amounts in the original traversal order, then writes rounded
+amounts into the caller's existing stack array. Preview and fabrication
+use one function. This removes `QuoteTerms`, temporary depth and subtotal
+vectors, their clones, and the 1024-row route switch; the gameplay nesting
+limit and handling of missing saved chips remain unchanged. The resource
+catalog order is checked at compile time. No JNI, staging allocation or
+extra provider lookup is needed on this path.
+
+The original external `yog-vlsi:fabrication_quote` address, named arguments
+and numeric reply remain unchanged. Its native provider now constructs the
+same authored model and borrows the flat input at the row offset, rather
+than implementing the rule separately. Its shape/depth rejection remains
+intact. Build with Loader source commit
+`475308db9c0d3e4727466a7825ef77bceba82566` or later supporting native
+provider model composition; the historical build recipe above predates this
+capability. The Loader fixture reproduces 4096 exact nested quotes in
+generated Rust debug/release and the real JVM. VLSI compares the generated
+model and bus function to independent arithmetic for 1–4097 rows, checks
+malformed rows, real nested circuits and missing chips, and verifies that
+rounding occurs only after all additions. Full native mod checks: 121 tests
+passed, 47 ignored (local probes), strict Clippy and formatting passed.
+
+Local optimized mod test, AMD EPYC 9V45 / Rust 1.100, pinned CPUs 3 and 4,
+median nine alternating samples in four runs. For precomputed subtotals
+the comparison below recreates the old staging shape **using the current
+provider**, so it isolates staging overhead, not speed of an old binary.
+The 4097-row comparison uses the original Rust streaming arithmetic instead.
+
+| Rows | Staged/reference core, ns | Streaming model, ns |
+| ---: | ---: | ---: |
+| 1 | 51.1–60.5 | 13.4–14.9 |
+| 16 | 298.3–427.0 | 62.1–64.1 |
+| 128 | 967.1–1102.1 | 444.7–474.0 |
+| 1024 | 5741.1–6149.5 | 3279.9–3558.4 |
+| 4097 | 11734.2–14394.2 | 13117.8–14009.8 |
+
+A separate full quote of real `CircuitData` and actual recipe resolution
+compares the old preview arithmetic against the new path. For 4098
+circuits it takes 3.36–3.53 ms vs 3.33–3.65 ms; smaller fixtures are
+similarly noisy, close to parity. The large isolated stream sometimes
+regresses; no whole-mod or FPS uplift is claimed. The generated kernel
+uses scalar f64 multiply/add today; no forced SIMD or unsafe unchecked
+slice access is introduced.
+
+To rerun after `yog-script-compiler check` with that source SDK:
+```sh
+cargo test --locked --manifest-path obj/Cargo.toml --release --lib \
+  resources::tests::benchmark_streaming_billing_model -- --ignored --nocapture --test-threads=1
+```
 
 ## Native electrical and wire phases
 

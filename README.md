@@ -76,11 +76,13 @@ uses signed 64-bit slots to preserve every bit of a balance; the script
 compares the values as unsigned. If the script provider is unavailable,
 the workbench applies the same subtraction rule locally.
 
-[`FabricationQuote.ys`](src/FabricationQuote.ys) applies the nesting discount
-to the crafting subtotals and rounds once, after all chips have been added.
-The server collects the recipe subtotals and resolves saved chips. Only an
-actual fabrication request calls this service; regular screen previews and
-very large input sets keep the streaming Rust calculation.
+[`FabricationBill.ys`](src/Fabrication/Models/FabricationBill.ys) owns the
+unrounded totals for all six materials. Both workbench previews and actual
+fabrication stream through this native-compiled Yog Script model, without
+staging or cloning an array of nested chips. The server resolves recipes and
+saved chips; the model applies the discount and rounds once.
+[`FabricationQuote.ys`](src/FabricationQuote.ys) preserves the existing bus
+provider and delegates to the same model.
 
 A [dedicated-server parity probe](tests/forge-materials-probe/) checks the
 Rust-to-Script service with ordinary amounts and the full 64-bit range.

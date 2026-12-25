@@ -16,6 +16,7 @@ target = "jvm"
 
 [script.files]
 "src/FabricationQuote.ys" = "rust"
+"src/Fabrication/Models/FabricationBill.ys" = "rust"
 "src/Editor/Models/EditorRegion.ys" = "rust"
 "src/Editor/Models/EditorRoom.ys" = "rust"
 "src/Graphics/Models/RegisterWrite.ys" = "rust"
