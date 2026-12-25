@@ -361,6 +361,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "mio"
+version = "1.2.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2cdc282e00476816b4c0672d24e3cbf09caf9fef4916d8910fd9ffcefaebdc0b"
+dependencies = [
+ "libc",
+ "wasi",
+ "windows-sys",
+]
+
+[[package]]
 name = "num-traits"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -536,6 +547,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
+name = "socket2"
+version = "0.6.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6c82ecb6d3ec0fdcb95f7888314ae961077031c05fb6977ed0f27dab5433f17b"
+dependencies = [
+ "libc",
+ "windows-sys",
+]
+
+[[package]]
 name = "substrate-data"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -591,6 +612,31 @@ checksum = "be4d6b5f19ff7664e8c98d03e2139cb510db9b0a60b55f8e8709b689d939b6bc"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "tokio"
+version = "1.55.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ecb21a858e7bdbe77dd1bc4a733743458aa1264d26f127ee7de297c57de2af1e"
+dependencies = [
+ "libc",
+ "mio",
+ "pin-project-lite",
+ "socket2",
+ "tokio-macros",
+ "windows-link 0.101.0",
+]
+
+[[package]]
+name = "tokio-macros"
+version = "2.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "78773a2a397f451582ce068015985c33193cf6dea8b74d2a639fe457b2f07b0e"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
 ]
 
 [[package]]
@@ -655,6 +701,12 @@ dependencies = [
  "same-file",
  "winapi-util",
 ]
+
+[[package]]
+name = "wasi"
+version = "0.11.1+wasi-snapshot-preview1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ccf3ec651a847eb01de73ccad15eb7d99f80485de043efb2f370cd654f4ea44b"
 
 [[package]]
 name = "wasm-bindgen"
@@ -739,12 +791,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5"
 
 [[package]]
+name = "windows-link"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4e57b2aae53a240c62b65069a63eaf8d5fa747f5d0d8e670c5210a98847bce4"
+
+[[package]]
 name = "windows-sys"
 version = "0.61.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
 dependencies = [
- "windows-link",
+ "windows-link 0.2.1",
 ]
 
 [[package]]
@@ -767,9 +825,9 @@ dependencies = [
 
 [[package]]
 name = "yog-api"
-version = "0.110.0"
+version = "0.110.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7418e99cca064039e347b08ff9678e6bba7f7d2ca2bbb7c7feaf5e4bbf2e87f3"
+checksum = "d17564c7788bb491c02ba7b51bb2a8d32776d0233260b64f0ef649d3d5953961"
 dependencies = [
  "ctor",
  "substrate-data",
@@ -879,9 +937,9 @@ dependencies = [
 
 [[package]]
 name = "yog-data"
-version = "0.15.0"
+version = "0.15.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b154e4564834a83804d188cb3cf00b6044d68d931bb080bc3a74984a8fb070ac"
+checksum = "672caa1e2baafb7cb5be1b4e6a8b3fdc959a3e10e5f8e5b07915d389ef1558b9"
 dependencies = [
  "substrate-data",
  "yog-codegen",
@@ -934,9 +992,9 @@ dependencies = [
 
 [[package]]
 name = "yog-formats"
-version = "0.20.0"
+version = "0.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9c81776c87996aa5ad1110a690452b4a7e629064960aac6b5f8507d5b1b3c6e7"
+checksum = "c935d01629191c4e45b497df589534b9841da0760321e948e71f7f767873141a"
 dependencies = [
  "serde_json",
  "substrate-data",
@@ -978,9 +1036,9 @@ dependencies = [
 
 [[package]]
 name = "yog-ids"
-version = "0.11.0"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bd3972b7c293ec98921dce4b40508ae83bde958a8bdb2aeaad5fd468e150712e"
+checksum = "adf770c3fd82f9bbfd5d60e3a8e0fad479e8f64fecd2aa7fa7e9cda138fc6270"
 dependencies = [
  "const_format",
  "yog-codegen",
@@ -1023,10 +1081,12 @@ dependencies = [
 
 [[package]]
 name = "yog-logging"
-version = "0.8.0"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9e5912efcb15b177f2d0662dde482504e0dd7cad316b2fcbb613b855fab93e95"
+checksum = "84124afdfa29cc8acc4e4998f29ecf52c4e0b6b21f3c29b45aa99746efd9964f"
 dependencies = [
+ "tokio",
+ "yog-script-runtime",
  "yog-sync",
 ]
 
@@ -1068,9 +1128,19 @@ dependencies = [
 
 [[package]]
 name = "yog-script-native"
-version = "0.63.0"
+version = "0.63.1"
 dependencies = [
  "yog-api",
+]
+
+[[package]]
+name = "yog-script-runtime"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6413126e069129aaae626873083c1a52c551ed23da32a20152f050f493eb9ab9"
+dependencies = [
+ "tokio",
+ "yog-sync",
 ]
 
 [[package]]

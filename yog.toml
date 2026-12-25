@@ -45,7 +45,7 @@ target = "jvm"
 base64 = "0.22"
 miniz_oxide = "0.8"
 uuid = { version = "1", features = ["v4"] }
-yog-api = "0.110.0"
+yog-api = "0.110.1"
 yog-kit = "0.21.0"
 
 [dependencies.exports]
