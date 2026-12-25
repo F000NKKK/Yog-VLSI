@@ -1576,3 +1576,13 @@ cargo test --locked --release --manifest-path obj/Cargo.toml --lib pointer_snaps
 ```sh
 cargo test --locked --release --manifest-path obj/Cargo.toml --lib skin_grid_benchmark -- --ignored --nocapture
 ```
+
+### Component tick phase ownership
+
+The component tick now validates the complete input shape before any staged
+column is mutated. Reader evaluation and component evaluation are separate
+phase methods; repeater and comparator decisions have their own domain
+methods. No per-cell object, reference adapter, collection or new builder is
+introduced, and the public simulation interfaces and synchronous full-column
+publication remain unchanged. The JVM fixture checks rejected shape and
+inventory frames preserve the previous staged state.

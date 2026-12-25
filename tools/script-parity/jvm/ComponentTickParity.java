@@ -124,6 +124,9 @@ public final class ComponentTickParity {
         if (phase.Calculate(codes, zero, zero, new int[0], electrical, geometry, before, reception, 2)
             || phase.NextPower(0) != 15 || phase.NextWatched(0) != fingerprint)
             throw new AssertionError("malformed input modified staged state");
+        if (phase.CalculateInventory(codes, zero, zero, zero, electrical, geometry, before, reception, 2, new int[1])
+            || phase.NextPower(0) != 15 || phase.NextWatched(0) != fingerprint)
+            throw new AssertionError("invalid inventory column modified staged state");
         if (!phase.Calculate(codes, zero, zero, zero, electrical, geometry, before, reception, 1)
             || phase.NextPower(0) != 0 || phase.NextPower(1) != 0)
             throw new AssertionError("stale staged state survived next tick");

@@ -38,14 +38,25 @@ public sealed class ComponentTick {
     public bool CalculateInventory(in i32[] codes, in i32[] powers, in i32[] timers, in i32[] watched,
         in CellElectrical electrical, in BoardGeometry geometry, in PowerBeforeWire before, in PowerReception reception, i32 tick,
         in i32[] inventoryBack) {
-        let count = _readerPower.Length;
-        if (inventoryBack.Length != 0 && inventoryBack.Length != count) { return false; }
-        if (count > 2147483647 / 6 || codes.Length != count || powers.Length != count
-            || timers.Length != count || watched.Length != count || electrical.Count != count
-            || geometry.Count != count || before.Count != count || reception.Count != count) {
+        if (!HasCompatibleColumns(in codes, in powers, in timers, in watched, in electrical, in geometry, in before, in reception, in inventoryBack)) {
             return false;
         }
-        _pistonCount = 0;
+        StageReaders(in codes, in powers, in reception);
+        StageComponents(in codes, in timers, in watched, in electrical, in geometry, in before, in reception, tick, in inventoryBack);
+        return true;
+    }
+
+    private readonly bool HasCompatibleColumns(in i32[] codes, in i32[] powers, in i32[] timers, in i32[] watched,
+        in CellElectrical electrical, in BoardGeometry geometry, in PowerBeforeWire before, in PowerReception reception, in i32[] inventoryBack) {
+        let count = _readerPower.Length;
+        return (inventoryBack.Length == 0 || inventoryBack.Length == count)
+            && count <= 2147483647 / 6 && codes.Length == count && powers.Length == count
+            && timers.Length == count && watched.Length == count && electrical.Count == count
+            && geometry.Count == count && before.Count == count && reception.Count == count;
+    }
+
+    private void StageReaders(in i32[] codes, in i32[] powers, in PowerReception reception) {
+        let count = _readerPower.Length;
         // Every reader sees the same electrical result; only then begin
         // evaluating stateful components against the complete reader column.
         for (let mut i = 0; i < count; i += 1) {
@@ -56,6 +67,13 @@ public sealed class ComponentTick {
             else if (kind == BlockCode.Port && BlockCode.PortMode(codes[i]) != BlockCode.InputPort) { power = received; }
             _readerPower[i] = power;
         }
+    }
+
+    private void StageComponents(in i32[] codes, in i32[] timers, in i32[] watched,
+        in CellElectrical electrical, in BoardGeometry geometry, in PowerBeforeWire before, in PowerReception reception,
+        i32 tick, in i32[] inventoryBack) {
+        let count = _readerPower.Length;
+        _pistonCount = 0;
         for (let mut i = 0; i < count; i += 1) {
             let mut code = codes[i];
             let kind = BlockCode.Kind(code);
@@ -69,22 +87,11 @@ public sealed class ComponentTick {
                 code = BlockCode.TorchState(attach, lit);
                 power = lit ? 15 : 0;
             } else if (kind == BlockCode.Repeater) {
-                let facing = BlockCode.RepeaterFace(code);
-                let sideFace = FaceDirection.FirstSide(facing);
-                let locked = IsLocking(in codes, in electrical, in geometry, i, sideFace)
-                    || IsLocking(in codes, in electrical, in geometry, i, sideFace + 1);
-                let input = !locked && reception.Input(in electrical, in geometry, in before, in _readerPower, i, facing) > 0;
-                _repeater.Evaluate(power, timer, BlockCode.RepeaterDelay(code), input, locked);
+                EvaluateRepeater(code, i, power, timer, in codes, in electrical, in geometry, in before, in reception);
                 power = _repeater.Power;
                 timer = _repeater.Timer;
             } else if (kind == BlockCode.Comparator) {
-                let facing = BlockCode.AttachedFace(code);
-                let sideFace = FaceDirection.FirstSide(facing);
-                let back = reception.Input(in electrical, in geometry, in before, in _readerPower, i, facing);
-                let effectiveBack = inventoryBack.Length == 0 ? back : inventoryBack[i];
-                let first = SidePower(in codes, in electrical, in geometry, i, sideFace);
-                let second = SidePower(in codes, in electrical, in geometry, i, sideFace + 1);
-                power = ComparatorOutput(effectiveBack, Math.Max(first, second), BlockCode.Flag(code));
+                power = EvaluateComparator(code, i, in codes, in electrical, in geometry, in before, in reception, in inventoryBack);
             } else if (kind == BlockCode.Dropper && inventoryBack.Length != 0) {
                 let triggered = code / 4096 % 2 == 1;
                 let powered = PistonPowered(in electrical, in geometry, in before, in reception, i, BlockCode.Face(code))
@@ -108,7 +115,28 @@ public sealed class ComponentTick {
             _nextTimer[i] = timer;
             _nextWatched[i] = seen;
         }
-        return true;
+    }
+
+    private void EvaluateRepeater(i32 code, i32 rank, i32 power, i32 timer, in i32[] codes,
+        in CellElectrical electrical, in BoardGeometry geometry, in PowerBeforeWire before, in PowerReception reception) {
+        let facing = BlockCode.RepeaterFace(code);
+        let sideFace = FaceDirection.FirstSide(facing);
+        let locked = IsLocking(in codes, in electrical, in geometry, rank, sideFace)
+            || IsLocking(in codes, in electrical, in geometry, rank, sideFace + 1);
+        let input = !locked && reception.Input(in electrical, in geometry, in before, in _readerPower, rank, facing) > 0;
+        _repeater.Evaluate(power, timer, BlockCode.RepeaterDelay(code), input, locked);
+    }
+
+    private readonly i32 EvaluateComparator(i32 code, i32 rank, in i32[] codes,
+        in CellElectrical electrical, in BoardGeometry geometry, in PowerBeforeWire before,
+        in PowerReception reception, in i32[] inventoryBack) {
+        let facing = BlockCode.AttachedFace(code);
+        let sideFace = FaceDirection.FirstSide(facing);
+        let back = reception.Input(in electrical, in geometry, in before, in _readerPower, rank, facing);
+        let effectiveBack = inventoryBack.Length == 0 ? back : inventoryBack[rank];
+        let first = SidePower(in codes, in electrical, in geometry, rank, sideFace);
+        let second = SidePower(in codes, in electrical, in geometry, rank, sideFace + 1);
+        return ComparatorOutput(effectiveBack, Math.Max(first, second), BlockCode.Flag(code));
     }
 
     private readonly bool PistonPowered(in CellElectrical electrical, in BoardGeometry geometry,
