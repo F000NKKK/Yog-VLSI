@@ -4,26 +4,50 @@ use super::MAX_POWER;
 
 use super::{BlockType, Cell, Facing, RedstoneVM, Slot, max_stack};
 
+/// A container has one origin and at most one reciprocal chest half.
+/// Keep membership by value so readers and inserts never allocate a list.
+#[derive(Clone, Copy)]
+struct ContainerMembers {
+    cells: [u32; 2],
+    count: usize,
+}
+
+impl ContainerMembers {
+    fn new(primary: u32, partner: Option<u32>) -> Self {
+        match partner {
+            Some(partner) => Self {
+                cells: [primary, partner],
+                count: 2,
+            },
+            None => Self {
+                cells: [primary, primary],
+                count: 1,
+            },
+        }
+    }
+
+    fn iter(&self) -> impl Iterator<Item = u32> + '_ {
+        self.cells[..self.count].iter().copied()
+    }
+}
+
 impl RedstoneVM {
     /// The cells whose slots make up the container at `i` (a double chest
     /// is two).
-    pub(super) fn container(&self, i: u32) -> Vec<u32> {
-        let mut cells = vec![i];
-        if let BlockType::Container {
-            partner: Some(d), ..
-        } = self.get(i).block
-            && let Some(p) = self.at(i, d)
-            && matches!(self.get(p).block, BlockType::Container { partner: Some(back), .. } if back == d.opposite())
-        {
-            cells.push(p);
-        }
-        cells
+    fn container(&self, i: u32) -> ContainerMembers {
+        let partner = match self.get(i).block {
+            BlockType::Container { partner: Some(d), .. } => self.at(i, d).filter(|&p| {
+                matches!(self.get(p).block, BlockType::Container { partner: Some(back), .. } if back == d.opposite())
+            }),
+            _ => None,
+        };
+        ContainerMembers::new(i, partner)
     }
 
     /// How full the container at `i` is, as a comparator reads it.
     pub(super) fn fill(&self, i: u32) -> u8 {
         let (mut sum, mut slots, mut any) = (0.0f32, 0usize, false);
-        for c in self.container(i) {
+        for c in self.container(i).iter() {
             for &(id, n) in self.inventories.get(&c).into_iter().flatten() {
                 slots += 1;
                 if n > 0 {
@@ -63,41 +87,68 @@ impl RedstoneVM {
     /// Takes one item out of the first non-empty slot of `from` (or a
     /// random one) that `to` takes; `to = None` throws it away.
     pub(super) fn transfer(&mut self, from: u32, to: Option<u32>, random: bool) -> bool {
+        if random {
+            self.transfer_random(from, to)
+        } else {
+            self.transfer_first(from, to)
+        }
+    }
+
+    /// The first transferable slot in storage order. Failed inserts leave
+    /// storage unchanged, so there is no need to snapshot every slot index.
+    fn transfer_first(&mut self, from: u32, to: Option<u32>) -> bool {
+        let mut next = 0;
+        while let Some((slot, item)) = self.inventories.get(&from).and_then(|inv| {
+            inv.iter()
+                .enumerate()
+                .skip(next)
+                .find_map(|(slot, &(item, count))| (count > 0).then_some((slot, item)))
+        }) {
+            if self.transfer_slot(from, to, slot, item) {
+                return true;
+            }
+            next = slot + 1;
+        }
+        false
+    }
+
+    /// Match the single-draw LCG rule in ItemTransferSystem.ys. Count and
+    /// select by rank among nonempty slots; advance the seed even if that
+    /// one destination rejects the chosen item.
+    fn transfer_random(&mut self, from: u32, to: Option<u32>) -> bool {
         let Some(inv) = self.inventories.get(&from) else {
             return false;
         };
-        let mut full: Vec<usize> = inv
-            .iter()
-            .enumerate()
-            .filter(|(_, s)| s.1 > 0)
-            .map(|(k, _)| k)
-            .collect();
-        if random && !full.is_empty() {
-            self.rng = self
-                .rng
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            let pick = (self.rng >> 33) as usize % full.len();
-            full = vec![full[pick]];
+        let count = inv.iter().filter(|s| s.1 > 0).count();
+        if count == 0 {
+            return false;
         }
-        for slot in full {
-            let item = self.inventories[&from][slot].0;
-            let ok = match to {
-                Some(to) => self.insert(to, item),
-                None => true,
-            };
-            if ok {
-                if let Some(s) = self
-                    .inventories
-                    .get_mut(&from)
-                    .and_then(|v| v.get_mut(slot))
-                {
-                    s.1 -= 1;
-                }
-                return true;
-            }
+        self.rng = self
+            .rng
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        let pick = (self.rng >> 33) as usize % count;
+        let Some((slot, &(item, _))) = inv.iter().enumerate().filter(|(_, s)| s.1 > 0).nth(pick)
+        else {
+            return false;
+        };
+        self.transfer_slot(from, to, slot, item)
+    }
+
+    /// Publish the destination first, then decrement the same chosen source
+    /// slot. This retains the existing behavior for overlapping chest halves.
+    fn transfer_slot(&mut self, from: u32, to: Option<u32>, slot: usize, item: u16) -> bool {
+        if to.is_some_and(|to| !self.insert(to, item)) {
+            return false;
         }
-        false
+        if let Some(s) = self
+            .inventories
+            .get_mut(&from)
+            .and_then(|v| v.get_mut(slot))
+        {
+            s.1 -= 1;
+        }
+        true
     }
 
     /// Puts one `item` into the container at `to`.
@@ -105,7 +156,7 @@ impl RedstoneVM {
         let max = max_stack(&self.items[item as usize]);
         let cells = self.container(to);
         for pass in 0..2 {
-            for &c in &cells {
+            for c in cells.iter() {
                 let Some(inv) = self.inventories.get_mut(&c) else {
                     continue;
                 };
