@@ -17,7 +17,7 @@
 
 use yog_api::Schema;
 use yog_script_native::{
-    YsPerspectiveProjection, YsProjectedVertex, YsScreenVertex, YsViewTransform,
+    YsMeshBufferCursor, YsPerspectiveProjection, YsProjectedVertex, YsScreenVertex, YsViewTransform,
 };
 
 /// The widest and tallest a screen can be, in pixels.
@@ -33,6 +33,8 @@ pub mod cmd;
 pub mod mode;
 pub mod reg;
 
+#[cfg(test)]
+mod cursor_tests;
 #[cfg(test)]
 mod lighting_tests;
 #[cfg(test)]
@@ -152,21 +154,38 @@ impl Gpu {
         match r {
             reg::CMD => self.command(value),
             reg::VPTR => {
-                self.vptr = value % BUFFER as u16;
-                self.component = 0;
+                let cursor = YsMeshBufferCursor::new(
+                    i32::from(self.vptr),
+                    i32::from(self.component),
+                    BUFFER as i32,
+                    3,
+                )
+                .ys_Seek(i32::from(value));
+                self.vptr = cursor.ys_Address() as u16;
+                self.component = cursor.ys_Component() as u8;
             }
             reg::VDATA => {
                 self.vertices[self.vptr as usize][self.component as usize] = value as i16;
-                self.component += 1;
-                if self.component == 3 {
-                    self.component = 0;
-                    self.vptr = (self.vptr + 1) % BUFFER as u16;
-                }
+                let cursor = YsMeshBufferCursor::new(
+                    i32::from(self.vptr),
+                    i32::from(self.component),
+                    BUFFER as i32,
+                    3,
+                )
+                .ys_Advance();
+                self.vptr = cursor.ys_Address() as u16;
+                self.component = cursor.ys_Component() as u8;
             }
-            reg::IPTR => self.iptr = value % BUFFER as u16,
+            reg::IPTR => {
+                self.iptr = YsMeshBufferCursor::new(i32::from(self.iptr), 0, BUFFER as i32, 1)
+                    .ys_Seek(i32::from(value))
+                    .ys_Address() as u16;
+            }
             reg::IDATA => {
-                self.indices[self.iptr as usize] = value % BUFFER as u16;
-                self.iptr = (self.iptr + 1) % BUFFER as u16;
+                let cursor = YsMeshBufferCursor::new(i32::from(self.iptr), 0, BUFFER as i32, 1);
+                self.indices[self.iptr as usize] =
+                    cursor.ys_Seek(i32::from(value)).ys_Address() as u16;
+                self.iptr = cursor.ys_Advance().ys_Address() as u16;
             }
             _ => {}
         }
