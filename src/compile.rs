@@ -24,10 +24,16 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 use yog_api::sync::{Arc, LazyLock, Mutex};
-use yog_script_native::{YsTableInputMask, YsTableTransition};
+use yog_script_native::{YsTableInputMask, YsTableOutputLayout, YsTableTransition};
 
 use crate::vm::RedstoneVM;
 
+mod table;
+use table::Move;
+pub use table::Table;
+
+#[cfg(test)]
+mod output_tests;
 #[cfg(test)]
 mod transition_tests;
 
@@ -38,26 +44,6 @@ pub const MAX_TIME: Duration = Duration::from_millis(200);
 /// Steps a transition may take: more, and it's a clock.
 const MAX_STEPS: u32 = 1024;
 const ON: u8 = crate::vm::MAX_POWER;
-
-/// One transition: where it ends, its steps, the outputs after each.
-struct Move {
-    next: usize,
-    steps: u32,
-    outputs: Vec<Vec<u8>>,
-}
-
-/// A circuit's table.
-pub struct Table {
-    /// Each state's VM, and its outputs.
-    snapshots: Vec<RedstoneVM>,
-    outputs: Vec<Vec<u8>>,
-    /// The inputs each state was reached with (as a mask).
-    inputs: Vec<u32>,
-    /// What applying a mask in a state does: `moves[state][mask]`.
-    moves: Vec<Vec<Move>>,
-    /// Each state's fingerprint, to find a running VM's place in it.
-    fingerprints: HashMap<u64, usize>,
-}
 
 enum Slot {
     Working,
@@ -73,10 +59,8 @@ fn mask_of(levels: &[u8]) -> Option<u32> {
     mask.ys_TryRead(levels).then(|| mask.ys_Value() as u32)
 }
 
-fn read(vm: &RedstoneVM, at: &[(u32, u32, u32)]) -> Vec<u8> {
-    at.iter()
-        .map(|&(x, y, z)| vm.get_port_output(x, y, z))
-        .collect()
+fn append_outputs(buffer: &mut Vec<u8>, vm: &RedstoneVM, at: &[(u32, u32, u32)]) {
+    buffer.extend(at.iter().map(|&(x, y, z)| vm.get_port_output(x, y, z)));
 }
 
 /// Works out the table of the circuit in `vm` (as built), or why not.
@@ -98,11 +82,14 @@ pub fn analyse(
     let started = Instant::now();
     let mut t = Table {
         snapshots: vec![vm.clone()],
-        outputs: vec![read(vm, outs)],
+        outputs: Vec::new(),
+        trail: Vec::new(),
+        output_layout: YsTableOutputLayout::new(outs.len() as i64),
         inputs: vec![0],
         moves: Vec::new(),
         fingerprints: HashMap::new(),
     };
+    append_outputs(&mut t.outputs, vm, outs);
     t.fingerprints.insert(vm.fingerprint(ins), 0);
     let mut s = 0;
     while s < t.snapshots.len() {
@@ -112,8 +99,9 @@ pub fn analyse(
             for (i, &(x, y, z)) in ins.iter().enumerate() {
                 v.set_port_input(x, y, z, if m >> i & 1 == 1 { ON } else { 0 });
             }
-            let mut trail = Vec::new();
-            let steps = v.settle_traced(MAX_STEPS, &mut |vm| trail.push(read(vm, outs)));
+            let output_start = t.trail.len();
+            let steps =
+                v.settle_traced(MAX_STEPS, &mut |vm| append_outputs(&mut t.trail, vm, outs));
             if steps == MAX_STEPS {
                 return Err("never settles (a clock?)".into());
             }
@@ -123,7 +111,7 @@ pub fn analyse(
                 None => {
                     let n = t.snapshots.len();
                     t.fingerprints.insert(fp, n);
-                    t.outputs.push(read(&v, outs));
+                    append_outputs(&mut t.outputs, &v, outs);
                     t.inputs.push(m);
                     t.snapshots.push(v);
                     n
@@ -132,7 +120,7 @@ pub fn analyse(
             row.push(Move {
                 next,
                 steps,
-                outputs: trail,
+                output_start,
             });
         }
         t.moves.push(row);
@@ -209,6 +197,20 @@ struct Place {
     state: usize,
     /// A transition under way: its mask and the steps done.
     moving: Option<(u32, u32)>,
+}
+
+impl Place {
+    #[inline]
+    fn output(&self, port: usize) -> u8 {
+        match self.moving {
+            Some((mask, step)) if step > 0 => self.table.transition_output(
+                &self.table.moves[self.state][mask as usize],
+                step,
+                port,
+            ),
+            _ => self.table.state_output(self.state, port),
+        }
+    }
 }
 
 /// A chip's circuit, stepped or looked up — the same either way.
@@ -312,10 +314,7 @@ impl ChipSim {
             let (x, y, z) = self.outs[o];
             return self.vm.get_port_output(x, y, z);
         };
-        match p.moving {
-            Some((m, k)) if k > 0 => p.table.moves[p.state][m as usize].outputs[k as usize - 1][o],
-            _ => p.table.outputs[p.state][o],
-        }
+        p.output(o)
     }
 
     pub fn output(&self, x: u32, y: u32, z: u32) -> u8 {
@@ -325,10 +324,7 @@ impl ChipSim {
         let Some(o) = self.outs.iter().position(|&q| q == (x, y, z)) else {
             return p.table.snapshots[p.state].get_port_output(x, y, z);
         };
-        match p.moving {
-            Some((m, k)) if k > 0 => p.table.moves[p.state][m as usize].outputs[k as usize - 1][o],
-            _ => p.table.outputs[p.state][o],
-        }
+        p.output(o)
     }
 
     pub fn new_tick(&mut self) {

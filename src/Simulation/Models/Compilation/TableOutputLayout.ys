@@ -1,0 +1,8 @@
+// A table's output frames have one fixed port order. State snapshots and
+// transition trails share this contiguous row layout, not nested arrays.
+// The native owner supplies nonnegative indices and complete frames.
+public record TableOutputLayout(i64 PortCount) {
+    public readonly bool ContainsPort(i64 port) => port < PortCount;
+    public readonly i64 Offset(i64 start, i64 frame, i64 port) =>
+        start + frame * PortCount + port;
+}
