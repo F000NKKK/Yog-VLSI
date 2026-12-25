@@ -173,12 +173,13 @@ impl Clip<'_> {
 /// Draws the graph `g` into `rect`.
 pub(super) fn draw(d2: &dyn Canvas, g: &mut Graph, rect: Rect) {
     d2.rect(rect.x, rect.y, rect.x + rect.w, rect.y + rect.h, BG);
-    let Some(view) = g.view.clone() else { return };
+    let Some(view) = g.view.as_ref() else { return };
     let width_of = |t: &str| d2.text_width(t);
     if !g.fitted {
-        fit(g, &view, rect, &width_of);
+        g.camera = fit(view, &g.edits, rect, &width_of);
+        g.fitted = true;
     }
-    g.layout = layout(&view, &g.edits, rect.w / g.camera.zoom, g.camera, &width_of);
+    g.layout = layout(view, &g.edits, rect.w / g.camera.zoom, g.camera, &width_of);
     // Nothing drawn past the graph's box, however the view is moved.
     let c = Clip {
         d2,
@@ -189,11 +190,11 @@ pub(super) fn draw(d2: &dyn Canvas, g: &mut Graph, rect: Rect) {
     };
     grid(&c, g.camera);
     // Wires under the nodes (a wire behind a node doesn't cross its names).
-    wires(&c, g, &view);
+    wires(&c, g, view);
     for n in &g.layout.nodes {
         node(&c, n);
     }
-    pins(&c, g, &view);
+    pins(&c, g, view);
     new_wire(&c, g);
     if view.chips.is_empty() {
         let hint = Strings::screen_alu_empty();
@@ -203,18 +204,22 @@ pub(super) fn draw(d2: &dyn Canvas, g: &mut Graph, rect: Rect) {
 }
 
 /// First shown, the whole board in the box: zoomed out as far as needed.
-fn fit(g: &mut Graph, view: &BoardView, rect: Rect, width_of: &dyn Fn(&str) -> f32) {
-    let whole = layout(view, &g.edits, rect.w, Camera::default(), width_of);
+fn fit(
+    view: &BoardView,
+    edits: &super::Edits,
+    rect: Rect,
+    width_of: &dyn Fn(&str) -> f32,
+) -> Camera {
+    let whole = layout(view, edits, rect.w, Camera::default(), width_of);
     let right = whole.nodes.iter().map(|n| n.x + n.w).fold(rect.w, f32::max) + 2.0 * EDGE;
     let bottom = whole.nodes.iter().map(|n| n.y + n.h).fold(rect.h, f32::max) + 2.0 * EDGE;
     let zoom = (rect.w / right)
         .min(rect.h / bottom)
         .clamp(Camera::MIN, 1.0);
-    g.camera = Camera {
+    Camera {
         zoom,
         pan: (0.0, 0.0),
-    };
-    g.fitted = true;
+    }
 }
 
 /// A grid under it all, moving with the view.

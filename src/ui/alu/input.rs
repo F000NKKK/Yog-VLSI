@@ -4,30 +4,30 @@
 use yog_api::ui::Pointer;
 
 use super::layout::PinAt;
-use super::{Drag, GRIP, Graph, HEAD, OFF_GRAPH, ROW};
+use super::{Camera, Drag, GRIP, Graph, HEAD, OFF_GRAPH, ROW};
 use crate::board::{self, AluId, BoardView, Node, Request, Wire};
 
 /// What the pointer did on the graph `g`; whether the graph took it.
 pub(super) fn pointer(g: &mut Graph, ev: Pointer) -> bool {
-    let Some(view) = g.view.clone() else {
+    let Some(view) = g.view.as_ref() else {
         return false;
     };
     match ev {
         Pointer::Down { x, y } => {
             g.pointer = (x, y);
-            g.drag = pressed(g, &view, x, y);
+            g.drag = pressed(g, view, x, y);
             true
         }
         Pointer::Drag { x, y } | Pointer::Move { x, y } => {
             g.pointer = (x, y);
-            dragged(g, &view, x, y);
+            dragged(g, x, y);
             matches!(ev, Pointer::Drag { .. })
         }
         Pointer::Up { x, y } => {
             g.pointer = (x, y);
             let target = g.layout.hit(x, y).filter(|p| p.usable).cloned();
             let drag = std::mem::replace(&mut g.drag, Drag::None);
-            if let Some(request) = request(g, view.alu.clone(), drag, target) {
+            if let Some(request) = request(g, &view.alu, drag, target) {
                 show_now(g, &request);
                 board::send(&request);
             }
@@ -88,19 +88,21 @@ fn pressed(g: &Graph, view: &BoardView, x: f32, y: f32) -> Drag {
 }
 
 /// The pointer moved to `(x, y)` while dragging.
-fn dragged(g: &mut Graph, view: &BoardView, x: f32, y: f32) {
+fn dragged(g: &mut Graph, x: f32, y: f32) {
     match g.drag {
         Drag::Node { node, dx, dy } => {
             let world = g.camera.to_world((x - dx, y - dy));
             g.edits.moved.insert(node, world);
         }
-        Drag::Pan { from, pan } => g.camera.pan = (pan.0 + x - from.0, pan.1 + y - from.1),
+        Drag::Pan { from, pan } => {
+            g.camera = Camera { pan, ..g.camera }.panned(from, (x, y));
+        }
         Drag::Rows { side, top } => {
             let z = g.camera.zoom;
-            let channels = view
-                .buses
-                .iter()
-                .find(|b| b.index == side)
+            let channels = g
+                .view
+                .as_ref()
+                .and_then(|view| view.buses.iter().find(|b| b.index == side))
                 .map_or(1, |b| b.channels);
             let rows = ((y - top - (HEAD + 2.0 + GRIP) * z) / (ROW * z))
                 .round()
@@ -112,33 +114,35 @@ fn dragged(g: &mut Graph, view: &BoardView, x: f32, y: f32) {
 }
 
 /// What `drag` ended on `target` asks of the server.
-fn request(g: &Graph, alu: AluId, drag: Drag, target: Option<PinAt>) -> Option<Request> {
+fn request(g: &Graph, alu: &AluId, drag: Drag, target: Option<PinAt>) -> Option<Request> {
     match drag {
         Drag::FromSource { from, lifted } => match target.filter(|t| !t.source) {
             Some(t) => Some(Request::Connect {
-                alu,
+                alu: alu.clone(),
                 from,
                 to: t.pin,
             }),
-            None => lifted.map(|to| Request::Disconnect { alu, to }),
+            None => lifted.map(|to| Request::Disconnect {
+                alu: alu.clone(),
+                to,
+            }),
         },
         Drag::FromSink { to } => target.filter(|t| t.source).map(|t| Request::Connect {
-            alu,
+            alu: alu.clone(),
             from: t.pin,
             to,
         }),
         Drag::Node { node, .. } => g.edits.moved.get(&node).map(|&(x, y)| Request::Move {
-            alu,
+            alu: alu.clone(),
             node,
             x: x.round(),
             y: y.round(),
         }),
-        Drag::Rows { side, .. } => {
-            g.edits
-                .rows
-                .get(&side)
-                .map(|&rows| Request::BusRows { alu, side, rows })
-        }
+        Drag::Rows { side, .. } => g.edits.rows.get(&side).map(|&rows| Request::BusRows {
+            alu: alu.clone(),
+            side,
+            rows,
+        }),
         Drag::Pan { .. } | Drag::None => None,
     }
 }
@@ -160,3 +164,7 @@ fn show_now(g: &mut Graph, request: &Request) {
         _ => {}
     }
 }
+
+#[cfg(test)]
+#[path = "../../Alu/Tests/input_tests.rs"]
+mod tests;

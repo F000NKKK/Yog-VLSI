@@ -1,0 +1,2 @@
+// A binary32 position in the ALU graph's world or local surface.
+public record GraphPoint(f32 X, f32 Y);

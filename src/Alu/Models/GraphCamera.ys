@@ -1,0 +1,32 @@
+// The ALU graph's world-to-local transformation. A zoom preserves
+// the world point beneath the pointer, even at the zoom limits.
+public sealed class GraphCamera {
+    public const f32 MinimumZoom = 0.4f32;
+    public const f32 MaximumZoom = 3.0f32;
+    private readonly f32 _zoom;
+    private readonly f32 _panX;
+    private readonly f32 _panY;
+
+    public GraphCamera(f32 zoom, f32 panX, f32 panY) {
+        _zoom = zoom;
+        _panX = panX;
+        _panY = panY;
+    }
+
+    public readonly GraphPoint ToLocal(GraphPoint world) => new GraphPoint(
+        _panX + world.X * _zoom, _panY + world.Y * _zoom);
+
+    public readonly GraphPoint ToWorld(GraphPoint local) => new GraphPoint(
+        (local.X - _panX) / _zoom, (local.Y - _panY) / _zoom);
+
+    public readonly GraphCameraState Panned(GraphPoint from, GraphPoint at) =>
+        new GraphCameraState(_zoom, _panX + at.X - from.X, _panY + at.Y - from.Y);
+
+    public readonly GraphCameraState Zoomed(f32 factor, GraphPoint at) {
+        let scaled = _zoom * factor;
+        let zoom = scaled < MinimumZoom ? MinimumZoom
+            : scaled > MaximumZoom ? MaximumZoom : scaled;
+        let world = ToWorld(at);
+        return new GraphCameraState(zoom, at.X - world.X * zoom, at.Y - world.Y * zoom);
+    }
+}

@@ -277,3 +277,7 @@ pub fn setup(registry: &mut Registry) {
         screen.update(move |vm| vm.apply(view));
     });
 }
+
+#[cfg(test)]
+#[path = "../../Alu/Tests/camera_tests.rs"]
+mod camera_tests;

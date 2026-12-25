@@ -6,7 +6,7 @@ use crate::board::{ChipView, SideView};
 use crate::content::Tier;
 use crate::vm::PortMode;
 
-fn view() -> BoardView {
+pub(super) fn view() -> BoardView {
     BoardView {
         alu: board::AluId {
             dimension: String::new(),
@@ -191,11 +191,24 @@ const KEY_SEP: char = '.';
 
 impl Recorder {
     fn new() -> Self {
+        let bytes = std::env::var("LANG_YRES")
+            .ok()
+            .and_then(|path| std::fs::read(path).ok())
+            .unwrap_or_default();
+        Self::with_resources(&bytes)
+    }
+
+    fn with_resources(bytes: &[u8]) -> Self {
         let mut lang = HashMap::new();
-        if let Ok(path) = std::env::var("LANG_YRES")
-            && let Ok(text) = std::fs::read_to_string(path)
-            && let Ok(doc) = yog_api::yog_data::text::parse(&text)
-            && let Some(map) = doc.value.as_map()
+        let value = yog_api::yog_data::read_bytes::<yog_api::yog_data::Value>(bytes)
+            .ok()
+            .or_else(|| {
+                yog_api::yog_data::text::parse(std::str::from_utf8(bytes).ok()?)
+                    .ok()
+                    .map(|doc| doc.value)
+            });
+        if let Some(value) = value
+            && let Some(map) = value.as_map()
         {
             for (k, v) in map.iter() {
                 let k = k.to_string();
@@ -219,6 +232,14 @@ impl Recorder {
             .cloned()
             .unwrap_or_else(|| text.to_string())
     }
+}
+
+#[test]
+fn recorder_loads_current_binary_translation_resources() {
+    let recorder =
+        Recorder::with_resources(include_bytes!("../../../resources/Strings.ru_ru.yres"));
+    assert_eq!(recorder.shown("yog-vlsi.screen.alu.inputs"), "Входы");
+    assert_eq!(recorder.shown("yog-vlsi.screen.alu.outputs"), "Выходы");
 }
 
 impl Canvas for Recorder {

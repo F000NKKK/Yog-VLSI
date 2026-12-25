@@ -478,3 +478,27 @@ shared resident owner, including production native definition capture,
 sparse per-route proof (individual bus drives as well as channel levels),
 journal reconciliation, keyed non-tabulable child VMs, lookup-table
 exclusion, lost reply, provider replacement, and corrupted proof.
+
+## ALU graph camera
+
+The production camera in `src/Alu/Models/` is compiled to native Rust.
+To compare its other backend without launching Minecraft, emit the same
+authored camera files individually, compile with the actual Java API jar,
+then run the binary32 oracle:
+
+```sh
+work=$(mktemp -d)
+cargo run --locked --manifest-path tools/script-parity/Cargo.toml \
+  --example emit_graph_camera -- "$work"
+"$JAVA_HOME/bin/javac" --release 17 -cp "$YOG_JAVA_API_JAR" \
+  -d "$work/classes" "$work/"*.java tools/script-parity/alu-camera/GraphCameraProbe.java
+"$JAVA_HOME/bin/java" -cp "$work/classes:$YOG_JAVA_API_JAR" GraphCameraProbe
+```
+
+The same deterministic 65,536 inputs are exercised by the native
+`generated_camera_preserves_binary32_operations_and_limits` test.
+The local ignored `pointer_snapshot_benchmark` isolates the previous
+snapshot-copy shape against the actual borrowed Move handler. Use
+`render_boards` and `tools/docs/render_board.py` for recorded canvas
+previews; `LANG_YRES=resources/Strings.ru_ru.yres` selects the real binary
+translation catalog. These previews do not launch the client.

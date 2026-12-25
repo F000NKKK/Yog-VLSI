@@ -1,0 +1,2 @@
+// The value of the ALU graph camera after a viewport operation.
+public record GraphCameraState(f32 Zoom, f32 PanX, f32 PanY);

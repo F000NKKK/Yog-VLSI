@@ -1,4 +1,6 @@
-//! The view of the chips: where the graph's world shows on the screen.
+//! Native surface adapter for the authored Yog Script camera model.
+
+use yog_script_native::{YsGraphCamera, YsGraphCameraState, YsGraphPoint};
 
 /// The view of the chips: their place `(x, y)` is drawn at
 /// `pan + (x, y) · zoom` (local to the graph).
@@ -18,24 +20,43 @@ impl Default for Camera {
 }
 
 impl Camera {
-    pub(super) const MIN: f32 = 0.4;
-    pub(super) const MAX: f32 = 3.0;
+    pub(super) const MIN: f32 = YsGraphCamera::k_MinimumZoom;
+    #[cfg(test)]
+    pub(super) const MAX: f32 = YsGraphCamera::k_MaximumZoom;
 
-    pub(super) fn to_local(self, (x, y): (f32, f32)) -> (f32, f32) {
-        (self.pan.0 + x * self.zoom, self.pan.1 + y * self.zoom)
+    fn model(self) -> YsGraphCamera {
+        YsGraphCamera::new(self.zoom, self.pan.0, self.pan.1)
     }
 
-    pub(super) fn to_world(self, (x, y): (f32, f32)) -> (f32, f32) {
-        ((x - self.pan.0) / self.zoom, (y - self.pan.1) / self.zoom)
+    fn from_state(state: YsGraphCameraState) -> Self {
+        Self {
+            zoom: state.ys_Zoom(),
+            pan: (state.ys_PanX(), state.ys_PanY()),
+        }
+    }
+
+    pub(super) fn to_local(self, at: (f32, f32)) -> (f32, f32) {
+        coordinates(self.model().ys_ToLocal(point(at)))
+    }
+
+    pub(super) fn to_world(self, at: (f32, f32)) -> (f32, f32) {
+        coordinates(self.model().ys_ToWorld(point(at)))
     }
 
     /// Zoomed by `factor` keeping the point under `at` (local) where it is.
     pub(super) fn zoomed(self, factor: f32, at: (f32, f32)) -> Camera {
-        let zoom = (self.zoom * factor).clamp(Self::MIN, Self::MAX);
-        let world = self.to_world(at);
-        Camera {
-            zoom,
-            pan: (at.0 - world.0 * zoom, at.1 - world.1 * zoom),
-        }
+        Self::from_state(self.model().ys_Zoomed(factor, point(at)))
     }
+
+    pub(super) fn panned(self, from: (f32, f32), at: (f32, f32)) -> Camera {
+        Self::from_state(self.model().ys_Panned(point(from), point(at)))
+    }
+}
+
+fn point((x, y): (f32, f32)) -> YsGraphPoint {
+    YsGraphPoint::new(x, y)
+}
+
+fn coordinates(point: YsGraphPoint) -> (f32, f32) {
+    (point.ys_X(), point.ys_Y())
 }
