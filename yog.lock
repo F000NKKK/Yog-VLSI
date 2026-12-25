@@ -1128,7 +1128,7 @@ dependencies = [
 
 [[package]]
 name = "yog-script-native"
-version = "0.63.1"
+version = "0.63.2"
 dependencies = [
  "yog-api",
 ]
