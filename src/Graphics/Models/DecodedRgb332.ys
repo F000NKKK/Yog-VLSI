@@ -1,0 +1,5 @@
+// Unquantized binary32 channels, reusable across all faces of a draw.
+public record DecodedRgb332(f32 Red, f32 Green, f32 Blue) {
+    public readonly RgbaPixel Shade(f32 light) => new RgbaPixel(
+        Red * light, Green * light, Blue * light, 255.0f32);
+}

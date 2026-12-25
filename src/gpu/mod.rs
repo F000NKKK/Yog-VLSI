@@ -17,7 +17,8 @@
 
 use yog_api::Schema;
 use yog_script_native::{
-    YsMeshBufferCursor, YsPerspectiveProjection, YsProjectedVertex, YsScreenVertex, YsViewTransform,
+    YsMeshBufferCursor, YsPerspectiveProjection, YsProjectedVertex, YsRgb332Color, YsRgbaPixel,
+    YsScreenVertex, YsViewTransform,
 };
 
 /// The widest and tallest a screen can be, in pixels.
@@ -36,6 +37,8 @@ mod mesh_snapshot_tests;
 pub mod mode;
 pub mod reg;
 
+#[cfg(test)]
+mod color_tests;
 #[cfg(test)]
 mod cursor_tests;
 #[cfg(test)]
@@ -283,22 +286,19 @@ impl Gpu {
     }
 }
 
-/// RGB332: where red and green sit in the byte, and the largest red or
-/// green (3 bits) and blue (2 bits).
-const RED_SHIFT: u8 = 5;
-const GREEN_SHIFT: u8 = 2;
-const RG_MAX: u8 = 7;
-const B_MAX: u8 = 3;
-
-/// An RGB332 color as RGBA bytes, `light` (0–1) times as bright.
-fn rgba(c: u8, light: f32) -> [u8; 4] {
-    let full = |v: u8, max: u8| (f32::from(v) * f32::from(u8::MAX) / f32::from(max) * light) as u8;
+/// Saturate and serialize the generated channels to the renderer's bytes.
+#[inline]
+fn rgba_bytes(pixel: YsRgbaPixel) -> [u8; 4] {
     [
-        full(c >> RED_SHIFT, RG_MAX),
-        full((c >> GREEN_SHIFT) & RG_MAX, RG_MAX),
-        full(c & B_MAX, B_MAX),
-        u8::MAX,
+        pixel.ys_Red() as u8,
+        pixel.ys_Green() as u8,
+        pixel.ys_Blue() as u8,
+        pixel.ys_Alpha() as u8,
     ]
+}
+
+fn rgba(c: u8, light: f32) -> [u8; 4] {
+    rgba_bytes(YsRgb332Color::new(i32::from(c)).ys_Decode().ys_Shade(light))
 }
 
 /// A screen being drawn: colors and depths.
@@ -318,6 +318,10 @@ impl Raster {
             px: vec![rgba(c, 1.0); n],
             depth: vec![f32::MIN; n],
         }
+    }
+
+    fn into_pixels(self) -> Vec<u8> {
+        self.px.into_flattened()
     }
 
     fn put(&mut self, x: i32, y: i32, c: [u8; 4]) {
@@ -400,7 +404,7 @@ pub fn render(ops: &[Op], ticks: f32) -> (u16, u16, Vec<u8>) {
             Op::Draw(d) => r.mesh(d, ticks),
         }
     }
-    (w, h, r.px.into_iter().flatten().collect())
+    (w, h, r.into_pixels())
 }
 
 impl Raster {
@@ -437,6 +441,7 @@ impl Raster {
     /// A draw's triangles that face the eye, lit by how they face the light.
     fn faces(&mut self, d: &Draw, vertices: &[YsProjectedVertex]) {
         let lighting = yog_script_native::YsFaceLighting::new();
+        let color = YsRgb332Color::new(i32::from(d.color)).ys_Decode();
         let at = |i: u16| vertices.get(i as usize).copied();
         for &[i, j, k] in d.indices.as_chunks::<3>().0 {
             let (Some(a), Some(b), Some(c)) = (at(i), at(j), at(k)) else {
@@ -454,7 +459,7 @@ impl Raster {
                 continue;
             }
             let shade = lighting.ys_Shade(va, vb, vc);
-            self.triangle([a, b, c], rgba(d.color, shade));
+            self.triangle([a, b, c], rgba_bytes(color.ys_Shade(shade)));
         }
     }
 }

@@ -1,0 +1,18 @@
+// Display color transport: red/green occupy three bits each, blue two.
+public sealed class Rgb332Color {
+    private const i32 RedDivisor = 32;
+    private const i32 GreenDivisor = 4;
+    private const i32 RedGreenLevels = 8;
+    private const i32 BlueLevels = 4;
+    private const f32 MaximumChannel = 255.0f32;
+    private readonly i32 _packed;
+
+    public Rgb332Color(i32 packed) {
+        _packed = packed;
+    }
+
+    public readonly DecodedRgb332 Decode() => new DecodedRgb332(
+        (f32)(_packed / RedDivisor) * MaximumChannel / (f32)(RedGreenLevels - 1),
+        (f32)(_packed / GreenDivisor % RedGreenLevels) * MaximumChannel / (f32)(RedGreenLevels - 1),
+        (f32)(_packed % BlueLevels) * MaximumChannel / (f32)(BlueLevels - 1));
+}

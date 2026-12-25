@@ -1,0 +1,2 @@
+// Display color before serialization to the renderer's saturated bytes.
+public record RgbaPixel(f32 Red, f32 Green, f32 Blue, f32 Alpha);
