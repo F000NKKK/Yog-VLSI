@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use yog_script_native::YsGraphFlowDepths;
 
 use super::connections::Connections;
-use super::layout::chip_height;
+use super::layout::{chip_height, row_y};
 use super::{EDGE, GAP, HEAD, ROW};
 use crate::board::{BoardView, ChipView, Node, Pin};
 
@@ -136,7 +136,7 @@ impl Flow<'_> {
             .filter(|(_, m)| if output { m.outputs() } else { m.inputs() })
             .position(|(n, _)| *n == pin.name)?;
         let (_, y) = self.chip_at(slot)?;
-        Some(y + HEAD + row as f32 * ROW + ROW / 2.0)
+        Some(row_y(y, row))
     }
 
     /// Where a wire into `pin` ends: a chip's input row, or an Out side's.
@@ -146,7 +146,7 @@ impl Flow<'_> {
             Node::Out => {
                 let row = self.view.sides.iter().position(|s| s.side == pin.name)?;
                 let (_, y) = (self.placed)(Node::Out).unwrap_or((0.0, EDGE));
-                Some(y + HEAD + row as f32 * ROW + ROW / 2.0)
+                Some(row_y(y, row))
             }
             _ => None,
         }

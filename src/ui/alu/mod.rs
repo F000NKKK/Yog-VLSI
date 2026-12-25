@@ -37,7 +37,7 @@ use yog_api::sync::{Arc, LazyLock, Mutex, Once};
 use yog_api::ui::{Pointer, Rect, Surface};
 use yog_api::{GfxContext, Registry};
 use yog_kit::prelude::*;
-use yog_script_native::YsGraphColumnLayout;
+use yog_script_native::{YsGraphColumnLayout, YsGraphRowLayout};
 
 use crate::board::{self, BoardFrame, BoardView, Node, Pin, Request};
 use crate::res::{Colors, Strings};
@@ -102,8 +102,8 @@ impl AluVm {
 // ── The graph ────────────────────────────────────────────────────────────────
 
 const SURFACE_ID: &str = "yog-vlsi:alu_graph";
-const ROW: f32 = 10.0;
-const HEAD: f32 = 12.0;
+const ROW: f32 = YsGraphRowLayout::k_RowHeight;
+const HEAD: f32 = YsGraphRowLayout::k_HeaderHeight;
 /// The margin round the graph's own edge.
 const EDGE: f32 = YsGraphColumnLayout::k_Edge;
 /// The narrowest an In/Out panel gets (it widens to its ports' names), and

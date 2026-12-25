@@ -1,0 +1,23 @@
+// One contact row of a panel, bus or chip, before camera scaling.
+public sealed class GraphRowLayout {
+    public const f32 HeaderHeight = 12.0f32;
+    public const f32 RowHeight = 10.0f32;
+    private const f32 LabelInset = 1.0f32;
+
+    private readonly f32 _nodeTop;
+    private readonly f32 _row;
+
+    public GraphRowLayout(f32 nodeTop, f32 row) {
+        _nodeTop = nodeTop;
+        _row = row;
+    }
+
+    private readonly f32 RowTop() => _nodeTop + HeaderHeight + _row * RowHeight;
+
+    public readonly f32 PinY() => RowTop() + RowHeight / 2.0f32;
+
+    public readonly GraphRowGeometry Resolve() {
+        let top = RowTop();
+        return new GraphRowGeometry(top + LabelInset, top + RowHeight / 2.0f32);
+    }
+}

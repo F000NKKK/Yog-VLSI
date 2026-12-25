@@ -1,0 +1,2 @@
+// World-space label baseline and pin center for one contact row.
+public record GraphRowGeometry(f32 LabelY, f32 PinY);

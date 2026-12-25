@@ -3,7 +3,7 @@
 //! buses under the In panel and the chips in columns between.
 
 use std::collections::HashMap;
-use yog_script_native::YsGraphColumnLayout;
+use yog_script_native::{YsGraphColumnLayout, YsGraphRowLayout};
 
 use super::flow::{flow_depths, flow_layout};
 use super::{
@@ -139,8 +139,8 @@ fn panel_title(node: Node) -> String {
 }
 
 /// A row's pin's height in the world: row `row` of a node whose top is `y`.
-fn row_y(y: f32, row: usize) -> f32 {
-    y + HEAD + row as f32 * ROW + ROW / 2.0
+pub(super) fn row_y(y: f32, row: usize) -> f32 {
+    YsGraphRowLayout::new(y, row as f32).ys_PinY()
 }
 
 /// A chip's height: its title and its longer side of pins.
@@ -228,7 +228,7 @@ impl Layouter<'_> {
         let source = node == Node::In;
         let mut labels = Vec::new();
         for (row, side) in self.view.sides.iter().enumerate() {
-            let ry = y + HEAD + row as f32 * ROW;
+            let geometry = YsGraphRowLayout::new(y, row as f32).ys_Resolve();
             let usable = !source || !side.output;
             let text = side_text(side);
             let tx = if source {
@@ -236,11 +236,15 @@ impl Layouter<'_> {
             } else {
                 x + pw - LABEL_INSET - (self.width_of)(&text)
             };
-            labels.push(self.label(text, (tx, ry + 1.0), if usable { TEXT } else { TEXT_DIM }));
+            labels.push(self.label(
+                text,
+                (tx, geometry.ys_LabelY()),
+                if usable { TEXT } else { TEXT_DIM },
+            ));
             let px = if source { x + pw } else { x };
             self.pin(
                 Pin::new(node, &side.side),
-                (px, row_y(y, row)),
+                (px, geometry.ys_PinY()),
                 source,
                 usable,
             );
@@ -279,18 +283,15 @@ impl Layouter<'_> {
             let mut labels = Vec::new();
             for n in 1..=n_rows {
                 let row = usize::from(n - 1);
+                let geometry = YsGraphRowLayout::new(y, row as f32).ys_Resolve();
                 let name = n.to_string();
                 let tx = x + (BUS_W - (self.width_of)(&name)) / 2.0;
-                labels.push(self.label(
-                    name.clone(),
-                    (tx, y + HEAD + row as f32 * ROW + 1.0),
-                    TEXT,
-                ));
+                labels.push(self.label(name.clone(), (tx, geometry.ys_LabelY()), TEXT));
                 for source in [false, true] {
                     let px = if source { x + BUS_W } else { x };
                     self.pin(
                         Pin::new(node, name.as_str()),
-                        (px, row_y(y, row)),
+                        (px, geometry.ys_PinY()),
                         source,
                         true,
                     );
@@ -343,17 +344,18 @@ impl Layouter<'_> {
                 .iter()
                 .filter(|(_, m)| if source { m.outputs() } else { m.inputs() });
             for (row, (name, _)) in names.enumerate() {
+                let geometry = YsGraphRowLayout::new(y, row as f32).ys_Resolve();
                 let text = self.fit(name, CHIP_W / 2.0 - PIN_NAME_CUT);
                 let tx = if source {
                     x + CHIP_W - CHIP_LABEL_INSET - (self.width_of)(&text)
                 } else {
                     x + CHIP_LABEL_INSET
                 };
-                labels.push(self.label(text, (tx, y + HEAD + row as f32 * ROW + 1.0), color));
+                labels.push(self.label(text, (tx, geometry.ys_LabelY()), color));
                 let px = if source { x + CHIP_W } else { x };
                 self.pin(
                     Pin::new(node, name.as_str()),
-                    (px, row_y(y, row)),
+                    (px, geometry.ys_PinY()),
                     source,
                     chip.active,
                 );
@@ -384,3 +386,7 @@ impl Layouter<'_> {
 #[cfg(test)]
 #[path = "../../Alu/Tests/column_layout_tests.rs"]
 mod column_layout_tests;
+
+#[cfg(test)]
+#[path = "../../Alu/Tests/row_layout_tests.rs"]
+mod row_layout_tests;
