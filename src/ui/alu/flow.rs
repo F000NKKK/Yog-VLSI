@@ -3,12 +3,12 @@
 //! the order of where what feeds its chips is — wires run left to right
 //! and cross little.
 
-use std::collections::HashMap;
 use yog_script_native::YsGraphFlowDepths;
 
 use super::chip_lookup::ChipLookup;
 use super::column_groups::ColumnGroups;
 use super::connections::Connections;
+use super::flow_positions::FlowPositions;
 use super::layout::{chip_height, row_y};
 use super::{EDGE, GAP, HEAD, ROW};
 use crate::board::{BoardView, ChipView, Node, Pin};
@@ -49,38 +49,8 @@ pub(super) fn flow_layout(
     depth: &YsGraphFlowDepths,
     (x0, pitch): (f32, f32),
     source_y: &dyn Fn(&Pin) -> Option<f32>,
-) -> HashMap<u8, (f32, f32)> {
-    let max_depth = depth.ys_Maximum() as usize;
-    let mut columns = ColumnGroups::new(view, depth, placed);
-    let mut f = Flow {
-        view,
-        connections: Connections::new(view),
-        chips: ChipLookup::new(view),
-        placed,
-        source_y,
-        at: HashMap::new(),
-    };
-    let x_of = |d: usize| x0 + d as f32 * pitch;
-    for sweep in 0..SWEEPS {
-        if sweep % 2 == 0 {
-            for d in 0..columns.len() {
-                let column = columns.column_mut(d);
-                // The last times round, both ways: between what feeds it and what it feeds.
-                sort_by(column, &|slot| match (f.fed_from(slot), f.feeds(slot)) {
-                    (Some(a), Some(b)) if sweep > 0 => Some((a + b) / 2.0),
-                    (a, b) => a.or(b),
-                });
-                f.stack(column, x_of(d));
-            }
-        } else {
-            for d in (0..max_depth).rev() {
-                let column = columns.column_mut(d);
-                sort_by(column, &|slot| f.feeds(slot));
-                f.stack(column, x_of(d));
-            }
-        }
-    }
-    f.at
+) -> FlowPositions {
+    Flow::new(view, placed, source_y, FlowPositions::Empty).layout(depth, (x0, pitch))
 }
 
 /// `column` sorted by `key`, those with none keeping their place.
@@ -116,13 +86,58 @@ struct Flow<'a> {
     chips: ChipLookup<'a>,
     placed: &'a dyn Fn(Node) -> Option<(f32, f32)>,
     source_y: &'a dyn Fn(&Pin) -> Option<f32>,
-    at: HashMap<u8, (f32, f32)>,
+    at: FlowPositions,
 }
 
-impl Flow<'_> {
+impl<'a> Flow<'a> {
+    fn new(
+        view: &'a BoardView,
+        placed: &'a dyn Fn(Node) -> Option<(f32, f32)>,
+        source_y: &'a dyn Fn(&Pin) -> Option<f32>,
+        at: FlowPositions,
+    ) -> Self {
+        Self {
+            view,
+            connections: Connections::new(view),
+            chips: ChipLookup::new(view),
+            placed,
+            source_y,
+            at,
+        }
+    }
+
+    fn layout(mut self, depth: &YsGraphFlowDepths, (x0, pitch): (f32, f32)) -> FlowPositions {
+        let max_depth = depth.ys_Maximum() as usize;
+        let mut columns = ColumnGroups::new(self.view, depth, self.placed);
+        let x_of = |d: usize| x0 + d as f32 * pitch;
+        for sweep in 0..SWEEPS {
+            if sweep % 2 == 0 {
+                for d in 0..columns.len() {
+                    let column = columns.column_mut(d);
+                    // The last times round, both ways: between what feeds it and what it feeds.
+                    sort_by(
+                        column,
+                        &|slot| match (self.fed_from(slot), self.feeds(slot)) {
+                            (Some(a), Some(b)) if sweep > 0 => Some((a + b) / 2.0),
+                            (a, b) => a.or(b),
+                        },
+                    );
+                    self.stack(column, x_of(d));
+                }
+            } else {
+                for d in (0..max_depth).rev() {
+                    let column = columns.column_mut(d);
+                    sort_by(column, &|slot| self.feeds(slot));
+                    self.stack(column, x_of(d));
+                }
+            }
+        }
+        self.at
+    }
+
     /// Where the chip in `slot` is: placed, else laid out so far.
     fn chip_at(&self, slot: u8) -> Option<(f32, f32)> {
-        (self.placed)(Node::Chip(slot)).or_else(|| self.at.get(&slot).copied())
+        (self.placed)(Node::Chip(slot)).or_else(|| self.at.position(slot))
     }
 
     /// The height of a chip's pin `pin`, among its outputs or its inputs.
@@ -179,7 +194,7 @@ impl Flow<'_> {
             let want = self
                 .fed_from(c.slot)
                 .map_or(y, |m| (m - HEAD - ROW / 2.0).max(y));
-            self.at.insert(c.slot, (x, want));
+            self.at.set_position(c.slot, (x, want));
             y = want + chip_height(c) + GAP;
         }
     }
@@ -188,3 +203,7 @@ impl Flow<'_> {
 #[cfg(test)]
 #[path = "../../Alu/Tests/flow_sort_tests.rs"]
 mod sort_tests;
+
+#[cfg(test)]
+#[path = "../../Alu/Tests/flow_positions_tests.rs"]
+mod positions_tests;

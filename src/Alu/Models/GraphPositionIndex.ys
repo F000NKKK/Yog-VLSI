@@ -1,0 +1,23 @@
+// A graph's mutable positions by the board protocol's eight-bit slot.
+// Presence is separate from coordinates, preserving every binary32 value
+// (including signed zero and NaN) and replacing a slot on repeated writes.
+public sealed class GraphPositionIndex {
+    // SlotCount is 256 in GraphChipIndex. Fixed native field initializers
+    // currently require literal lengths: 256 presence flags, 2 coordinates each.
+    private bool[] _present = new bool[256];
+    private f32[] _coordinates = new f32[512];
+
+    public readonly bool Contains(i32 slot) => _present[slot];
+
+    public readonly GraphPoint Position(i32 slot) {
+        let offset = slot * 2;
+        return new GraphPoint(_coordinates[offset], _coordinates[offset + 1]);
+    }
+
+    public void Set(i32 slot, GraphPoint position) {
+        let offset = slot * 2;
+        _coordinates[offset] = position.X;
+        _coordinates[offset + 1] = position.Y;
+        _present[slot] = true;
+    }
+}

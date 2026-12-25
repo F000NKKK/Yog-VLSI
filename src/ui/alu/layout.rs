@@ -161,7 +161,7 @@ pub(super) fn layout(
         l.source_y(pin, &bus_at)
     });
     for chip in &view.chips {
-        let at = auto.get(&chip.slot).copied().unwrap_or((chips_x, EDGE));
+        let at = auto.position(chip.slot).unwrap_or((chips_x, EDGE));
         l.chip(chip, at);
     }
     l.out.prepare_pin_ranges(view.wires.len());

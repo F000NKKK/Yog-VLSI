@@ -28,6 +28,7 @@ mod draw;
 mod flow;
 #[cfg(test)]
 mod flow_depth_tests;
+mod flow_positions;
 mod input;
 mod layout;
 #[cfg(test)]
