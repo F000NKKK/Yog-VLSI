@@ -71,58 +71,62 @@ public class RedstoneWorkspace {
     }
 
     private bool InitializeBoard(i32 size, in i32[] indices, in i32[] state, bool motion) {
-        let count = indices.Length;
-        if (count > 2147483647 / 14 || state.Length != count * 8) {
-            return false;
-        }
         let mut board = new CellBoard();
         if (!board.Initialize(size, in indices, in state)) {
             return false;
         }
-        for (let mut i = 0; i < count; i += 1) {
+        for (let mut i = 0; i < board.Count; i += 1) {
             let code = board.Columns.Codes[i];
             if (motion ? !SupportsMotion(code) : !Supports(code)) { return false; }
         }
         if (!Rebuild(in board, motion)) { return false; }
-        _board = move board;
         _motion = motion ? new PistonMotionSystem() : null;
-        _inventory = null; _nested = null; _inventoryBack = new i32[0];
-        _history = new SettleHistory(count);
-        _tick = 0; _ready = true; _quiet = false;
+        _inventory = null;
+        _nested = null;
+        _inventoryBack = new i32[0];
+        PublishBoard(move board);
         return true;
     }
 
     // Internal full-tick route with inventories and piston motion. A
     // resident checkpoint must retain slots and RNG independently.
     public bool InitializeInventory(i32 size, in i32[] indices, in i32[] state, in i32[] capacities, in i32[] slots, i64 randomState) {
-        let count = indices.Length;
-        if (count > 2147483647 / 14 || state.Length != count * 8) { return false; }
         let mut board = new CellBoard();
-        if (!board.Initialize(size, in indices, in state)) { return false; }
-        for (let mut rank = 0; rank < board.Count; rank += 1) {
-            let code = board.Columns.Codes[rank];
-            if (SupportsMotion(code)) { continue; }
-            let kind = BlockCode.Kind(code);
-            if (code == BlockCode.Cable || code == BlockCode.RedstonePort || code == BlockCode.RedstonePort + 256) { continue; }
-            if (kind == BlockCode.Container && code < 1048576 && code / 131072 % 8 != 6) { continue; }
-            if (kind == BlockCode.Hopper && code / 256 < FaceDirection.Count) { continue; }
-            if (kind == BlockCode.Dropper && BlockCode.Face(code) < FaceDirection.Count && code / 256 % 16 < FaceDirection.Count && code < 8192) { continue; }
+        if (!board.Initialize(size, in indices, in state) || !SupportsInventoryBoard(in board)) {
             return false;
         }
-        // Only legal stack quantities may feed the electrical range 0..15.
-        if (slots.Length % 2 != 0) { return false; }
-        for (let mut i = 0; i < slots.Length; i += 2) {
-            let id = slots[i]; let quantity = slots[i + 1];
-            if (quantity > 0 && (id < 0 || id >= capacities.Length || quantity > capacities[id])) { return false; }
-        }
         let mut inventory = new ItemTransferSystem();
-        if (!inventory.Initialize(in board.Geometry, in board.Columns.Codes, in capacities, in slots, randomState)) { return false; }
+        if (!inventory.InitializeElectrical(in board.Geometry, in board.Columns.Codes, in capacities, in slots, randomState)) { return false; }
         if (!Rebuild(in board, true)) { return false; }
-        _inventory = move inventory; _nested = null; _inventoryBack = new i32[board.Count];
-        _board = move board; _motion = new PistonMotionSystem();
-        _history = new SettleHistory(_board.Count);
-        _tick = 0; _ready = true; _quiet = false;
+        _inventory = move inventory;
+        _nested = null;
+        _inventoryBack = new i32[board.Count];
+        _motion = new PistonMotionSystem();
+        PublishBoard(move board);
         return true;
+    }
+
+    private readonly bool SupportsInventoryBoard(in CellBoard board) {
+        for (let mut rank = 0; rank < board.Count; rank += 1) {
+            if (!SupportsInventory(board.Columns.Codes[rank])) { return false; }
+        }
+        return true;
+    }
+
+    private readonly bool SupportsInventory(i32 code) {
+        if (SupportsMotion(code) || code == BlockCode.Cable
+            || code == BlockCode.RedstonePort || code == BlockCode.RedstonePort + 256) {
+            return true;
+        }
+        let kind = BlockCode.Kind(code);
+        if (kind == BlockCode.Container) {
+            return code < 1048576 && code / 131072 % 8 != 6;
+        }
+        if (kind == BlockCode.Hopper) {
+            return code / 256 < FaceDirection.Count;
+        }
+        return kind == BlockCode.Dropper && BlockCode.Face(code) < FaceDirection.Count
+            && code / 256 % 16 < FaceDirection.Count && code < 8192;
     }
 
     // Fixed nested topology. Native Installed selection remains separately
@@ -143,11 +147,22 @@ public class RedstoneWorkspace {
         let mut nested = new NestedAluSystem();
         if (!nested.Initialize(in board, in alus, in routes, in children)) { return false; }
         if (!Rebuild(in board, false)) { return false; }
-        _nested = move nested; _board = move board;
-        _motion = null; _inventory = null; _inventoryBack = new i32[0];
-        _history = new SettleHistory(_board.Count);
-        _tick = 0; _ready = true; _quiet = false;
+        _nested = move nested;
+        _motion = null;
+        _inventory = null;
+        _inventoryBack = new i32[0];
+        PublishBoard(move board);
         return true;
+    }
+
+    // All modes publish the same board/history/clock state after their
+    // domain, storage and electrical topology have been accepted.
+    private void PublishBoard(CellBoard board) {
+        _board = move board;
+        _history = new SettleHistory(_board.Count);
+        _tick = 0;
+        _ready = true;
+        _quiet = false;
     }
 
     public readonly i32 NestedBusLevel(i32 index, i32 face, i32 channel) {

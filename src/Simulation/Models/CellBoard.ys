@@ -9,6 +9,9 @@ public sealed class CellBoard {
     private i32 _size = 0;
 
     public bool Initialize(i32 size, in i32[] indices, in i32[] state) {
+        if ((i64)state.Length != (i64)indices.Length * 8i64) {
+            return false;
+        }
         let mut geometry = new BoardGeometry();
         if (!geometry.Replace(size, in indices)) {
             return false;

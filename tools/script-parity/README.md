@@ -563,3 +563,15 @@ The JVM oracle compares 3,075,845 ordered writes. The native
 the production adapter against the historical geometry, using a recording
 target instead of the game. The ignored `skin_grid_benchmark` uses an
 identical checksum target on both paths to exclude world I/O.
+
+### Inventory import domains
+
+The storage model validates dictionary bounds and every packed slot before
+publishing a replacement. The direct native mover snapshot deliberately
+retains historical overfull slots (up to the native u8 quantity limit);
+the electrical workspace uses the explicit strict import and rejects
+quantities greater than the item's stack capacity. An empty slot may retain
+its old item ID in both domains. The import contract checks detached arrays,
+late invalid slots, unchanged old state and clock, and a successful mode
+switch; the same inventory parity command runs the standalone
+`InventoryImportContract` against generated JVM classes.

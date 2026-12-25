@@ -12,10 +12,23 @@ public sealed class ItemTransferSystem {
         if (!storage.Initialize(in geometry, in codes, in capacities, in slots)) {
             return false;
         }
+        PublishStorage(move storage, in codes, randomState);
+        return true;
+    }
+
+    public bool InitializeElectrical(in BoardGeometry geometry, in i32[] codes, in i32[] capacities, in i32[] slots, i64 randomState) {
+        let mut storage = new InventoryStorage();
+        if (!storage.InitializeElectrical(in geometry, in codes, in capacities, in slots)) {
+            return false;
+        }
+        PublishStorage(move storage, in codes, randomState);
+        return true;
+    }
+
+    private void PublishStorage(InventoryStorage storage, in i32[] codes, i64 randomState) {
         _storage = move storage;
         _randomState = randomState;
         BindRoles(in codes);
-        return true;
     }
 
     public bool Rebind(in BoardGeometry geometry, in i32[] codes) {

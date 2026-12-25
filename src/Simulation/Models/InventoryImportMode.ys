@@ -1,0 +1,6 @@
+// The native mover can replay historically imported overfull slots.
+// Full electrical simulation admits only legal stack quantities.
+public enum InventoryImportMode {
+    NativeSnapshot,
+    Electrical
+}

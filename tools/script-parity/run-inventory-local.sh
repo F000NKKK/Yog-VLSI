@@ -17,7 +17,8 @@ VLSI_INVENTORY_BATCHES="$work/batches.bin" cargo test --locked --manifest-path o
 cargo run --locked --manifest-path tools/script-parity/Cargo.toml --example emit_component_tick -- \
     "$work/generated/vlsi/parity"
 "$JAVA_HOME/bin/javac" -encoding UTF-8 -cp "$YOG_JAVA_API_JAR" \
-    -d "$work/classes" "$work/generated/vlsi/parity/"*.java tools/script-parity/jvm/{InventoryParity,InventoryTickParity,InventoryBatchParity}.java
+    -d "$work/classes" "$work/generated/vlsi/parity/"*.java tools/script-parity/jvm/{InventoryParity,InventoryTickParity,InventoryBatchParity,InventoryImportContract}.java
+"$JAVA_HOME/bin/java" -cp "$work/classes:$YOG_JAVA_API_JAR" vlsi.parity.InventoryImportContract | tee "$work/import-contract.log"
 "$JAVA_HOME/bin/java" -cp "$work/classes:$YOG_JAVA_API_JAR" vlsi.parity.InventoryParity "$work/native.bin" | tee "$work/jvm.log"
 "$JAVA_HOME/bin/java" -cp "$work/classes:$YOG_JAVA_API_JAR" vlsi.parity.InventoryTickParity "$work/ticks.bin" | tee "$work/tick-jvm.log"
 "$JAVA_HOME/bin/java" -cp "$work/classes:$YOG_JAVA_API_JAR" vlsi.parity.InventoryBatchParity "$work/batches.bin" | tee "$work/batch-jvm.log"

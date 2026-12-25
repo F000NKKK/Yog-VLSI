@@ -14,31 +14,73 @@ public sealed class InventoryStorage {
     // The packed import is only a detached transport. All mutations use
     // owned columns, with reciprocal chest neighbors resolved at import.
     public bool Initialize(in BoardGeometry geometry, in i32[] codes, in i32[] capacities, in i32[] slots) {
-        if (slots.Length % 2 != 0 || capacities.Length > 65536) {
+        return InitializeImported(in geometry, in codes, in capacities, in slots, InventoryImportMode.NativeSnapshot);
+    }
+
+    public bool InitializeElectrical(in BoardGeometry geometry, in i32[] codes, in i32[] capacities, in i32[] slots) {
+        return InitializeImported(in geometry, in codes, in capacities, in slots, InventoryImportMode.Electrical);
+    }
+
+    private bool InitializeImported(in BoardGeometry geometry, in i32[] codes, in i32[] capacities, in i32[] slots, InventoryImportMode mode) {
+        if (!ValidCapacities(in capacities) || !ValidSlots(in capacities, in slots, mode)) {
             return false;
         }
-        let total = slots.Length / 2;
         let mut layout = new InventoryLayout();
-        if (!layout.Initialize(in geometry, in codes, total)) {
+        if (!layout.Initialize(in geometry, in codes, slots.Length / 2)) {
             return false;
         }
-        let mut capacity = new i32[capacities.Length];
-        for (let mut i = 0; i < capacities.Length; i += 1) {
+        ImportColumns(in capacities, in slots);
+        _layout = move layout;
+        return true;
+    }
+
+    private readonly bool ValidCapacities(in i32[] capacities) {
+        let count = capacities.Length;
+        if (count > 65536) { return false; }
+        for (let mut i = 0; i < count; i += 1) {
             if (capacities[i] < 1 || capacities[i] > 255) { return false; }
+        }
+        return true;
+    }
+
+    private readonly bool ValidSlots(in i32[] capacities, in i32[] slots, InventoryImportMode mode) {
+        let words = slots.Length;
+        let capacityCount = capacities.Length;
+        let electrical = mode == InventoryImportMode.Electrical;
+        if (words % 2 != 0) { return false; }
+        for (let mut i = 0; i < words; i += 2) {
+            let item = slots[i];
+            let quantity = slots[i + 1];
+            if (item < 0 || item > 65535 || quantity < 0 || quantity > 255) {
+                return false;
+            }
+            // Empty slots may retain an old dictionary ID.
+            if (quantity > 0 && (item >= capacityCount
+                || (electrical && quantity > capacities[item]))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // Only validated transport reaches the column publication. No caller-owned
+    // array or partially imported slot becomes part of the live inventory.
+    private void ImportColumns(in i32[] capacities, in i32[] slots) {
+        let total = slots.Length / 2;
+        let capacityCount = capacities.Length;
+        let mut capacity = new i32[capacityCount];
+        for (let mut i = 0; i < capacityCount; i += 1) {
             capacity[i] = capacities[i];
         }
         let mut items = new i32[total];
         let mut quantities = new i32[total];
         for (let mut i = 0; i < total; i += 1) {
-            let id = slots[i * 2];
-            let quantity = slots[i * 2 + 1];
-            if (id < 0 || id > 65535 || quantity < 0 || quantity > 255
-                || (quantity > 0 && id >= capacity.Length)) { return false; }
-            items[i] = id; quantities[i] = quantity;
+            items[i] = slots[i * 2];
+            quantities[i] = slots[i * 2 + 1];
         }
-        _layout = move layout;
-        _capacities = move capacity; _items = move items; _counts = move quantities;
-        return true;
+        _capacities = move capacity;
+        _items = move items;
+        _counts = move quantities;
     }
 
     // Piston movements may shift dense ranks; item arrays stay put.

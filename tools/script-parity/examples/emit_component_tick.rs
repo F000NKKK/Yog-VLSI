@@ -168,6 +168,10 @@ fn main() {
             include_str!("../../../src/Simulation/Models/InventoryLayout.ys"),
         ),
         (
+            "InventoryImportMode.ys",
+            include_str!("../../../src/Simulation/Models/InventoryImportMode.ys"),
+        ),
+        (
             "InventoryStorage.ys",
             include_str!("../../../src/Simulation/Models/InventoryStorage.ys"),
         ),
