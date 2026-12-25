@@ -3,8 +3,30 @@
 Run locally from the repository root with Rust 1.100.0:
 
 ```sh
+yog check
 cargo test --manifest-path tools/script-parity/Cargo.toml --locked --release
 ```
+
+The generated `obj/yog-script-native` crate is deliberately linked by the
+harness after `yog check`; this tests the real native Script unit rather
+than reimplementing its geometry. Its Yog API matches this mod's version.
+
+For development against a not-yet-published Loader compiler/interpreter,
+run the isolated source harness (requires Python 3 and the matching
+source-built compiler):
+
+```sh
+YOG_LOADER_SOURCE=/path/to/Yog-Mod-Loader \
+  YOG_COMPILER=/path/to/yog-script-compiler \
+  tools/script-parity/run-source-local.sh --offline --release
+```
+
+This does not rewrite the checked-in dependency manifest or lock. The
+registry interpreter 0.7.0 predates the detached `ToArray` operation now
+used by the wire topology; the four interpreter wire cases require the
+fixed Loader source until its next registry release. The compiled JVM
+parity scripts are independent of that interpreter limitation.
+
 
 This isolated development-only crate uses the published interpreter and
 analyzer from the Yog CLI 0.60.0 toolchain. It imports the **actual** native

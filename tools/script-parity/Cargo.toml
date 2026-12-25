@@ -6,7 +6,9 @@ rust-version = "1.100.0"
 publish = false
 
 [dev-dependencies]
-yog-api = "=0.109.0"
+yog-api = "=0.110.0"
+# Built by yog check; the GPU and editor tests exercise the real native YS unit.
+yog-script-native = { path = "../../obj/yog-script-native" }
 yog-script-analyze = "=0.8.1"
 yog-script-run = "=0.7.0"
 substrate-data = "=0.4.0"

@@ -1,8 +1,10 @@
 // Owns geometry, cell columns and one transaction. Edits are visible to
 // planning through the overlay, but sparse ranks change only at commit.
 public sealed class CellBoard {
-    public BoardGeometry Geometry = new BoardGeometry();
-    public CellColumns Columns = new CellColumns(0);
+    private BoardGeometry _geometry = new BoardGeometry();
+    public BoardGeometry Geometry => _geometry;
+    private CellColumns _columns = new CellColumns(0);
+    public CellColumns Columns => _columns;
     private CellChanges _changes = new CellChanges();
     private i32 _size = 0;
 
@@ -15,8 +17,8 @@ public sealed class CellBoard {
         if (!columns.Import(in state)) {
             return false;
         }
-        Geometry = move geometry;
-        Columns = move columns;
+        _geometry = move geometry;
+        _columns = move columns;
         _size = size;
         _changes.Clear();
         return true;
@@ -25,6 +27,37 @@ public sealed class CellBoard {
     public i32 Count => Geometry.Count;
     public i32 Size => _size;
     public readonly i32 Index(i32 rank) => Geometry.Index(rank);
+    public readonly i32[] SnapshotIndices() {
+        let mut indices = new i32[Count];
+        for (let mut rank = 0; rank < Count; rank += 1) {
+            indices[rank] = Geometry.Index(rank);
+        }
+        return indices;
+    }
+
+    // Only the explicit motion checkpoint interleaves packed cell IDs.
+    public readonly void WriteRankedState(ref i32[] frame, i32 offset) {
+        for (let mut rank = 0; rank < Count; rank += 1) {
+            let at = offset + rank * 9;
+            frame[at] = Geometry.Index(rank);
+            frame[at + 1] = Columns.Codes[rank];
+            frame[at + 2] = Columns.Powers[rank];
+            frame[at + 3] = Columns.Strong[rank];
+            frame[at + 4] = Columns.Weak[rank];
+            frame[at + 5] = Columns.Timers[rank];
+            frame[at + 6] = Columns.Ports[rank];
+            frame[at + 7] = Columns.Watched[rank];
+            frame[at + 8] = Columns.Points[rank];
+        }
+    }
+
+    // Checkpoint replacement cannot resize the already published geometry.
+    public bool ReplaceColumns(CellColumns columns) {
+        if (columns.Count != Count) { return false; }
+        _columns = move columns;
+        return true;
+    }
+
     public readonly bool Contains(i32 index) => Geometry.Contains(index);
     public readonly i32 AdjacentCell(i32 index, i32 face) => Geometry.AdjacentCell(index, face);
     public readonly i32 CodeAt(i32 index) {
@@ -55,15 +88,12 @@ public sealed class CellBoard {
         _changes.Clear();
     }
 
-    // Merge the small sorted write set with the sorted active ranks. No
-    // per-cell object allocation and exactly one topology rebuild per commit.
-    public bool Commit() {
+    private readonly i32 CountAfterChanges() {
         let mut count = Count;
         for (let mut e = 0; e < _changes.Count; e += 1) {
             let change = _changes.At(e);
             if (!Contains(change.Index)) {
-                Discard();
-                return false;
+                return -1;
             }
             let existed = Geometry.Rank(change.Index) >= 0;
             let present = change.State.Code != BlockCode.Air;
@@ -75,9 +105,16 @@ public sealed class CellBoard {
             }
         }
         if (count < 0 || count > 2147483647 / 14) {
-            Discard();
-            return false;
+            return -1;
         }
+        return count;
+    }
+
+    // Merge the small sorted write set with the sorted active ranks. No
+    // per-cell object allocation and exactly one topology rebuild per commit.
+    public bool Commit() {
+        let count = CountAfterChanges();
+        if (count < 0) { Discard(); return false; }
         let mut indices = new i32[count];
         let mut columns = new CellColumns(count);
         let mut old = 0;
@@ -102,8 +139,8 @@ public sealed class CellBoard {
         }
         let mut geometry = new BoardGeometry();
         if (next != count || !geometry.Replace(_size, in indices)) { Discard(); return false; }
-        Geometry = move geometry;
-        Columns = move columns;
+        _geometry = move geometry;
+        _columns = move columns;
         Discard();
         return true;
     }

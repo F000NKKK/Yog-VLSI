@@ -50,13 +50,13 @@ public class RedstoneWorkspace {
     // then eight ints per cell (code, power, strong, weak, timer, port,
     // watched, wire points). No native data is borrowed after this call.
     public bool Initialize(i32 size, in i32[] indices, in i32[] state) {
-        return this.InitializeBoard(size, in indices, in state, false);
+        return InitializeBoard(size, in indices, in state, false);
     }
 
     // Internal direct workspace route. The existing native service uses
     // Initialize only; dynamic checkpoints require a geometry-aware protocol.
     public bool InitializeMotion(i32 size, in i32[] indices, in i32[] state) {
-        return this.InitializeBoard(size, in indices, in state, true);
+        return InitializeBoard(size, in indices, in state, true);
     }
 
     private readonly bool SupportsMotion(i32 code) {
@@ -81,14 +81,14 @@ public class RedstoneWorkspace {
         }
         for (let mut i = 0; i < count; i += 1) {
             let code = board.Columns.Codes[i];
-            if (motion ? !this.SupportsMotion(code) : !Supports(code)) { return false; }
+            if (motion ? !SupportsMotion(code) : !Supports(code)) { return false; }
         }
-        if (!this.Rebuild(in board, motion)) { return false; }
-        this._board = move board;
-        this._motion = motion ? new PistonMotionSystem() : null;
-        this._inventory = null; this._nested = null; this._inventoryBack = new i32[0];
-        this._history = new SettleHistory(count);
-        this._tick = 0; this._ready = true; this._quiet = false;
+        if (!Rebuild(in board, motion)) { return false; }
+        _board = move board;
+        _motion = motion ? new PistonMotionSystem() : null;
+        _inventory = null; _nested = null; _inventoryBack = new i32[0];
+        _history = new SettleHistory(count);
+        _tick = 0; _ready = true; _quiet = false;
         return true;
     }
 
@@ -101,7 +101,7 @@ public class RedstoneWorkspace {
         if (!board.Initialize(size, in indices, in state)) { return false; }
         for (let mut rank = 0; rank < board.Count; rank += 1) {
             let code = board.Columns.Codes[rank];
-            if (this.SupportsMotion(code)) { continue; }
+            if (SupportsMotion(code)) { continue; }
             let kind = BlockCode.Kind(code);
             if (code == BlockCode.Cable || code == BlockCode.RedstonePort || code == BlockCode.RedstonePort + 256) { continue; }
             if (kind == BlockCode.Container && code < 1048576 && code / 131072 % 8 != 6) { continue; }
@@ -117,11 +117,11 @@ public class RedstoneWorkspace {
         }
         let mut inventory = new ItemTransferSystem();
         if (!inventory.Initialize(in board.Geometry, in board.Columns.Codes, in capacities, in slots, randomState)) { return false; }
-        if (!this.Rebuild(in board, true)) { return false; }
-        this._inventory = move inventory; this._nested = null; this._inventoryBack = new i32[board.Count];
-        this._board = move board; this._motion = new PistonMotionSystem();
-        this._history = new SettleHistory(this._board.Count);
-        this._tick = 0; this._ready = true; this._quiet = false;
+        if (!Rebuild(in board, true)) { return false; }
+        _inventory = move inventory; _nested = null; _inventoryBack = new i32[board.Count];
+        _board = move board; _motion = new PistonMotionSystem();
+        _history = new SettleHistory(_board.Count);
+        _tick = 0; _ready = true; _quiet = false;
         return true;
     }
 
@@ -129,7 +129,7 @@ public class RedstoneWorkspace {
     // gated until the authoritative native journal and transport agree.
     public bool InitializeNestedWires(i32 size, in i32[] indices, in i32[] state, in i32[] alus, in i32[] routes) {
         let children = new i32[0];
-        return this.InitializeNestedChips(size, in indices, in state, in alus, in routes, in children);
+        return InitializeNestedChips(size, in indices, in state, in alus, in routes, in children);
     }
 
     public bool InitializeNestedChips(i32 size, in i32[] indices, in i32[] state, in i32[] alus, in i32[] routes, in i32[] children) {
@@ -142,86 +142,86 @@ public class RedstoneWorkspace {
         }
         let mut nested = new NestedAluSystem();
         if (!nested.Initialize(in board, in alus, in routes, in children)) { return false; }
-        if (!this.Rebuild(in board, false)) { return false; }
-        this._nested = move nested; this._board = move board;
-        this._motion = null; this._inventory = null; this._inventoryBack = new i32[0];
-        this._history = new SettleHistory(this._board.Count);
-        this._tick = 0; this._ready = true; this._quiet = false;
+        if (!Rebuild(in board, false)) { return false; }
+        _nested = move nested; _board = move board;
+        _motion = null; _inventory = null; _inventoryBack = new i32[0];
+        _history = new SettleHistory(_board.Count);
+        _tick = 0; _ready = true; _quiet = false;
         return true;
     }
 
     public readonly i32 NestedBusLevel(i32 index, i32 face, i32 channel) {
-        if (!this._ready || this._nested == null || face < 0 || face >= FaceDirection.Count || channel < 0 || channel > 65535) { return 0; }
-        let rank = this._board.Geometry.Rank(index);
-        return rank < 0 ? 0 : this._nested.BusLevel(in this._board.Geometry, rank, face, channel);
+        if (!_ready || _nested == null || face < 0 || face >= FaceDirection.Count || channel < 0 || channel > 65535) { return 0; }
+        let rank = _board.Geometry.Rank(index);
+        return rank < 0 ? 0 : _nested.BusLevel(in _board.Geometry, rank, face, channel);
     }
 
     public readonly bool NestedPending(i32 index) {
-        if (!this._ready || this._nested == null) { return false; }
-        let rank = this._board.Geometry.Rank(index);
-        return rank >= 0 && this._nested.Pending(rank);
+        if (!_ready || _nested == null) { return false; }
+        let rank = _board.Geometry.Rank(index);
+        return rank >= 0 && _nested.Pending(rank);
     }
 
     public readonly bool NestedUnstable(i32 index) {
-        if (!this._ready || this._nested == null) { return false; }
-        let rank = this._board.Geometry.Rank(index);
-        return rank >= 0 && this._nested.Unstable(rank);
+        if (!_ready || _nested == null) { return false; }
+        let rank = _board.Geometry.Rank(index);
+        return rank >= 0 && _nested.Unstable(rank);
     }
 
-    public bool NestedQuiet => this._ready && this._nested != null && this._quiet;
-    public bool HasTicked => this._ready && this._tick > 0;
-    public bool IsQuiet => this._ready && this._quiet;
+    public bool NestedQuiet => _ready && _nested != null && _quiet;
+    public bool HasTicked => _ready && _tick > 0;
+    public bool IsQuiet => _ready && _quiet;
 
     // Detached diagnostic projection only: queried channel values, scheduler,
     // child states and their descendants. Never accepted by an importer.
     public readonly i32[] InspectNestedTree(in i32[] channels) =>
-        !this._ready || this._nested == null ? new i32[0] : this._nested.InspectTree(in this._board.Geometry, in channels);
+        !_ready || _nested == null ? new i32[0] : _nested.InspectTree(in _board.Geometry, in channels);
 
     public readonly i32[] InspectResidentTree() =>
-        !this._ready || this._nested == null ? new i32[0] : this._nested!.InspectResidentTree(in this._board.Geometry);
+        !_ready || _nested == null ? new i32[0] : _nested!.InspectResidentTree(in _board.Geometry);
 
     // Reconciliation asks for only native-observable state, not the
     // complete restorable checkpoint or a second call across JNI.
     public readonly i32[] InspectResidentState() {
-        if (!this._ready || this._nested == null) { return new i32[0]; }
-        let count = this._board.Count;
-        let tree = this._nested!.InspectResidentTree(in this._board.Geometry);
+        if (!_ready || _nested == null) { return new i32[0]; }
+        let count = _board.Count;
+        let tree = _nested!.InspectResidentTree(in _board.Geometry);
         let length = 9i64 + (i64)count * 9 + tree.Length;
         if (length > 2147483647i64) { return new i32[0]; }
         let mut frame = new i32[(i32)length];
-        frame[0] = 1; frame[1] = 1; frame[2] = this._board.Size;
-        frame[3] = (i32)this._tick; frame[4] = (i32)(this._tick >> 32);
-        frame[5] = this._quiet ? 1 : 0; frame[6] = count;
+        frame[0] = 1; frame[1] = 1; frame[2] = _board.Size;
+        frame[3] = (i32)_tick; frame[4] = (i32)(_tick >> 32);
+        frame[5] = _quiet ? 1 : 0; frame[6] = count;
         frame[7 + count] = count * 8;
         for (let mut rank = 0; rank < count; rank += 1) {
-            frame[7 + rank] = this._board.Index(rank);
+            frame[7 + rank] = _board.Index(rank);
         }
-        this._board.Columns.WriteState(ref frame, 8 + count);
+        _board.Columns.WriteState(ref frame, 8 + count);
         let end = 8 + count * 9;
         frame[end] = tree.Length;
         for (let mut i = 0; i < tree.Length; i += 1) { frame[end + i + 1] = tree[i]; }
         return frame;
     }
 
-    public i32 NestedChildCount => !this._ready || this._nested == null ? 0 : this._nested!.ChildCount;
+    public i32 NestedChildCount => !_ready || _nested == null ? 0 : _nested!.ChildCount;
     public readonly i32[] InspectNestedChild(i32 ordinal) =>
-        !this._ready || this._nested == null ? new i32[0] : this._nested.InspectChild(ordinal);
+        !_ready || _nested == null ? new i32[0] : _nested.InspectChild(ordinal);
 
     // Independent child budgets reset on a server tick, not on a VM step.
     public void NewNestedTick() {
-        if (this._ready && this._nested != null) { this._nested.NewTick(); }
+        if (_ready && _nested != null) { _nested.NewTick(); }
     }
 
     public void ResumeLeafClock(bool hasTicked, bool quiet) {
-        if (!this._ready || this._motion != null || this._inventory != null || this._nested != null) { return; }
-        this.ResumeClock(hasTicked);
-        this._quiet = quiet;
+        if (!_ready || _motion != null || _inventory != null || _nested != null) { return; }
+        ResumeClock(hasTicked);
+        _quiet = quiet;
     }
 
-    public i64 InventoryRandomState => this._inventory == null ? 0 : this._inventory!.RandomState;
-    public readonly i32 InventorySlotCount(i32 rank) => this._inventory == null ? 0 : this._inventory.SlotCount(rank);
-    public readonly i32 InventoryItem(i32 rank, i32 slot) => this._inventory == null ? 0 : this._inventory.Item(rank, slot);
-    public readonly i32 InventoryQuantity(i32 rank, i32 slot) => this._inventory == null ? 0 : this._inventory.Quantity(rank, slot);
+    public i64 InventoryRandomState => _inventory == null ? 0 : _inventory!.RandomState;
+    public readonly i32 InventorySlotCount(i32 rank) => _inventory == null ? 0 : _inventory.SlotCount(rank);
+    public readonly i32 InventoryItem(i32 rank, i32 slot) => _inventory == null ? 0 : _inventory.Item(rank, slot);
+    public readonly i32 InventoryQuantity(i32 rank, i32 slot) => _inventory == null ? 0 : _inventory.Quantity(rank, slot);
 
     // The dynamic board may have different active ranks after the movement
     // phase. Construct new electrical columns once for the resulting geometry.
@@ -242,13 +242,13 @@ public class RedstoneWorkspace {
         if (!wires.Initialize(in board.Geometry, in electrical)) { return false; }
         let mut components = new ComponentTick(count);
         if (motion) { components.EnablePistons(count); }
-        this._sources = new i32[wires.Count]; this._wires = move wires;
-        this._outputRanks = move outputRanks;
-        this._electrical = move electrical;
-        this._preparation = new PowerBeforeWire(count);
-        this._reception = new PowerReception(count);
-        this._components = move components;
-        this._cables.Rebuild(in board);
+        _sources = new i32[wires.Count]; _wires = move wires;
+        _outputRanks = move outputRanks;
+        _electrical = move electrical;
+        _preparation = new PowerBeforeWire(count);
+        _reception = new PowerReception(count);
+        _components = move components;
+        _cables.Rebuild(in board);
         return true;
     }
 
@@ -256,91 +256,91 @@ public class RedstoneWorkspace {
         BlockCode.Kind(code) == BlockCode.Port && BlockCode.PortMode(code) != BlockCode.InputPort;
 
     private i32 InputRank(i32 cellIndex) {
-        let rank = this._board.Geometry.Rank(cellIndex);
-        if (rank < 0 || BlockCode.Kind(this._board.Columns.Codes[rank]) != BlockCode.Port
-            || BlockCode.PortMode(this._board.Columns.Codes[rank]) == BlockCode.OutputPort) { return -1; }
+        let rank = _board.Geometry.Rank(cellIndex);
+        if (rank < 0 || BlockCode.Kind(_board.Columns.Codes[rank]) != BlockCode.Port
+            || BlockCode.PortMode(_board.Columns.Codes[rank]) == BlockCode.OutputPort) { return -1; }
         return rank;
     }
 
     private void UpdateInput(i32 rank, i32 power) {
-        if (this._board.Columns.Ports[rank] != power) {
-            this._board.Columns.Ports[rank] = power;
-            this._quiet = false;
-            if (this._nested != null) { this._nested.TouchAround(in this._board.Geometry, rank); }
+        if (_board.Columns.Ports[rank] != power) {
+            _board.Columns.Ports[rank] = power;
+            _quiet = false;
+            if (_nested != null) { _nested.TouchAround(in _board.Geometry, rank); }
         }
     }
 
     public bool SetPortInput(i32 cellIndex, i32 power) {
-        if (!this._ready || power < 0 || power > 15) { return false; }
-        let rank = this.InputRank(cellIndex);
+        if (!_ready || power < 0 || power > 15) { return false; }
+        let rank = InputRank(cellIndex);
         if (rank < 0) { return false; }
-        this.UpdateInput(rank, power);
+        UpdateInput(rank, power);
         return true;
     }
 
     // One sorted frame of changed input ports. No mutation until the entire
     // frame has passed validation, including the last pair.
     private bool ApplyPortInputs(in i32[] updates) {
-        if (!this._ready || updates.Length % 2 != 0) { return false; }
+        if (!_ready || updates.Length % 2 != 0) { return false; }
         let mut previous = -1;
         for (let mut i = 0; i < updates.Length; i += 2) {
             let index = updates[i];
             let power = updates[i + 1];
-            if (index <= previous || power < 0 || power > 15 || this.InputRank(index) < 0) { return false; }
+            if (index <= previous || power < 0 || power > 15 || InputRank(index) < 0) { return false; }
             previous = index;
         }
         for (let mut i = 0; i < updates.Length; i += 2) {
-            this.UpdateInput(this.InputRank(updates[i]), updates[i + 1]);
+            UpdateInput(InputRank(updates[i]), updates[i + 1]);
         }
         return true;
     }
 
     public readonly i32 PortOutput(i32 cellIndex) {
-        if (!this._ready) { return 0; }
-        let rank = this._board.Geometry.Rank(cellIndex);
-        if (rank < 0 || !IsOutputPort(this._board.Columns.Codes[rank])) { return 0; }
-        return this._board.Columns.Powers[rank];
+        if (!_ready) { return 0; }
+        let rank = _board.Geometry.Rank(cellIndex);
+        if (rank < 0 || !IsOutputPort(_board.Columns.Codes[rank])) { return 0; }
+        return _board.Columns.Powers[rank];
     }
 
     // Geometry edits invalidate this instance before further requests. A
     // successful Initialize establishes the next independent topology/state.
     public void Invalidate() {
-        this._ready = false;
-        this._quiet = false;
+        _ready = false;
+        _quiet = false;
     }
 
     public bool Step() {
-        if (!this._ready) { return false; }
-        this._tick += 1;
-        if (!this.RefreshElectrical() || !this.SettleWire() || !this.ReceivePower()
-            || !this.PropagateAnalog() || !this.DecideComponents()) { return false; }
-        this.PublishComponents();
-        return this.MovePistons() && this.MoveItems();
+        if (!_ready) { return false; }
+        _tick += 1;
+        if (!RefreshElectrical() || !SettleWire() || !ReceivePower()
+            || !PropagateAnalog() || !DecideComponents()) { return false; }
+        PublishComponents();
+        return MovePistons() && MoveItems();
     }
 
     private bool RefreshElectrical() =>
-        this._electrical.Calculate(in this._board.Columns.Codes, in this._board.Columns.Powers,
-            in this._board.Columns.Ports, in this._board.Columns.Watched);
+        _electrical.Calculate(in _board.Columns.Codes, in _board.Columns.Powers,
+            in _board.Columns.Ports, in _board.Columns.Watched);
 
     private bool SettleWire() {
-        if (!this._preparation.Calculate(in this._electrical, in this._board.Geometry)) { return false; }
-        let count = this._wires.Count;
+        if (!_preparation.Calculate(in _electrical, in _board.Geometry)) { return false; }
+        let count = _wires.Count;
         for (let mut wire = 0; wire < count; wire += 1) {
-            this._sources[wire] = this._preparation.WireSource(this._wires.CellRank(wire));
+            _sources[wire] = _preparation.WireSource(_wires.CellRank(wire));
         }
-        if (!this._wires.Settle(in this._sources)) { return false; }
+        if (!_wires.Settle(in _sources)) { return false; }
         for (let mut wire = 0; wire < count; wire += 1) {
-            this._board.Columns.Powers[this._wires.CellRank(wire)] = this._wires.Level(wire);
+            _board.Columns.Powers[_wires.CellRank(wire)] = _wires.Level(wire);
         }
         return true;
     }
 
     private bool ReceivePower() {
-        if (!this._reception.Calculate(in this._electrical, in this._board.Geometry, in this._preparation, in this._board.Columns.Powers)) { return false; }
-        for (let mut rank = 0; rank < this._board.Count; rank += 1) {
-            this._board.Columns.Points[rank] = this._preparation.WirePoints(rank);
-            this._board.Columns.Strong[rank] = this._preparation.SolidStrong(rank);
-            this._board.Columns.Weak[rank] = this._reception.SolidWeak(rank);
+        if (!_reception.Calculate(in _electrical, in _board.Geometry, in _preparation, in _board.Columns.Powers)) { return false; }
+        for (let mut rank = 0; rank < _board.Count; rank += 1) {
+            _board.Columns.Points[rank] = _preparation.WirePoints(rank);
+            _board.Columns.Strong[rank] = _preparation.SolidStrong(rank);
+            _board.Columns.Weak[rank] = _reception.SolidWeak(rank);
         }
         return true;
     }
@@ -348,123 +348,123 @@ public class RedstoneWorkspace {
     // Cable propagation observes the frozen reader snapshot. Wire shapes
     // and solid weak power remain unchanged until the next tick.
     private bool PropagateAnalog() {
-        if (!this._cables.HasRuns || !this._cables.Advance(ref this._board, in this._reception, in this._electrical)) { return true; }
-        return this.RefreshElectrical();
+        if (!_cables.HasRuns || !_cables.Advance(ref _board, in _reception, in _electrical)) { return true; }
+        return RefreshElectrical();
     }
 
     private bool DecideComponents() {
-        if (this._inventory != null) {
-            this._inventory.SampleComparators(in this._board, in this._electrical, in this._preparation, in this._reception, ref this._inventoryBack);
+        if (_inventory != null) {
+            _inventory.SampleComparators(in _board, in _electrical, in _preparation, in _reception, ref _inventoryBack);
         }
-        if (!this._components.CalculateInventory(in this._board.Columns.Codes, in this._board.Columns.Powers, in this._board.Columns.Timers, in this._board.Columns.Watched,
-            in this._electrical, in this._board.Geometry, in this._preparation, in this._reception, this._tick > 1 ? 2 : 1, in this._inventoryBack)) { return false; }
-        if (this._nested != null && !this._nested.Prepare(in this._board, in this._electrical, in this._preparation, in this._reception)) {
-            this.Invalidate(); return false;
+        if (!_components.CalculateInventory(in _board.Columns.Codes, in _board.Columns.Powers, in _board.Columns.Timers, in _board.Columns.Watched,
+            in _electrical, in _board.Geometry, in _preparation, in _reception, _tick > 1 ? 2 : 1, in _inventoryBack)) { return false; }
+        if (_nested != null && !_nested.Prepare(in _board, in _electrical, in _preparation, in _reception)) {
+            Invalidate(); return false;
         }
         return true;
     }
 
     private void PublishComponents() {
-        for (let mut rank = 0; rank < this._board.Count; rank += 1) {
-            this._board.Columns.Codes[rank] = this._components.NextCode(rank);
-            this._board.Columns.Powers[rank] = this._components.NextPower(rank);
-            this._board.Columns.Timers[rank] = this._components.NextTimer(rank);
-            this._board.Columns.Watched[rank] = this._components.NextWatched(rank);
+        for (let mut rank = 0; rank < _board.Count; rank += 1) {
+            _board.Columns.Codes[rank] = _components.NextCode(rank);
+            _board.Columns.Powers[rank] = _components.NextPower(rank);
+            _board.Columns.Timers[rank] = _components.NextTimer(rank);
+            _board.Columns.Watched[rank] = _components.NextWatched(rank);
         }
-        if (this._nested != null) { this._nested.Publish(ref this._board); }
+        if (_nested != null) { _nested.Publish(ref _board); }
     }
 
     private bool MovePistons() {
-        if (this._motion == null) { return true; }
+        if (_motion == null) { return true; }
         let mut changed = false;
-        for (let mut i = 0; i < this._components.PistonCount; i += 1) {
+        for (let mut i = 0; i < _components.PistonCount; i += 1) {
             // IDs are from the decision snapshot. The current cell may
             // have been moved or replaced by an earlier piston.
-            if (this._motion.Apply(ref this._board, this._components.PistonIndex(i))) { changed = true; }
+            if (_motion.Apply(ref _board, _components.PistonIndex(i))) { changed = true; }
         }
-        return !changed || this.RebuildAfterMotion();
+        return !changed || RebuildAfterMotion();
     }
 
     private bool RebuildAfterMotion() {
-        if (!this.Rebuild(in this._board, true)) { this.Invalidate(); return false; }
-        if (this._inventory != null) {
-            if (!this._inventory.Rebind(in this._board.Geometry, in this._board.Columns.Codes)) { this.Invalidate(); return false; }
-            this._inventoryBack = new i32[this._board.Count];
+        if (!Rebuild(in _board, true)) { Invalidate(); return false; }
+        if (_inventory != null) {
+            if (!_inventory.Rebind(in _board.Geometry, in _board.Columns.Codes)) { Invalidate(); return false; }
+            _inventoryBack = new i32[_board.Count];
         }
         return true;
     }
 
     private bool MoveItems() {
-        if (this._inventory == null) { return true; }
-        if (!this.RefreshElectrical()) { return false; }
-        this._inventory.AdvanceBoard(ref this._board, in this._electrical, in this._reception);
+        if (_inventory == null) { return true; }
+        if (!RefreshElectrical()) { return false; }
+        _inventory.AdvanceBoard(ref _board, in _electrical, in _reception);
         return true;
     }
 
     // Restores the only clock fact observed by static components. The
     // authoritative native VM maintains the full tick count.
     public void ResumeClock(bool hasTicked) {
-        this._tick = hasTicked ? 1 : 0;
+        _tick = hasTicked ? 1 : 0;
     }
 
     // The full native VM supplies the authoritative clock and quiet facts.
     // Reopening a settled dynamic board must not spend an extra step.
     public void ResumeMotion(bool hasTicked, bool quiet) {
-        if (this._motion == null || this._inventory != null || !this._ready) { return; }
-        this.ResumeClock(hasTicked);
-        this._quiet = quiet;
+        if (_motion == null || _inventory != null || !_ready) { return; }
+        ResumeClock(hasTicked);
+        _quiet = quiet;
     }
 
     // One batch of synchronous steps. The native settle fingerprint includes
     // block code, power, strong/weak, timer and watched for each active cell.
     // The port inputs and wire shape are deliberately excluded.
     public i32[] SettleBudget(i32 budget) {
-        if (this._motion != null || this._inventory != null || this._nested != null) { return new i32[0]; }
-        return this.Settle(budget);
+        if (_motion != null || _inventory != null || _nested != null) { return new i32[0]; }
+        return Settle(budget);
     }
 
     public i32[] SettleMotionBudget(i32 budget) {
-        if (this._motion == null || this._inventory != null) { return new i32[0]; }
-        return this.Settle(budget);
+        if (_motion == null || _inventory != null) { return new i32[0]; }
+        return Settle(budget);
     }
 
     public i32[] SettleNestedBudget(i32 budget) {
-        if (!this._ready || this._nested == null) { return new i32[0]; }
-        return this.Settle(budget);
+        if (!_ready || _nested == null) { return new i32[0]; }
+        return Settle(budget);
     }
 
     public i32[] SettleInventoryBudget(i32 budget) {
-        if (!this._ready || this._inventory == null || !this._inventory.CanSettle(in this._board.Columns.Codes, in this._board.Columns.Timers)) { return new i32[0]; }
-        return this.Settle(budget);
+        if (!_ready || _inventory == null || !_inventory.CanSettle(in _board.Columns.Codes, in _board.Columns.Timers)) { return new i32[0]; }
+        return Settle(budget);
     }
 
     private bool UpdateHistory() {
-        if (this._motion != null) { return this._history.UpdateMotion(in this._board); }
-        return this._history.Update(in this._board.Columns.Codes, in this._board.Columns.Powers, in this._board.Columns.Strong,
-            in this._board.Columns.Weak, in this._board.Columns.Timers, in this._board.Columns.Watched);
+        if (_motion != null) { return _history.UpdateMotion(in _board); }
+        return _history.Update(in _board.Columns.Codes, in _board.Columns.Powers, in _board.Columns.Strong,
+            in _board.Columns.Weak, in _board.Columns.Timers, in _board.Columns.Watched);
     }
 
     private i32[] Settle(i32 budget) {
-        if (!this._ready || budget < 0) { return new i32[0]; }
-        if (this._quiet || budget == 0) { return SettleHistory.Result(0, this._quiet); }
-        this.UpdateHistory();
+        if (!_ready || budget < 0) { return new i32[0]; }
+        if (_quiet || budget == 0) { return SettleHistory.Result(0, _quiet); }
+        UpdateHistory();
         let mut n = 0;
         while (n < budget) {
-            let wasUnstable = this._nested != null && this._nested!.AnyUnstable;
-            if (!this.Step()) { return new i32[0]; }
+            let wasUnstable = _nested != null && _nested!.AnyUnstable;
+            if (!Step()) { return new i32[0]; }
             n += 1;
             // Native state_parts mixes the clock while any ALU is unstable.
             // A stable transition also changes that fingerprint. Bus levels
             // and dirty scheduling alone do not contribute to quiet.
-            let cellsChanged = this.UpdateHistory();
-            let changed = cellsChanged || wasUnstable || (this._nested != null && this._nested!.AnyUnstable);
+            let cellsChanged = UpdateHistory();
+            let changed = cellsChanged || wasUnstable || (_nested != null && _nested!.AnyUnstable);
             if (!changed) {
-                this._quiet = true;
+                _quiet = true;
                 return SettleHistory.Result(n, true);
             }
-            if (this._inventory != null) {
-                let skip = this._history.SkipInventoryTimers(ref this._board, budget - n);
-                n += skip; this._tick += skip;
+            if (_inventory != null) {
+                let skip = _history.SkipInventoryTimers(ref _board, budget - n);
+                n += skip; _tick += skip;
             }
         }
         return SettleHistory.Result(budget, false);
@@ -473,45 +473,45 @@ public class RedstoneWorkspace {
     // The resident request path sends only changed inputs, then returns
     // [steps, quiet, outputIndex, level, ...] in packed-index order.
     public i32[] Advance(in i32[] updates, i32 budget) {
-        if (this._motion != null || this._inventory != null || this._nested != null || budget < 0 || !this.ApplyPortInputs(in updates)) { return new i32[0]; }
-        let status = this.SettleBudget(budget);
-        return this.Project(in status);
+        if (_motion != null || _inventory != null || _nested != null || budget < 0 || !ApplyPortInputs(in updates)) { return new i32[0]; }
+        let status = SettleBudget(budget);
+        return Project(in status);
     }
 
     public i32[] AdvanceMotion(in i32[] updates, i32 budget) {
-        if (this._motion == null || this._inventory != null || budget < 0 || !this.ApplyPortInputs(in updates)) { return new i32[0]; }
-        let status = this.SettleMotionBudget(budget);
-        return this.Project(in status);
+        if (_motion == null || _inventory != null || budget < 0 || !ApplyPortInputs(in updates)) { return new i32[0]; }
+        let status = SettleMotionBudget(budget);
+        return Project(in status);
     }
 
     public i32[] AdvanceNested(in i32[] updates, i32 budget, bool newTick) {
-        if (!this._ready || this._nested == null || budget < 0 || !this.ApplyPortInputs(in updates)) {
+        if (!_ready || _nested == null || budget < 0 || !ApplyPortInputs(in updates)) {
             return new i32[0];
         }
         // Validate the entire input batch before resetting any child budget.
         // Reset and input changes are independent, and neither runs a step.
-        if (newTick) { this.NewNestedTick(); }
-        let status = this.SettleNestedBudget(budget);
-        return this.Project(in status);
+        if (newTick) { NewNestedTick(); }
+        let status = SettleNestedBudget(budget);
+        return Project(in status);
     }
 
     public i32[] AdvanceInventory(in i32[] updates, i32 budget) {
-        if (!this._ready || this._inventory == null || budget < 0
-            || !this._inventory.CanSettle(in this._board.Columns.Codes, in this._board.Columns.Timers)
-            || !this.ApplyPortInputs(in updates)) { return new i32[0]; }
-        let status = this.Settle(budget);
-        return this.Project(in status);
+        if (!_ready || _inventory == null || budget < 0
+            || !_inventory.CanSettle(in _board.Columns.Codes, in _board.Columns.Timers)
+            || !ApplyPortInputs(in updates)) { return new i32[0]; }
+        let status = Settle(budget);
+        return Project(in status);
     }
 
     private readonly i32[] Project(in i32[] status) {
         if (status.Length != 2) { return new i32[0]; }
-        let mut reply = new i32[2 + this._outputRanks.Length * 2];
+        let mut reply = new i32[2 + _outputRanks.Length * 2];
         reply[0] = status[0];
         reply[1] = status[1];
-        for (let mut i = 0; i < this._outputRanks.Length; i += 1) {
-            let rank = this._outputRanks[i];
-            reply[2 + i * 2] = this._board.Geometry.Index(rank);
-            reply[3 + i * 2] = this._board.Columns.Powers[rank];
+        for (let mut i = 0; i < _outputRanks.Length; i += 1) {
+            let rank = _outputRanks[i];
+            reply[2 + i * 2] = _board.Geometry.Index(rank);
+            reply[3 + i * 2] = _board.Columns.Powers[rank];
         }
         return reply;
     }
@@ -519,11 +519,11 @@ public class RedstoneWorkspace {
     // Explicit checkpoint only: quiet/clock facts followed by the detached
     // cells. Native restoration replays its authoritative input journal.
     public readonly i32[] Checkpoint() {
-        if (!this._ready || this._motion != null || this._inventory != null || this._nested != null) { return new i32[0]; }
-        let state = this.Snapshot();
+        if (!_ready || _motion != null || _inventory != null || _nested != null) { return new i32[0]; }
+        let state = Snapshot();
         let mut reply = new i32[state.Length + 2];
-        reply[0] = this._quiet ? 1 : 0;
-        reply[1] = this._tick > 0 ? 1 : 0;
+        reply[0] = _quiet ? 1 : 0;
+        reply[1] = _tick > 0 ? 1 : 0;
         for (let mut i = 0; i < state.Length; i += 1) { reply[i + 2] = state[i]; }
         return reply;
     }
@@ -532,74 +532,63 @@ public class RedstoneWorkspace {
     // (packed cell ID, eight state words)...]. The earlier static format
     // remains unchanged. This is not a save format or a reconstructed VM.
     public readonly i32[] CheckpointMotion() {
-        if (!this._ready || this._motion == null || this._inventory != null) { return new i32[0]; }
-        let count = this._board.Count;
+        if (!_ready || _motion == null || _inventory != null) { return new i32[0]; }
+        let count = _board.Count;
         let mut frame = new i32[4 + count * 9];
         frame[0] = 1;
-        frame[1] = this._quiet ? 1 : 0;
-        frame[2] = this._tick > 0 ? 1 : 0;
+        frame[1] = _quiet ? 1 : 0;
+        frame[2] = _tick > 0 ? 1 : 0;
         frame[3] = count;
-        for (let mut i = 0; i < count; i += 1) {
-            let at = 4 + i * 9;
-            frame[at] = this._board.Index(i);
-            frame[at + 1] = this._board.Columns.Codes[i];
-            frame[at + 2] = this._board.Columns.Powers[i];
-            frame[at + 3] = this._board.Columns.Strong[i];
-            frame[at + 4] = this._board.Columns.Weak[i];
-            frame[at + 5] = this._board.Columns.Timers[i];
-            frame[at + 6] = this._board.Columns.Ports[i];
-            frame[at + 7] = this._board.Columns.Watched[i];
-            frame[at + 8] = this._board.Columns.Points[i];
-        }
+        _board.WriteRankedState(ref frame, 4);
         return frame;
     }
 
     public readonly i32[] CheckpointInventory() {
-        if (!this._ready || this._inventory == null) { return new i32[0]; }
+        if (!_ready || _inventory == null) { return new i32[0]; }
         let checkpoint = new InventoryCheckpoint();
-        return checkpoint.Capture(in this._board, in this._inventory!, this._quiet, this._tick > 0);
+        return checkpoint.Capture(in _board, in _inventory!, _quiet, _tick > 0);
     }
 
     public bool RestoreInventory(in i32[] frame) {
         let mut checkpoint = new InventoryCheckpoint();
         if (!checkpoint.Read(in frame)) { return false; }
-        if (!this.InitializeInventory(checkpoint.Size, in checkpoint.Indices, in checkpoint.Cells,
+        if (!InitializeInventory(checkpoint.Size, in checkpoint.Indices, in checkpoint.Cells,
             in checkpoint.Capacities, in checkpoint.Slots, checkpoint.RandomState)) { return false; }
-        this.ResumeClock(checkpoint.HasTicked); this._quiet = checkpoint.Quiet;
+        ResumeClock(checkpoint.HasTicked); _quiet = checkpoint.Quiet;
         return true;
     }
 
     // A recursive checkpoint is internal and tied to the same validated
     // immutable board topology, not a game save or an Installed request.
     public readonly i32[] CheckpointNested() {
-        if (!this._ready || this._nested == null) { return new i32[0]; }
+        if (!_ready || _nested == null) { return new i32[0]; }
         let mut checkpoint = new NestedCheckpoint();
         checkpoint.Write(1);
-        this.CaptureState(ref checkpoint);
+        CaptureState(ref checkpoint);
         return checkpoint.Detach();
     }
 
     public bool RestoreNested(in i32[] frame) {
-        if (!this._ready || this._nested == null) { return false; }
+        if (!_ready || _nested == null) { return false; }
         let mut checkpoint = new NestedCheckpoint(in frame);
-        if (!checkpoint.Match(1) || !this.RestoreState(ref checkpoint, false) || !checkpoint.Complete) { return false; }
+        if (!checkpoint.Match(1) || !RestoreState(ref checkpoint, false) || !checkpoint.Complete) { return false; }
         checkpoint.Rewind();
-        return checkpoint.Match(1) && this.RestoreState(ref checkpoint, true) && checkpoint.Complete;
+        return checkpoint.Match(1) && RestoreState(ref checkpoint, true) && checkpoint.Complete;
     }
 
     // Child workspaces can be leaves; neither dynamic motion nor inventory
     // belongs to the fixed-topology checkpoint format.
     public readonly void CaptureState(ref NestedCheckpoint checkpoint) {
-        checkpoint.Write(this._nested == null ? 0 : 1);
-        checkpoint.Write(this._board.Size);
-        checkpoint.Write((i32)this._tick);
-        checkpoint.Write((i32)(this._tick >> 32));
-        checkpoint.Write(this._quiet ? 1 : 0);
-        let indices = this.SnapshotIndices();
-        let state = this.Snapshot();
+        checkpoint.Write(_nested == null ? 0 : 1);
+        checkpoint.Write(_board.Size);
+        checkpoint.Write((i32)_tick);
+        checkpoint.Write((i32)(_tick >> 32));
+        checkpoint.Write(_quiet ? 1 : 0);
+        let indices = SnapshotIndices();
+        let state = Snapshot();
         checkpoint.WriteArray(in indices);
         checkpoint.WriteArray(in state);
-        if (this._nested != null) { this._nested!.Capture(ref checkpoint); }
+        if (_nested != null) { _nested!.Capture(ref checkpoint); }
     }
 
     private readonly bool MatchesCode(i32 old, i32 current) {
@@ -609,58 +598,49 @@ public class RedstoneWorkspace {
     }
 
     private bool RestoreCells(ref NestedCheckpoint checkpoint, bool apply) {
-        let count = this._board.Count;
+        let count = _board.Count;
         if (!checkpoint.Match(count)) { return false; }
         for (let mut i = 0; i < count; i += 1) {
-            if (!checkpoint.Match(this._board.Index(i))) { return false; }
+            if (!checkpoint.Match(_board.Index(i))) { return false; }
         }
         if (!checkpoint.Match(count * 8)) { return false; }
         let mut state = new i32[count * 8];
         for (let mut i = 0; i < state.Length; i += 1) { state[i] = checkpoint.Read(); }
         for (let mut i = 0; i < count; i += 1) {
-            if (!this.MatchesCode(this._board.Columns.Codes[i], state[i * 8])) { return false; }
+            if (!MatchesCode(_board.Columns.Codes[i], state[i * 8])) { return false; }
         }
         let mut columns = new CellColumns(count);
         if (!columns.Import(in state)) { return false; }
-        if (apply) { this._board.Columns = move columns; }
+        if (apply && !_board.ReplaceColumns(move columns)) { return false; }
         return true;
     }
 
     public bool RestoreState(ref NestedCheckpoint checkpoint, bool apply) {
-        if (!this._ready || this._motion != null || this._inventory != null
-            || !checkpoint.Match(this._nested == null ? 0 : 1) || !checkpoint.Match(this._board.Size)) { return false; }
+        if (!_ready || _motion != null || _inventory != null
+            || !checkpoint.Match(_nested == null ? 0 : 1) || !checkpoint.Match(_board.Size)) { return false; }
         let low = checkpoint.Read();
         let high = checkpoint.Read();
         let tick = (i64)(((u64)(i64)high << 32) | ((u64)(i64)low & 4294967295u64));
         let quiet = checkpoint.Read();
         if (tick < 0 || quiet < 0 || quiet > 1 || (quiet == 1 && tick == 0)
-            || !this.RestoreCells(ref checkpoint, apply)) { return false; }
-        if (this._nested != null && !this._nested!.Restore(ref checkpoint, apply)) { return false; }
+            || !RestoreCells(ref checkpoint, apply)) { return false; }
+        if (_nested != null && !_nested!.Restore(ref checkpoint, apply)) { return false; }
         if (apply) {
-            this._tick = tick;
-            this._quiet = quiet == 1;
+            _tick = tick;
+            _quiet = quiet == 1;
         }
         return true;
     }
 
     public readonly i32[] SnapshotIndices() {
-        if (!this._ready) { return new i32[0]; }
-        let mut indices = new i32[this._board.Count];
-        for (let mut i = 0; i < indices.Length; i += 1) { indices[i] = this._board.Index(i); }
-        return indices;
+        if (!_ready) { return new i32[0]; }
+        return _board.SnapshotIndices();
     }
 
     // Expensive detached inspection for tests/debugging, never required for
     // normal ticks or direct reader output. No array alias escapes the VM.
     public readonly i32[] Snapshot() {
-        if (!this._ready) { return new i32[0]; }
-        let count = this._board.Columns.Codes.Length;
-        let mut state = new i32[count * 8];
-        for (let mut i = 0; i < count; i += 1) {
-            let start = i * 8;
-            state[start] = this._board.Columns.Codes[i]; state[start + 1] = this._board.Columns.Powers[i]; state[start + 2] = this._board.Columns.Strong[i]; state[start + 3] = this._board.Columns.Weak[i];
-            state[start + 4] = this._board.Columns.Timers[i]; state[start + 5] = this._board.Columns.Ports[i]; state[start + 6] = this._board.Columns.Watched[i]; state[start + 7] = this._board.Columns.Points[i];
-        }
-        return state;
+        if (!_ready) { return new i32[0]; }
+        return _board.Columns.Snapshot();
     }
 }

@@ -7,6 +7,8 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import vlsi.parity.RedstoneWorkspaceScript.RedstoneWorkspace;
 import vlsi.parity.ComponentTickScript.ComponentTick;
+import vlsi.parity.CellBoardScript.CellBoard;
+import vlsi.parity.CellColumnsScript.CellColumns;
 import vlsi.parity.BoardGeometryScript.BoardGeometry;
 import vlsi.parity.CellElectricalScript.CellElectrical;
 import vlsi.parity.PowerBeforeWireScript.PowerBeforeWire;
@@ -93,6 +95,27 @@ public final class ComponentTickParity {
             throw new AssertionError("topology replacement did not establish independent phase columns");
     }
 
+    private static void validateBoardColumnOwnership() {
+        var board = new CellBoard();
+        int[] state = {23,0,0,0,0,0,0,0, 279,0,0,0,0,0,0,0};
+        if (!board.Initialize(4, new int[] {0, 1}, state)) throw new AssertionError("board initialization");
+        var columns = board.Columns();
+        if (board.ReplaceColumns(new CellColumns(1)) || board.Columns() != columns)
+            throw new AssertionError("column replacement changed geometry shape");
+        int[] invalid = state.clone();
+        invalid[0] = 4;
+        invalid[1] = 5;
+        invalid[15] = 64;
+        if (columns.Import(invalid) || !Arrays.equals(columns.Snapshot(), state))
+            throw new AssertionError("invalid import partially changed owned columns");
+        int[] detached = columns.Snapshot();
+        detached[0] = 3;
+        if (columns.Snapshot()[0] != 23) throw new AssertionError("column snapshot aliases board");
+        var indices = board.SnapshotIndices();
+        indices[0] = 2;
+        if (board.Index(0) != 0) throw new AssertionError("geometry snapshot aliases board");
+    }
+
     private static void validateSynchronousStaging() {
         // Observer rank zero sees a lamp whose reader result is staged later
         // in rank order, fed by the source at rank two.
@@ -134,6 +157,7 @@ public final class ComponentTickParity {
 
     public static void main(String[] args) throws Exception {
         validateWorkspaceOwnership();
+        validateBoardColumnOwnership();
         validateSynchronousStaging();
         ByteBuffer data = ByteBuffer.wrap(Files.readAllBytes(Path.of(args[0]))).order(ByteOrder.LITTLE_ENDIAN);
         if (data.getInt() != 0x4b495456 || data.getInt() != 1) throw new IllegalArgumentException("unexpected tick fixture");

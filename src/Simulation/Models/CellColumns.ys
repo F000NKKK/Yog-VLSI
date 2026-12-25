@@ -3,71 +3,77 @@
 // The workspace is the only owner of these ECS columns. Neither arrays nor
 // column references cross the service boundary.
 public sealed class CellColumns {
-    public i32[] Codes;
-    public i32[] Powers;
-    public i32[] Strong;
-    public i32[] Weak;
-    public i32[] Timers;
-    public i32[] Ports;
-    public i32[] Watched;
-    public i32[] Points;
+    public readonly i32[] Codes;
+    public readonly i32[] Powers;
+    public readonly i32[] Strong;
+    public readonly i32[] Weak;
+    public readonly i32[] Timers;
+    public readonly i32[] Ports;
+    public readonly i32[] Watched;
+    public readonly i32[] Points;
 
     public CellColumns(i32 count) {
-        this.Codes = new i32[count];
-        this.Powers = new i32[count];
-        this.Strong = new i32[count];
-        this.Weak = new i32[count];
-        this.Timers = new i32[count];
-        this.Ports = new i32[count];
-        this.Watched = new i32[count];
-        this.Points = new i32[count];
+        Codes = new i32[count];
+        Powers = new i32[count];
+        Strong = new i32[count];
+        Weak = new i32[count];
+        Timers = new i32[count];
+        Ports = new i32[count];
+        Watched = new i32[count];
+        Points = new i32[count];
     }
-    public i32 Count => this.Codes.Length;
-    public readonly i32 Code(i32 rank) => this.Codes[rank];
-    public readonly CellState At(i32 rank) => new CellState(this.Codes[rank], this.Powers[rank], this.Strong[rank],
-        this.Weak[rank], this.Timers[rank], this.Ports[rank], this.Watched[rank], this.Points[rank]);
+    public i32 Count => Codes.Length;
+    public readonly i32 Code(i32 rank) => Codes[rank];
+    public readonly CellState At(i32 rank) => new CellState(Codes[rank], Powers[rank], Strong[rank],
+        Weak[rank], Timers[rank], Ports[rank], Watched[rank], Points[rank]);
 
     public void Set(i32 rank, in CellState state) {
-        this.Codes[rank] = state.Code;
-        this.Powers[rank] = state.Power;
-        this.Strong[rank] = state.Strong;
-        this.Weak[rank] = state.Weak;
-        this.Timers[rank] = state.Timer;
-        this.Ports[rank] = state.Port;
-        this.Watched[rank] = state.Watched;
-        this.Points[rank] = state.Points;
+        Codes[rank] = state.Code;
+        Powers[rank] = state.Power;
+        Strong[rank] = state.Strong;
+        Weak[rank] = state.Weak;
+        Timers[rank] = state.Timer;
+        Ports[rank] = state.Port;
+        Watched[rank] = state.Watched;
+        Points[rank] = state.Points;
     }
 
     public void Copy(i32 rank, in CellColumns source, i32 from) {
-        this.Codes[rank] = source.Codes[from];
-        this.Powers[rank] = source.Powers[from];
-        this.Strong[rank] = source.Strong[from];
-        this.Weak[rank] = source.Weak[from];
-        this.Timers[rank] = source.Timers[from];
-        this.Ports[rank] = source.Ports[from];
-        this.Watched[rank] = source.Watched[from];
-        this.Points[rank] = source.Points[from];
+        Codes[rank] = source.Codes[from];
+        Powers[rank] = source.Powers[from];
+        Strong[rank] = source.Strong[from];
+        Weak[rank] = source.Weak[from];
+        Timers[rank] = source.Timers[from];
+        Ports[rank] = source.Ports[from];
+        Watched[rank] = source.Watched[from];
+        Points[rank] = source.Points[from];
     }
 
     public readonly void WriteState(ref i32[] frame, i32 offset) {
-        for (let mut rank = 0; rank < this.Count; rank += 1) {
+        for (let mut rank = 0; rank < Count; rank += 1) {
             let at = offset + rank * 8;
-            frame[at] = this.Codes[rank];
-            frame[at + 1] = this.Powers[rank];
-            frame[at + 2] = this.Strong[rank];
-            frame[at + 3] = this.Weak[rank];
-            frame[at + 4] = this.Timers[rank];
-            frame[at + 5] = this.Ports[rank];
-            frame[at + 6] = this.Watched[rank];
-            frame[at + 7] = this.Points[rank];
+            frame[at] = Codes[rank];
+            frame[at + 1] = Powers[rank];
+            frame[at + 2] = Strong[rank];
+            frame[at + 3] = Weak[rank];
+            frame[at + 4] = Timers[rank];
+            frame[at + 5] = Ports[rank];
+            frame[at + 6] = Watched[rank];
+            frame[at + 7] = Points[rank];
         }
     }
 
     // Only the detached native/test transport is packed; movement itself
     // uses typed changes and dense columns, not a frame of untyped integers.
     public bool Import(in i32[] state) {
-        if (state.Length != this.Count * 8) { return false; }
-        for (let mut i = 0; i < this.Count; i += 1) {
+        if (!IsValidState(in state)) { return false; }
+        ReadState(in state);
+        return true;
+    }
+
+    private readonly bool IsValidState(in i32[] state) {
+        if (state.Length != Count * 8) { return false; }
+        for (let mut i = 0; i < Count; i += 1) {
             let at = i * 8;
             let code = state[at];
             if (code <= 0 || BlockCode.Kind(code) == BlockCode.Air || BlockCode.Kind(code) > BlockCode.Bus
@@ -75,17 +81,26 @@ public sealed class CellColumns {
                 || state[at + 3] < 0 || state[at + 3] > 15 || state[at + 4] < 0 || state[at + 4] > 255
                 || state[at + 5] < 0 || state[at + 5] > 15 || state[at + 7] < 0 || state[at + 7] > 63) { return false; }
         }
-        for (let mut i = 0; i < this.Count; i += 1) {
-            let at = i * 8;
-            this.Codes[i] = state[at];
-            this.Powers[i] = state[at + 1];
-            this.Strong[i] = state[at + 2];
-            this.Weak[i] = state[at + 3];
-            this.Timers[i] = state[at + 4];
-            this.Ports[i] = state[at + 5];
-            this.Watched[i] = state[at + 6];
-            this.Points[i] = state[at + 7];
-        }
         return true;
+    }
+
+    private void ReadState(in i32[] state) {
+        for (let mut i = 0; i < Count; i += 1) {
+            let at = i * 8;
+            Codes[i] = state[at];
+            Powers[i] = state[at + 1];
+            Strong[i] = state[at + 2];
+            Weak[i] = state[at + 3];
+            Timers[i] = state[at + 4];
+            Ports[i] = state[at + 5];
+            Watched[i] = state[at + 6];
+            Points[i] = state[at + 7];
+        }
+    }
+
+    public readonly i32[] Snapshot() {
+        let mut state = new i32[Count * 8];
+        WriteState(ref state, 0);
+        return state;
     }
 }

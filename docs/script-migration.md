@@ -1586,3 +1586,14 @@ methods. No per-cell object, reference adapter, collection or new builder is
 introduced, and the public simulation interfaces and synchronous full-column
 publication remain unchanged. The JVM fixture checks rejected shape and
 inventory frames preserve the previous staged state.
+
+The board now owns geometry and column replacement behind read-only
+properties; the only explicit replacement checks the established rank count.
+The dense columns retain fixed array references while ECS passes can update
+their elements directly. Import validation and copying are separate,
+commit count validation precedes the merge, and detached snapshots and
+ranked-cell encoding belong to their data owners. The workspace still controls
+the protocol headers and clock. Redundant explicit receivers were removed.
+Accessor-specific `private set` is not yet accepted by the current language;
+private backing fields with read-only properties enforce the replacement
+boundary in the meantime.
