@@ -90,23 +90,26 @@ impl Clip<'_> {
             return;
         }
         let width = |t: &str| self.d2.text_width(t) * scale;
-        let (mut start, mut x) = (0, x);
-        let chars: Vec<(usize, char)> = text.char_indices().collect();
-        let byte = |k: usize| chars.get(k).map_or(text.len(), |(i, _)| *i);
-        // Drop what's left of the box.
-        while x < self.x0 - SLACK && start < chars.len() {
-            let (i, c) = chars[start];
-            x += width(&text[i..i + c.len_utf8()]);
-            start += 1;
+        let mut x = x;
+        let mut visible = text;
+        // Walk UTF-8 boundaries in the existing string. A fully visible
+        // label needs just one width query and no character-index buffer.
+        while x < self.x0 - SLACK {
+            let Some(ch) = visible.chars().next() else {
+                break;
+            };
+            let bytes = ch.len_utf8();
+            x += width(&visible[..bytes]);
+            visible = &visible[bytes..];
         }
-        let from = byte(start);
-        // And what's right of it.
-        let mut end = chars.len();
-        while end > start && x + width(&text[from..byte(end)]) > self.x1 + SLACK {
-            end -= 1;
+        while !visible.is_empty() && x + width(visible) > self.x1 + SLACK {
+            let Some((end, _)) = visible.char_indices().next_back() else {
+                break;
+            };
+            visible = &visible[..end];
         }
-        if end > start {
-            self.d2.text(&text[from..byte(end)], x, y, scale, color);
+        if !visible.is_empty() {
+            self.d2.text(visible, x, y, scale, color);
         }
     }
 
@@ -349,3 +352,7 @@ mod zoom_layout_tests;
 #[cfg(test)]
 #[path = "../../Alu/Tests/wire_curve_tests.rs"]
 mod wire_curve_tests;
+
+#[cfg(test)]
+#[path = "../../Alu/Tests/text_clip_tests.rs"]
+mod text_clip_tests;
