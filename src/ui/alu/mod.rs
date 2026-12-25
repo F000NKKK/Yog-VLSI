@@ -31,6 +31,7 @@ mod flow_depth_tests;
 mod flow_positions;
 mod input;
 mod layout;
+mod placement_lookup;
 #[cfg(test)]
 mod tests;
 mod view_state;

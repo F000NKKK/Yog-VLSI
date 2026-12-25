@@ -1,8 +1,17 @@
 // The board protocol addresses chip slots with u8. Preserve the first
 // occurrence, including malformed snapshots with repeated chip slots.
+// An explicit domain size also supports disjoint panel/chip/bus keys.
 public sealed class GraphChipIndex {
     public const i32 SlotCount = 256;
-    private i32[] _positions = new i32[256];
+    private i32[] _positions;
+
+    public GraphChipIndex() {
+        _positions = new i32[256];
+    }
+
+    public GraphChipIndex(i32 slots) {
+        _positions = new i32[slots];
+    }
 
     public void Include(i32 slot, i32 position) {
         if (_positions[slot] == 0) {

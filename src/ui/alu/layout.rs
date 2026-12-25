@@ -8,6 +8,7 @@ use yog_script_native::{
 };
 
 use super::flow::{flow_depths, flow_layout};
+use super::placement_lookup::PlacementLookup;
 use super::{
     BUS_W, CHIP_LABEL_INSET, CHIP_W, Camera, EDGE, Edits, GAP, GRIP, HEAD, LABEL_INSET, PANEL_PAD,
     PIN_NAME_CUT, REACH, ROW, SIDE_GAP, SIDE_MIN_W, TEXT, TEXT_DIM, TITLE_CUT,
@@ -120,7 +121,7 @@ impl Layout {
 }
 
 /// Disjoint keys for the exact board protocol node variants.
-fn node_key(node: Node) -> i32 {
+pub(super) fn node_key(node: Node) -> i32 {
     match node {
         Node::In => 0,
         Node::Out => 1,
@@ -143,6 +144,7 @@ pub(super) fn layout(
     let mut l = Layouter {
         view,
         edits,
+        placements: PlacementLookup::new(view, edits),
         cam,
         width_of,
         out: Layout {
@@ -211,6 +213,7 @@ pub(super) fn chip_height(chip: &ChipView) -> f32 {
 struct Layouter<'a> {
     view: &'a BoardView,
     edits: &'a Edits,
+    placements: PlacementLookup<'a>,
     cam: Camera,
     width_of: &'a dyn Fn(&str) -> f32,
     out: Layout,
@@ -219,13 +222,7 @@ struct Layouter<'a> {
 impl Layouter<'_> {
     /// Where the player put `node`: moved here, else as the server has it.
     fn placed(&self, node: Node) -> Option<(f32, f32)> {
-        self.edits.moved.get(&node).copied().or_else(|| {
-            self.view
-                .layout
-                .iter()
-                .find(|(n, _)| *n == node)
-                .map(|(_, p)| *p)
-        })
+        self.placements.position(node)
     }
 
     /// `s` cut to `room` wide, with an ellipsis if it had to be.
