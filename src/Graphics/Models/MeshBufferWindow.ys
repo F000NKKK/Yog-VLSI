@@ -18,5 +18,6 @@ public sealed class MeshBufferWindow {
     public i32 SecondLength => Count - FirstLength;
 
     public i32 this[i32 offset] {
-        get => (_first + offset) % Capacity; }
+        get => (_first + offset) % Capacity;
+    }
 }

@@ -1,4 +1,4 @@
-use super::{EDITOR_Y, faces, interior, positions, room};
+use super::{faces, interior, positions, room, EDITOR_Y};
 use std::collections::BTreeSet;
 use yog_api::BlockPos;
 

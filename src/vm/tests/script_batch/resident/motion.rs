@@ -215,34 +215,26 @@ fn mode_and_epoch(transport: &LocalTransport) {
         Owner::open_motion_for(transport.clone(), native.clone(), "motion-mode".into()).unwrap();
     let mut static_owner =
         Owner::open_for(transport.clone(), board(), "static-mode".into()).unwrap();
-    assert!(
-        transport
-            .borrow_mut()
-            .advance(&dynamic.session.advance(vec![0, 15], 1))
-            .unwrap()
-            .is_empty()
-    );
-    assert!(
-        transport
-            .borrow_mut()
-            .snapshot(&dynamic.session.request())
-            .unwrap()
-            .is_empty()
-    );
-    assert!(
-        transport
-            .borrow_mut()
-            .advance_motion(&static_owner.session.advance(vec![0, 15], 1))
-            .unwrap()
-            .is_empty()
-    );
-    assert!(
-        transport
-            .borrow_mut()
-            .snapshot_motion(&static_owner.session.request())
-            .unwrap()
-            .is_empty()
-    );
+    assert!(transport
+        .borrow_mut()
+        .advance(&dynamic.session.advance(vec![0, 15], 1))
+        .unwrap()
+        .is_empty());
+    assert!(transport
+        .borrow_mut()
+        .snapshot(&dynamic.session.request())
+        .unwrap()
+        .is_empty());
+    assert!(transport
+        .borrow_mut()
+        .advance_motion(&static_owner.session.advance(vec![0, 15], 1))
+        .unwrap()
+        .is_empty());
+    assert!(transport
+        .borrow_mut()
+        .snapshot_motion(&static_owner.session.request())
+        .unwrap()
+        .is_empty());
     assert!(dynamic.checkpoint());
     assert!(static_owner.checkpoint());
     let stale = dynamic.session.clone();
@@ -251,13 +243,11 @@ fn mode_and_epoch(transport: &LocalTransport) {
         native_advance(&mut native, &[0, 15], 2)
     );
     transport.borrow_mut().reload();
-    assert!(
-        transport
-            .borrow_mut()
-            .snapshot_motion(&stale.request())
-            .unwrap()
-            .is_empty()
-    );
+    assert!(transport
+        .borrow_mut()
+        .snapshot_motion(&stale.request())
+        .unwrap()
+        .is_empty());
     assert_eq!(
         dynamic.advance(&[0, 0], 1),
         native_advance(&mut native, &[0, 0], 1)

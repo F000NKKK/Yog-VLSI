@@ -27,7 +27,9 @@ public sealed class RasterTriangle {
 
     public readonly void Draw(ref u8[] pixels, ref f32[] depth, i32 width, i32 height, in u8[] color) {
         let area = Area;
-        if (Math.Abs(area) < MinimumArea) { return; }
+        if (Math.Abs(area) < MinimumArea) {
+            return;
+        }
         let left = LowerBound(_ax, _bx, _cx);
         let right = UpperBound(_ax, _bx, _cx, width);
         let top = LowerBound(_ay, _by, _cy);

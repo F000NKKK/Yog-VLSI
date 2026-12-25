@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use super::flow::{flow_depths, flow_layout};
 use super::{
-    BUS_W, CHIP_LABEL_INSET, CHIP_W, Camera, EDGE, Edits, GAP, GRIP, HEAD, LABEL_INSET,
+    Camera, Edits, BUS_W, CHIP_LABEL_INSET, CHIP_W, EDGE, GAP, GRIP, HEAD, LABEL_INSET,
     MAX_PITCH_GAPS, PANEL_PAD, PIN_NAME_CUT, REACH, ROW, SIDE_GAP, SIDE_MIN_W, TEXT, TEXT_DIM,
     TITLE_CUT,
 };

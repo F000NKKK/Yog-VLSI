@@ -1,7 +1,16 @@
 public sealed class DisplayViewModel {
-    public string Size { get; set; } = "";
-    public string Channel { get; set; } = "";
-    public bool Ready { get; set; } = false;
+    public string Size {
+        get;
+        set;
+    } = "";
+    public string Channel {
+        get;
+        set;
+    } = "";
+    public bool Ready {
+        get;
+        set;
+    } = false;
 
     private i32 _originalSize = 1;
     private i32 _maxSize = 1;

@@ -6,7 +6,7 @@ using System.Collections.Concurrent;
 public readonly sealed class ResidentSessions {
     private readonly string _epoch;
     private readonly ConcurrentDictionary<string, Shared<ResidentLease>> _owners =
-        new ConcurrentDictionary<string, Shared<ResidentLease>>();
+    new ConcurrentDictionary<string, Shared<ResidentLease>>();
 
     public ResidentSessions(string epoch) {
         _epoch = epoch;
@@ -69,12 +69,14 @@ public readonly sealed class ResidentSessions {
     // under only that lease's own lock. Lookups never wait for simulation.
     private readonly Shared<ResidentLease>? Find(string owner, string token) {
         let lease = _owners.TryGetValue(owner);
-        if (lease == null || lease.Value.Token != token) { return null; }
+        if (lease == null || lease.Value.Token != token) {
+            return null;
+        }
         return lease.Clone();
     }
 
     private readonly Shared<ResidentLease>? FindCurrent(string owner, string token, string epoch) =>
-        epoch == _epoch ? Find(owner, token) : null;
+    epoch == _epoch ? Find(owner, token) : null;
 
     public readonly i32[] Advance(string owner, string token, string epoch, in i32[] updates, i32 budget) {
         let lease = FindCurrent(owner, token, epoch);
@@ -126,7 +128,9 @@ public readonly sealed class ResidentSessions {
     // remove it. A retained old handle cannot execute or close a new lease.
     public readonly bool Close(string owner, string token) {
         let lease = Find(owner, token);
-        if (lease == null || !lease.Value.Close()) { return false; }
+        if (lease == null || !lease.Value.Close()) {
+            return false;
+        }
         let removed = _owners.TryRemove(owner);
         return removed != null && Shared.Same(removed, lease);
     }

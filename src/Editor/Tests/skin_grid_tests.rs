@@ -1,4 +1,4 @@
-use super::{Material, SkinTarget, paint};
+use super::{paint, Material, SkinTarget};
 use crate::editor::{faces, positions, room};
 use yog_api::BlockPos;
 use yog_script_native::{YsEditorRegion, YsEditorSkinGrid};
@@ -95,12 +95,10 @@ fn partial_face_without_a_grid_coordinate_has_no_lanterns() {
         reference(&mut original, face, positions(interior).0);
         paint(&mut generated, grid.ys_ForFace(face));
         assert_eq!(generated.0, original.0);
-        assert!(
-            generated
-                .0
-                .iter()
-                .all(|op| !matches!(op, Operation::Lantern(_)))
-        );
+        assert!(generated
+            .0
+            .iter()
+            .all(|op| !matches!(op, Operation::Lantern(_))));
         writes += generated.0.len();
     }
     assert_eq!(writes, 5);

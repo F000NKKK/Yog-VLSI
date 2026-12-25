@@ -38,7 +38,7 @@ public sealed class RegisterWrite {
     }
 
     private bool IsSigned => _address == VertexData || _address == SpinYaw
-        || _address == SpinPitch || _address == SpinRoll;
+    || _address == SpinPitch || _address == SpinRoll;
 
     private i32 ByteValue => IsSigned && _data >= 128 ? 65280 + _data : _data;
 

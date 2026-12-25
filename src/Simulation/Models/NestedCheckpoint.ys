@@ -11,15 +11,23 @@ public sealed class NestedCheckpoint {
     }
 
     public bool Complete => _valid && _position == _words.Count;
-    public void Rewind() { _position = 0; _valid = true; }
-    public void Write(i32 word) { _words.Add(word); }
+    public void Rewind() {
+        _position = 0;
+        _valid = true;
+    }
+    public void Write(i32 word) {
+        _words.Add(word);
+    }
     public void WriteArray(in i32[] words) {
         Write(words.Length);
         _words.AddRange(in words);
     }
 
     public i32 Read() {
-        if (_position == _words.Count) { _valid = false; return 0; }
+        if (_position == _words.Count) {
+            _valid = false;
+            return 0;
+        }
         let word = _words[_position];
         _position += 1;
         return word;

@@ -5,23 +5,31 @@ using Yog.Native;
 public class Display {
     private readonly DisplayViewModel _model;
 
-    public Display(DisplayViewModel model) { _model = move model; }
+    public Display(DisplayViewModel model) {
+        _model = move model;
+    }
 
     public void Done() {
-        if (!_model.Ready) { return; }
+        if (!_model.Ready) {
+            return;
+        }
         if (Submit(_model.EffectiveSize, _model.First)) {
             _model.Ready = false;
         }
     }
 
     public void SizeSubmitted(string text) {
-        if (!_model.Ready) { return; }
+        if (!_model.Ready) {
+            return;
+        }
         _model.Size = text;
         Done();
     }
 
     public void ChannelSubmitted(string text) {
-        if (!_model.Ready) { return; }
+        if (!_model.Ready) {
+            return;
+        }
         _model.Channel = text;
         Done();
     }

@@ -7,7 +7,9 @@ public sealed class TableInputMask {
 
     public bool TryRead(in u8[] levels) {
         _value = 0;
-        if (levels.Length > MaximumInputs) { return false; }
+        if (levels.Length > MaximumInputs) {
+            return false;
+        }
         let mut mask = 0;
         let mut bit = 1;
         foreach (let level in levels) {

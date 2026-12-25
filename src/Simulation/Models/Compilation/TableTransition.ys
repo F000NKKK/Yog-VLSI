@@ -15,7 +15,7 @@ public sealed class TableTransition {
     public i32 Progress => _progress;
 
     public void Advance(i32 mask, i32 movingMask, i32 stateMask,
-            i32 total, i32 done, i32 budget, bool touched) {
+        i32 total, i32 done, i32 budget, bool touched) {
         _steps = 0;
         _progress = done;
         if (movingMask >= 0 && movingMask != mask) {

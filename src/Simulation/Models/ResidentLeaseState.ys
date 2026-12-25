@@ -12,7 +12,9 @@ public sealed class ResidentLeaseState {
     public bool Closed => _closed;
 
     public bool Close() {
-        if (_closed) { return false; }
+        if (_closed) {
+            return false;
+        }
         _closed = true;
         _workspace.Invalidate();
         return true;

@@ -2,11 +2,11 @@
 // First/second follow the original world-axis order.
 public record EditorGridFace(EditorRegion Face, EditorGridAxis First, EditorGridAxis Second) {
     public readonly EditorRegion FirstLine(i32 index) =>
-        Face.Slice(First.Axis, First.At(index));
+    Face.Slice(First.Axis, First.At(index));
 
     public readonly EditorRegion SecondLine(i32 index) =>
-        Face.Slice(Second.Axis, Second.At(index));
+    Face.Slice(Second.Axis, Second.At(index));
 
     public readonly EditorRegion Crossing(i32 first, i32 second) =>
-        Face.Slice(First.Axis, First.At(first)).Slice(Second.Axis, Second.At(second));
+    Face.Slice(First.Axis, First.At(first)).Slice(Second.Axis, Second.At(second));
 }

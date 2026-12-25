@@ -41,7 +41,9 @@ public sealed class RasterSegment {
             if (x >= 0 && x < width && y >= 0 && y < height) {
                 Paint(ref pixels, (y * width + x) * 4, in color);
             }
-            if (x == _toX && y == _toY) { break; }
+            if (x == _toX && y == _toY) {
+                break;
+            }
             let doubled = 2 * error;
             if (doubled >= dy) {
                 error += dy;

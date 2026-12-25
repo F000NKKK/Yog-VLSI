@@ -1,6 +1,6 @@
 //! What the screen gets and sends.
 
-use super::{AluId, Node, Pin, REQUEST_CHANNEL, Wire};
+use super::{AluId, Node, Pin, Wire, REQUEST_CHANNEL};
 use crate::content::Tier;
 use crate::vm::PortMode;
 use yog_api::Schema;

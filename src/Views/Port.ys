@@ -5,10 +5,14 @@ using Yog.Native;
 public class Port {
     private readonly PortViewModel _model;
 
-    public Port(PortViewModel model) { _model = move model; }
+    public Port(PortViewModel model) {
+        _model = move model;
+    }
 
     public void Done() {
-        if (!_model.Ready) { return; }
+        if (!_model.Ready) {
+            return;
+        }
         // Native owns the target and packet validation. Only edited fields
         // cross the generated VM boundary, never world identity or position.
         if (Submit(_model.Label, (i32)_model.Mode, _model.ChipPort ? "" : _model.Channel)) {

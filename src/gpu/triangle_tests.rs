@@ -1,4 +1,4 @@
-use super::{Raster, rgba};
+use super::{rgba, Raster};
 
 fn reference_triangle(raster: &mut Raster, p: [[f32; 3]; 3], c: [u8; 4]) {
     let edge = |a: [f32; 3], b: [f32; 3], x: f32, y: f32| {
@@ -44,13 +44,11 @@ fn reference_triangle(raster: &mut Raster, p: [[f32; 3]; 3], c: [u8; 4]) {
 
 fn assert_same(actual: &Raster, expected: &Raster) {
     assert_eq!(actual.px, expected.px);
-    assert!(
-        actual
-            .depth
-            .iter()
-            .zip(&expected.depth)
-            .all(|(a, b)| a.to_bits() == b.to_bits())
-    );
+    assert!(actual
+        .depth
+        .iter()
+        .zip(&expected.depth)
+        .all(|(a, b)| a.to_bits() == b.to_bits()));
 }
 
 #[test]
@@ -182,7 +180,7 @@ fn compare_triangle_kernel_to_original_rust() {
 #[test]
 #[ignore = "local complete mesh frame timing, not a CI assertion"]
 fn compare_complete_face_frames() {
-    use super::{Draw, Op, mode, render};
+    use super::{mode, render, Draw, Op};
     use std::{
         hash::{DefaultHasher, Hash, Hasher},
         hint::black_box,

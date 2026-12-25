@@ -297,7 +297,11 @@ impl RedstoneVM {
             return 0;
         }
         let cell = self.cell(x, y, z);
-        if cell.is_output_port() { cell.power } else { 0 }
+        if cell.is_output_port() {
+            cell.power
+        } else {
+            0
+        }
     }
 
     /// `(x, z, power)` of every output/bidirectional port on layer `y`.

@@ -1,11 +1,11 @@
 [mod]
-id          = "yog-vlsi"
-name        = "@res:Strings.mod_name"
-version     = "0.3.0"
+id = "yog-vlsi"
+name = "@res:Strings.mod_name"
+version = "0.3.0"
 description = "@res:Strings.mod_description"
-authors     = ["F000NK", "Yog Team"]
-license     = "AGPL-3.0-only"
-edition     = "2024"
+authors = ["F000NK", "Yog Team"]
+license = "AGPL-3.0-only"
+edition = "2024"
 
 [network]
 # The boards' screens ask the server for what to show and send it edits.
@@ -42,11 +42,11 @@ target = "jvm"
 "src/Simulation/Models/Compilation/TableTransition.ys" = "rust"
 
 [dependencies]
-base64     = "0.22"
+base64 = "0.22"
 miniz_oxide = "0.8"
-uuid       = { version = "1", features = ["v4"] }
-yog-api    = "0.110.0"
-yog-kit    = "0.21.0"
+uuid = { version = "1", features = ["v4"] }
+yog-api = "0.110.0"
+yog-kit = "0.21.0"
 
 [dependencies.exports]
 yog-pipes = "0.15.0"
