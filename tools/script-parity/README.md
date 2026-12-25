@@ -400,13 +400,19 @@ native.
 
 The internal typed provider exposes open, advance, snapshot and close
 operations through the existing Yog service bus. It holds one explicitly
-owned workspace per owner ID in the script provider generation, protected
-by a lock; no simulation runs outside the lease. A lease is identified
+owned workspace per owner ID in the script provider generation. An existing
+`ConcurrentDictionary<string, Shared<ResidentLease>>` publishes each lease
+with atomic TryAdd. Each lease owns its own workspace lock; lookup never
+waits on another owner's simulation and separate owners may run in parallel.
+A lease is identified
 by a fresh owner-issued token and the returned provider epoch. Advance and
 snapshot require both. Close uses the token minted before open so an
 owner can clean up even if the successful open acknowledgement is lost.
-Closing an old lease cannot close a newer one. A new script classloader
-generation has a separate registry and epoch.
+Closing an old lease cannot close a newer one. The terminal transition
+under the lease lock elects exactly one remover; TryAdd cannot replace its
+entry before removal. A previously retained handle checks the closed state
+under the same lock, so it cannot change the new lease. A new script
+classloader generation has a separate registry and epoch.
 
 The test-only Rust owner uses the actual `call_export` request schemas,
 but its local transport sends those same bytes to the real generated
@@ -433,8 +439,19 @@ matching local Loader compiler, run the typed lifecycle proof:
 bash tools/script-parity/run-resident-service-local.sh /tmp/vlsi-resident-evidence
 ```
 
-This checks local request/reply serialization and lifecycle behavior; it
-does not measure JNI or claim an in-game service integration.
+The concurrency regression uses the actual generated lock, waits for an
+alpha request or close to queue, and requires beta to finish before alpha
+is released. It then verifies a queued old request cannot revive a closed
+lease after reopening, and checks 64 eight-way opens and 128 eight-way
+closes each have exactly one winner. The pipe tests cover local
+request/reply serialization and lifecycle behavior; they do not measure
+JNI or claim an in-game service integration.
+
+The separate `ResidentConcurrencyBench.java` fixture uses actual generated
+resident requests for 3- and 256-cell boards. Compile it into each variant's
+class directory and run with JDK 21, ideally pinned to the same two CPUs.
+Every measured sample verifies the final checkpoint against sequential
+workspace execution. Setup and board construction are excluded.
 
 ## Analog cable runs inside the dynamic workspace
 

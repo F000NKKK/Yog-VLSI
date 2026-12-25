@@ -1594,6 +1594,49 @@ their elements directly. Import validation and copying are separate,
 commit count validation precedes the merge, and detached snapshots and
 ranked-cell encoding belong to their data owners. The workspace still controls
 the protocol headers and clock. Redundant explicit receivers were removed.
-Accessor-specific `private set` is not yet accepted by the current language;
-private backing fields with read-only properties enforce the replacement
-boundary in the meantime.
+The published SDK does not yet accept accessor-specific `private set`.
+The newer source SDK supports some scalar setters; backing fields with
+read-only properties keep this mod compatible until its SDK is updated.
+
+### Независимые resident leases
+
+`ResidentSessions` отвечает только за регистрацию и проверку owner/token/epoch.
+Общий реестр теперь использует существующий `ConcurrentDictionary`, а
+`ResidentLease` владеет отдельной блокировкой `ResidentLeaseState`.
+Симуляция и снимки разных владельцев не ждут общий mutex; один владелец
+сохраняет последовательное выполнение. Close под блокировкой lease
+атомарно переводит его в закрытое состояние. Только победитель удаляет
+запись; до удаления TryAdd не может заменить её. Ожидающий запрос со
+старым handle получает пустой ответ, даже если этот owner уже открыт
+заново. Не изменены сообщения, ABI, epoch, токены, игровые правила и
+выбор нативного backend по умолчанию.
+
+Проверки реального сгенерированного JVM: блокировка alpha не препятствует
+снимку/шагу beta, закрытие alpha не блокирует beta, запоздалый запрос
+не меняет новый workspace; 64×8 одновременных Open и 128×8 Close дают
+ровно одного победителя. Тот же pipe provider прошёл прежние четыре
+native lifecycle/installed теста, включая 47 динамических leases и
+72 inventory leases. 128 обычных native тестов, 50 ignored. Это локальная
+проверка без запуска Minecraft и без измерения JNI.
+
+Локальный benchmark JDK 21, AMD EPYC 9V45, CPU 3 и 4, четыре независимых
+запуска JVM в порядке old/new/new/old, медиана девяти выборок по 8192 запросов
+на worker; обе реализации скомпилированы тем же исходным Loader.
+Из сгенерированных Java-файлов различаются только ResidentLease,
+ResidentSessions и новый ResidentLeaseState. Каждый measured sample
+сравнивает итоговый checkpoint с последовательным workspace.
+
+| Активные ячейки | Workers | Прежний общий lock, нс/запрос | Новый реестр и lease locks, нс/запрос |
+| ---: | ---: | ---: | ---: |
+| 3 | 1 | 369 / 671 | 371 / 390 |
+| 3 | 2 | 229 / 441 | 242 / 375 |
+| 256 | 1 | 8366 / 8323 | 8605 / 11669 |
+| 256 | 2 | 10963 / 11280 | 4211 / 5942 |
+
+На двух активных 256-ячеечных workspace пропускная способность выросла
+примерно в 1,8–2,7 раза; на одном worker устойчивого ускорения нет,
+маленький тест смешанный. Около 80 B/запрос в обоих вариантах: первоначальная
+реализация с двумя mutex добавляла 24 B, поэтому реестр заменён на уже
+существующий ConcurrentDictionary. Это синтетические typed resident
+requests, не измерение всей VM или игры. Fixture:
+`tools/script-parity/jvm/ResidentConcurrencyBench.java`.

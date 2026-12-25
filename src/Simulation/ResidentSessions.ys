@@ -1,12 +1,12 @@
 
-using System.Threading;
+using System.Collections.Concurrent;
 
 // One registry per script-provider generation, not a process-wide cache.
 // The owner must close its lease; script unload discards this whole registry.
 public readonly sealed class ResidentSessions {
     private readonly string _epoch;
-    private readonly Lock<Dictionary<string, ResidentLease>> _owners =
-    new Lock<Dictionary<string, ResidentLease>>(new Dictionary<string, ResidentLease>());
+    private readonly ConcurrentDictionary<string, Shared<ResidentLease>> _owners =
+        new ConcurrentDictionary<string, Shared<ResidentLease>>();
 
     public ResidentSessions(string epoch) {
         _epoch = epoch;
@@ -61,142 +61,73 @@ public readonly sealed class ResidentSessions {
     }
 
     private readonly string Register(string owner, string token, RedstoneWorkspace workspace) {
-        lock (_owners, ref let owners) {
-            if (owners.ContainsKey(owner)) {
-                return "";
-            }
-            owners.Add(owner, new ResidentLease(token, move workspace));
-            return _epoch;
-        }
+        let lease = new Shared<ResidentLease>(new ResidentLease(token, move workspace));
+        return _owners.TryAdd(owner, move lease) ? _epoch : "";
     }
 
+    // Retain a handle from the existing concurrent registry, then work
+    // under only that lease's own lock. Lookups never wait for simulation.
+    private readonly Shared<ResidentLease>? Find(string owner, string token) {
+        let lease = _owners.TryGetValue(owner);
+        if (lease == null || lease.Value.Token != token) { return null; }
+        return lease.Clone();
+    }
+
+    private readonly Shared<ResidentLease>? FindCurrent(string owner, string token, string epoch) =>
+        epoch == _epoch ? Find(owner, token) : null;
+
     public readonly i32[] Advance(string owner, string token, string epoch, in i32[] updates, i32 budget) {
-        if (epoch != _epoch) {
-            return new i32[0];
-        }
-        lock (_owners, ref let owners) {
-            let mut lease = owners.TryGetValue(owner);
-            if (lease == null || lease.Token != token) {
-                return new i32[0];
-            }
-            return lease.Workspace.Advance(in updates, budget);
-        }
+        let lease = FindCurrent(owner, token, epoch);
+        return lease == null ? new i32[0] : lease.Value.Advance(in updates, budget);
     }
 
     public readonly i32[] Snapshot(string owner, string token, string epoch) {
-        if (epoch != _epoch) {
-            return new i32[0];
-        }
-        lock (_owners, ref let owners) {
-            let mut lease = owners.TryGetValue(owner);
-            if (lease == null || lease.Token != token) {
-                return new i32[0];
-            }
-            return lease.Workspace.Checkpoint();
-        }
+        let lease = FindCurrent(owner, token, epoch);
+        return lease == null ? new i32[0] : lease.Value.Snapshot();
     }
 
     public readonly i32[] AdvanceMotion(string owner, string token, string epoch, in i32[] updates, i32 budget) {
-        if (epoch != _epoch) {
-            return new i32[0];
-        }
-        lock (_owners, ref let owners) {
-            let mut lease = owners.TryGetValue(owner);
-            if (lease == null || lease.Token != token) {
-                return new i32[0];
-            }
-            return lease.Workspace.AdvanceMotion(in updates, budget);
-        }
+        let lease = FindCurrent(owner, token, epoch);
+        return lease == null ? new i32[0] : lease.Value.AdvanceMotion(in updates, budget);
     }
 
     public readonly i32[] SnapshotMotion(string owner, string token, string epoch) {
-        if (epoch != _epoch) {
-            return new i32[0];
-        }
-        lock (_owners, ref let owners) {
-            let mut lease = owners.TryGetValue(owner);
-            if (lease == null || lease.Token != token) {
-                return new i32[0];
-            }
-            return lease.Workspace.CheckpointMotion();
-        }
+        let lease = FindCurrent(owner, token, epoch);
+        return lease == null ? new i32[0] : lease.Value.SnapshotMotion();
     }
 
     public readonly i32[] AdvanceInventory(string owner, string token, string epoch, in i32[] updates, i32 budget) {
-        if (epoch != _epoch) {
-            return new i32[0];
-        }
-        lock (_owners, ref let owners) {
-            let mut lease = owners.TryGetValue(owner);
-            if (lease == null || lease.Token != token) {
-                return new i32[0];
-            }
-            return lease.Workspace.AdvanceInventory(in updates, budget);
-        }
+        let lease = FindCurrent(owner, token, epoch);
+        return lease == null ? new i32[0] : lease.Value.AdvanceInventory(in updates, budget);
     }
 
     public readonly i32[] SnapshotInventory(string owner, string token, string epoch) {
-        if (epoch != _epoch) {
-            return new i32[0];
-        }
-        lock (_owners, ref let owners) {
-            let mut lease = owners.TryGetValue(owner);
-            if (lease == null || lease.Token != token) {
-                return new i32[0];
-            }
-            return lease.Workspace.CheckpointInventory();
-        }
+        let lease = FindCurrent(owner, token, epoch);
+        return lease == null ? new i32[0] : lease.Value.SnapshotInventory();
     }
 
     public readonly i32[] AdvanceNested(string owner, string token, string epoch, in i32[] updates, i32 budget, bool newTick) {
-        if (epoch != _epoch) {
-            return new i32[0];
-        }
-        lock (_owners, ref let owners) {
-            let mut lease = owners.TryGetValue(owner);
-            if (lease == null || lease.Token != token) {
-                return new i32[0];
-            }
-            return lease.Workspace.AdvanceNested(in updates, budget, newTick);
-        }
+        let lease = FindCurrent(owner, token, epoch);
+        return lease == null ? new i32[0] : lease.Value.AdvanceNested(in updates, budget, newTick);
     }
 
     public readonly i32[] SnapshotNested(string owner, string token, string epoch) {
-        if (epoch != _epoch) {
-            return new i32[0];
-        }
-        lock (_owners, ref let owners) {
-            let mut lease = owners.TryGetValue(owner);
-            if (lease == null || lease.Token != token) {
-                return new i32[0];
-            }
-            return lease.Workspace.CheckpointNested();
-        }
+        let lease = FindCurrent(owner, token, epoch);
+        return lease == null ? new i32[0] : lease.Value.SnapshotNested();
     }
 
     public readonly i32[] InspectNested(string owner, string token, string epoch) {
-        if (epoch != _epoch) {
-            return new i32[0];
-        }
-        lock (_owners, ref let owners) {
-            let mut lease = owners.TryGetValue(owner);
-            if (lease == null || lease.Token != token) {
-                return new i32[0];
-            }
-            return lease.Workspace.InspectResidentState();
-        }
+        let lease = FindCurrent(owner, token, epoch);
+        return lease == null ? new i32[0] : lease.Value.InspectNested();
     }
 
-    // Close needs only the nonce known before Open. This also cleans up
-    // an open whose successful response was lost. Stale tokens cannot
-    // close a different lease of the same owner.
+    // Only the winner of the terminal transition may remove this entry.
+    // TryAdd cannot replace it before that removal, and no other path can
+    // remove it. A retained old handle cannot execute or close a new lease.
     public readonly bool Close(string owner, string token) {
-        lock (_owners, ref let owners) {
-            let mut lease = owners.TryGetValue(owner);
-            if (lease == null || lease.Token != token) {
-                return false;
-            }
-            return owners.Remove(owner);
-        }
+        let lease = Find(owner, token);
+        if (lease == null || !lease.Value.Close()) { return false; }
+        let removed = _owners.TryRemove(owner);
+        return removed != null && Shared.Same(removed, lease);
     }
 }

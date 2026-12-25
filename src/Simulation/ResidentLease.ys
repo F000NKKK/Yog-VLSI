@@ -1,10 +1,84 @@
-// One explicit owner lease; replaced only by closing and opening a fresh token.
-public sealed class ResidentLease {
-    public readonly string Token;
-    public RedstoneWorkspace Workspace;
+using System.Threading;
+
+// One explicit owner lease. The registry publishes shared handles; only
+// this lease's lock serializes its workspace and its terminal Close.
+public readonly sealed class ResidentLease {
+    private readonly string _token;
+    private readonly Lock<ResidentLeaseState> _state;
 
     public ResidentLease(string token, RedstoneWorkspace workspace) {
-        Token = token;
-        Workspace = move workspace;
+        _token = token;
+        _state = new Lock<ResidentLeaseState>(new ResidentLeaseState(move workspace));
+    }
+
+    public string Token => _token;
+
+    public readonly bool Close() {
+        lock (_state, ref let state) {
+            return state.Close();
+        }
+    }
+
+    public readonly i32[] Advance(in i32[] updates, i32 budget) {
+        lock (_state, ref let state) {
+            if (state.Closed) { return new i32[0]; }
+            return state.Workspace.Advance(in updates, budget);
+        }
+    }
+
+    public readonly i32[] Snapshot() {
+        lock (_state, ref let state) {
+            if (state.Closed) { return new i32[0]; }
+            return state.Workspace.Checkpoint();
+        }
+    }
+
+    public readonly i32[] AdvanceMotion(in i32[] updates, i32 budget) {
+        lock (_state, ref let state) {
+            if (state.Closed) { return new i32[0]; }
+            return state.Workspace.AdvanceMotion(in updates, budget);
+        }
+    }
+
+    public readonly i32[] SnapshotMotion() {
+        lock (_state, ref let state) {
+            if (state.Closed) { return new i32[0]; }
+            return state.Workspace.CheckpointMotion();
+        }
+    }
+
+    public readonly i32[] AdvanceInventory(in i32[] updates, i32 budget) {
+        lock (_state, ref let state) {
+            if (state.Closed) { return new i32[0]; }
+            return state.Workspace.AdvanceInventory(in updates, budget);
+        }
+    }
+
+    public readonly i32[] SnapshotInventory() {
+        lock (_state, ref let state) {
+            if (state.Closed) { return new i32[0]; }
+            return state.Workspace.CheckpointInventory();
+        }
+    }
+
+    public readonly i32[] AdvanceNested(in i32[] updates, i32 budget, bool newTick) {
+        lock (_state, ref let state) {
+            if (state.Closed) { return new i32[0]; }
+            return state.Workspace.AdvanceNested(in updates, budget, newTick);
+        }
+    }
+
+    public readonly i32[] SnapshotNested() {
+        lock (_state, ref let state) {
+            if (state.Closed) { return new i32[0]; }
+            return state.Workspace.CheckpointNested();
+        }
+    }
+
+    public readonly i32[] InspectNested() {
+        lock (_state, ref let state) {
+            if (state.Closed) { return new i32[0]; }
+            return state.Workspace.InspectResidentState();
+        }
     }
 }

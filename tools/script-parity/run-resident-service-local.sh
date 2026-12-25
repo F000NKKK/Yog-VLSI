@@ -9,7 +9,10 @@ work=$(realpath "${1:?Existing generated JVM evidence directory}")
 test -d "$work/classes"
 test -s "$work/classes/vlsi/parity/ResidentSimulationServiceScript.class"
 "$JAVA_HOME/bin/javac" -encoding UTF-8 -cp "$work/classes:$SLF4J_JAR" \
-    -d "$work/classes" tools/script-parity/jvm/ResidentServiceProcess.java
+    -d "$work/classes" tools/script-parity/jvm/ResidentServiceProcess.java \
+    tools/script-parity/jvm/ResidentConcurrencyParity.java
+"$JAVA_HOME/bin/java" -cp "$work/classes:$SLF4J_JAR" vlsi.parity.ResidentConcurrencyParity \
+    | tee "$work/resident-concurrency.log"
 VLSI_RESIDENT_JAVA="$JAVA_HOME/bin/java" \
 VLSI_RESIDENT_CLASSPATH="$work/classes:$SLF4J_JAR" \
 cargo test --locked --manifest-path obj/Cargo.toml --lib \

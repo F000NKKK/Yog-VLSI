@@ -112,6 +112,10 @@ fn main() {
             include_str!("../../../src/Simulation/RedstoneWorkspace.ys"),
         ),
         (
+            "ResidentLeaseState.ys",
+            include_str!("../../../src/Simulation/Models/ResidentLeaseState.ys"),
+        ),
+        (
             "ResidentLease.ys",
             include_str!("../../../src/Simulation/ResidentLease.ys"),
         ),

@@ -1,0 +1,20 @@
+// Mutable state belongs exclusively to a ResidentLease's lock. A lease
+// can become unusable during a simulation without having been closed.
+public sealed class ResidentLeaseState {
+    private RedstoneWorkspace _workspace;
+    private bool _closed = false;
+
+    public ResidentLeaseState(RedstoneWorkspace workspace) {
+        _workspace = move workspace;
+    }
+
+    public RedstoneWorkspace Workspace => _workspace;
+    public bool Closed => _closed;
+
+    public bool Close() {
+        if (_closed) { return false; }
+        _closed = true;
+        _workspace.Invalidate();
+        return true;
+    }
+}
