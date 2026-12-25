@@ -1,10 +1,10 @@
 //! World adapter for the authored visible skin's ordered grid plan.
 
-use yog_api::yog_ids::{id, ns};
 use yog_api::BlockPos;
+use yog_api::yog_ids::{id, ns};
 use yog_script_native::YsEditorGridFace;
 
-use super::{positions, DIMENSION_ID};
+use super::{DIMENSION_ID, positions};
 
 #[cfg(test)]
 #[path = "Tests/skin_grid_tests.rs"]

@@ -1,4 +1,4 @@
-use super::super::{max_stack, BlockType, Cell, PortMode, RedstoneVM};
+use super::super::{BlockType, Cell, PortMode, RedstoneVM, max_stack};
 
 fn cell_words(cell: &Cell) -> Option<[i32; 8]> {
     let code = i32::try_from(cell.block.code()).ok()?;

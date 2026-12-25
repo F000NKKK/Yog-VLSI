@@ -1,4 +1,4 @@
-use super::{mask_of, YsTableInputMask, YsTableTransition, ON};
+use super::{ON, YsTableInputMask, YsTableTransition, mask_of};
 
 fn original_mask(levels: &[u8]) -> Option<u32> {
     let mut mask = 0;

@@ -1,4 +1,4 @@
-use super::{render, rgba, Op, Raster};
+use super::{Op, Raster, render, rgba};
 
 /// The pre-migration Rust algorithm is retained only as a regression oracle.
 fn reference_line(

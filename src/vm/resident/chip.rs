@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::time::Instant;
 
-use super::super::{RedstoneVM, MAX_POWER};
+use super::super::{MAX_POWER, RedstoneVM};
 use super::batch::SimulationBatch;
 use super::checkpoint::{input_ports, inventory_checkpoint, output_ports};
 use super::inputs::PendingInputs;

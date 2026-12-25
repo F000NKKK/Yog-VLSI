@@ -1,10 +1,10 @@
 //! Root installed-chip dispatch. Fixed stepped trees can opt into a resident
 //! lease; compiled lookup-table circuits retain ChipSim.
 use crate::compile::ChipSim;
-use crate::vm::resident::{
-    supports_installed, transport::ResidentTransport, GameBus, NestedDefinition, ResidentChip,
-};
 use crate::vm::RedstoneVM;
+use crate::vm::resident::{
+    GameBus, NestedDefinition, ResidentChip, supports_installed, transport::ResidentTransport,
+};
 use std::ffi::OsStr;
 use std::time::Instant;
 

@@ -231,7 +231,7 @@ fn reference_cost(
 
 #[test]
 fn streaming_bill_matches_export_and_original_rounding_for_every_material() {
-    use yog_script_native::{ys_Calculate, YsFabricationBill};
+    use yog_script_native::{YsFabricationBill, ys_Calculate};
     assert_eq!(
         Resource::ALL,
         [
@@ -292,7 +292,7 @@ fn streaming_bill_matches_export_and_original_rounding_for_every_material() {
 #[ignore = "local timing; not a CI benchmark"]
 fn benchmark_streaming_billing_model() {
     use std::{hint::black_box, time::Instant};
-    use yog_script_native::{ys_Calculate, YsFabricationBill};
+    use yog_script_native::{YsFabricationBill, ys_Calculate};
     fn median(mut values: [f64; 9]) -> f64 {
         values.sort_by(f64::total_cmp);
         values[4]

@@ -1,4 +1,4 @@
-use super::{cmd, reg, Gpu, Op, BUFFER};
+use super::{BUFFER, Gpu, Op, cmd, reg};
 use std::hint::black_box;
 use yog_script_native::YsMeshBufferWindow;
 

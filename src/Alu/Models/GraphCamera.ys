@@ -20,12 +20,12 @@ public sealed class GraphCamera {
         (local.X - _panX) / _zoom, (local.Y - _panY) / _zoom);
 
     public readonly GraphCameraState Panned(GraphPoint from, GraphPoint at) =>
-        new GraphCameraState(_zoom, _panX + at.X - from.X, _panY + at.Y - from.Y);
+    new GraphCameraState(_zoom, _panX + at.X - from.X, _panY + at.Y - from.Y);
 
     public readonly GraphCameraState Zoomed(f32 factor, GraphPoint at) {
         let scaled = _zoom * factor;
         let zoom = scaled < MinimumZoom ? MinimumZoom
-            : scaled > MaximumZoom ? MaximumZoom : scaled;
+        : scaled > MaximumZoom ? MaximumZoom : scaled;
         let world = ToWorld(at);
         return new GraphCameraState(zoom, at.X - world.X * zoom, at.Y - world.Y * zoom);
     }

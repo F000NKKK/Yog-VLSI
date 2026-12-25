@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use super::super::{BlockType, Cell, NestedAlu, NestedChip, NestedPin, RedstoneVM, FACES};
+use super::super::{BlockType, Cell, FACES, NestedAlu, NestedChip, NestedPin, RedstoneVM};
 
 /// Detached initial topology of a fixed recursive native VM. The same
 /// representation is handed to the JVM, never used in its per-cell steps.

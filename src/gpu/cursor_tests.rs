@@ -1,5 +1,5 @@
 //! Register writes run the old wire protocol and the generated model side by side.
-use super::{reg, Gpu, BUFFER};
+use super::{BUFFER, Gpu, reg};
 use std::hint::black_box;
 
 fn original_set(gpu: &mut Gpu, address: u8, value: u16) {
