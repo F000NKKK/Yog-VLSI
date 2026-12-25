@@ -1,17 +1,10 @@
 //! A compiled circuit table owns snapshots and dense output frames.
 
 use std::collections::HashMap;
-use yog_script_native::YsTableOutputLayout;
+use yog_script_native::{YsTableMove, YsTableOutputLayout};
 
+use super::transition_rows::TransitionRows;
 use crate::vm::RedstoneVM;
-
-/// One transition: where it ends, its steps, the outputs after each.
-pub(super) struct Move {
-    pub(super) next: usize,
-    pub(super) steps: u32,
-    /// Byte offset of the first frame in the table's contiguous trail.
-    pub(super) output_start: usize,
-}
 
 /// A circuit's table.
 pub struct Table {
@@ -23,8 +16,8 @@ pub struct Table {
     pub(super) output_layout: YsTableOutputLayout,
     /// The inputs each state was reached with (as a mask).
     pub(super) inputs: Vec<u32>,
-    /// What applying a mask in a state does: `moves[state][mask]`.
-    pub(super) moves: Vec<Vec<Move>>,
+    /// What applying a mask in a state does, in dense state/mask order.
+    pub(super) moves: TransitionRows,
     /// Each state's fingerprint, to find a running VM's place in it.
     pub(super) fingerprints: HashMap<u64, usize>,
 }
@@ -49,11 +42,15 @@ impl Table {
     }
 
     #[inline]
-    pub(super) fn transition_output(&self, transition: &Move, step: u32, port: usize) -> u8 {
+    pub(super) fn transition_output(&self, transition: &YsTableMove, step: u32, port: usize) -> u8 {
         assert!(
-            step > 0 && step <= transition.steps,
+            step > 0 && step <= transition.ys_Steps() as u32,
             "output step is outside the transition"
         );
-        self.trail[self.output_offset(transition.output_start, step as usize - 1, port)]
+        self.trail[self.output_offset(
+            transition.ys_OutputStart() as usize,
+            step as usize - 1,
+            port,
+        )]
     }
 }

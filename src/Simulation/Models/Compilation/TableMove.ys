@@ -1,0 +1,4 @@
+// Compiled transition: its final state, actual redstone step cost, and
+// the first byte of its traced outputs. State/step bounds come from the
+// existing table compilation policy, while the trail offset stays wide.
+public record TableMove(i32 Next, i32 Steps, i64 OutputStart);

@@ -1,0 +1,6 @@
+// Each compiled state enumerates the same binary masks in numeric order.
+// The Rust owner publishes complete rows and validates the incoming indices.
+public record TableTransitionLayout(i64 MaskCount) {
+    public readonly i64 TransitionCount(i64 states) => states * MaskCount;
+    public readonly i64 Index(i64 state, i64 mask) => state * MaskCount + mask;
+}

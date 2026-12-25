@@ -52,6 +52,8 @@ target = "jvm"
 "src/Graphics/Models/FaceLighting.ys" = "rust"
 "src/Simulation/Models/Compilation/CircuitFingerprint.ys" = "rust"
 "src/Simulation/Models/Compilation/TableInputMask.ys" = "rust"
+"src/Simulation/Models/Compilation/TableMove.ys" = "rust"
+"src/Simulation/Models/Compilation/TableTransitionLayout.ys" = "rust"
 "src/Simulation/Models/Compilation/TableOutputLayout.ys" = "rust"
 "src/Simulation/Models/Compilation/TableTransition.ys" = "rust"
 

@@ -29,11 +29,14 @@ use yog_script_native::{YsTableInputMask, YsTableOutputLayout, YsTableTransition
 use crate::vm::RedstoneVM;
 
 mod table;
-use table::Move;
+mod transition_rows;
 pub use table::Table;
+use transition_rows::TransitionRows;
 
 #[cfg(test)]
 mod output_tests;
+#[cfg(test)]
+mod transition_row_tests;
 #[cfg(test)]
 mod transition_tests;
 
@@ -86,14 +89,14 @@ pub fn analyse(
         trail: Vec::new(),
         output_layout: YsTableOutputLayout::new(outs.len() as i64),
         inputs: vec![0],
-        moves: Vec::new(),
+        moves: TransitionRows::new(combos),
         fingerprints: HashMap::new(),
     };
     append_outputs(&mut t.outputs, vm, outs);
     t.fingerprints.insert(vm.fingerprint(ins), 0);
     let mut s = 0;
     while s < t.snapshots.len() {
-        let mut row = Vec::with_capacity(combos);
+        t.moves.reserve_row();
         for m in 0..combos as u32 {
             let mut v = t.snapshots[s].clone();
             for (i, &(x, y, z)) in ins.iter().enumerate() {
@@ -117,17 +120,12 @@ pub fn analyse(
                     n
                 }
             };
-            row.push(Move {
-                next,
-                steps,
-                output_start,
-            });
+            t.moves.push(next, steps, output_start);
         }
-        t.moves.push(row);
         s += 1;
         // The forecast: the states known so far, each a row of `combos`.
-        let done = t.moves.len() * combos;
-        let total = t.snapshots.len() * combos;
+        let done = t.moves.len();
+        let total = t.moves.transition_count(t.snapshots.len());
         if total > MAX_TRANSITIONS {
             return Err(format!(
                 "over {MAX_TRANSITIONS} transitions ({} states so far × {combos})",
@@ -204,7 +202,7 @@ impl Place {
     fn output(&self, port: usize) -> u8 {
         match self.moving {
             Some((mask, step)) if step > 0 => self.table.transition_output(
-                &self.table.moves[self.state][mask as usize],
+                self.table.moves.get(self.state, mask as usize),
                 step,
                 port,
             ),
@@ -354,7 +352,7 @@ impl ChipSim {
             self.unpack();
             return self.vm.settle(budget);
         };
-        let mv = &p.table.moves[p.state][m as usize];
+        let mv = p.table.moves.get(p.state, m as usize);
         let (moving_mask, done) = p
             .moving
             .map_or((-1, 0), |(mask, steps)| (mask as i32, steps as i32));
@@ -365,7 +363,7 @@ impl ChipSim {
             m as i32,
             moving_mask,
             p.table.inputs[p.state] as i32,
-            mv.steps as i32,
+            mv.ys_Steps(),
             done,
             i32::try_from(budget).unwrap_or(i32::MAX),
             touched,
@@ -376,7 +374,7 @@ impl ChipSim {
                 return self.vm.settle(budget);
             }
             YsTableTransition::k_Complete => {
-                p.state = mv.next;
+                p.state = mv.ys_Next() as usize;
                 p.moving = None;
             }
             YsTableTransition::k_Continue => {

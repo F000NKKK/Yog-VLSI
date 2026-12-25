@@ -27,14 +27,14 @@ fn dense_table_frames_match_every_traced_step_and_state() {
         assert_eq!(
             t.trail.len(),
             t.moves
+                .entries()
                 .iter()
-                .flatten()
-                .map(|m| m.steps as usize * outs.len())
+                .map(|m| m.ys_Steps() as usize * outs.len())
                 .sum::<usize>()
         );
         let mut start = 0;
         let mut saw_partial = false;
-        for (state, row) in t.moves.iter().enumerate() {
+        for (state, row) in t.moves.rows().enumerate() {
             chip.place = Some(Place {
                 table: t.clone(),
                 state,
@@ -49,7 +49,7 @@ fn dense_table_frames_match_every_traced_step_and_state() {
                 assert_eq!(chip.output(x, y, z), chip.output_at(port));
             }
             for (mask, transition) in row.iter().enumerate() {
-                assert_eq!(transition.output_start, start);
+                assert_eq!(transition.ys_OutputStart() as usize, start);
                 let mut reference = t.snapshots[state].clone();
                 reference.set_port_input(1, 1, 1, if mask == 1 { ON } else { 0 });
                 let mut step = 0;
@@ -69,12 +69,12 @@ fn dense_table_frames_match_every_traced_step_and_state() {
                         assert_eq!(chip.output(x, y, z), chip.output_at(port));
                     }
                 });
-                assert_eq!(cost, transition.steps);
+                assert_eq!(cost, transition.ys_Steps() as u32);
                 saw_partial |= cost > 1;
                 start += cost as usize * outs.len();
                 assert_eq!(
                     reference.fingerprint(&ins),
-                    t.snapshots[transition.next].fingerprint(&ins)
+                    t.snapshots[transition.ys_Next() as usize].fingerprint(&ins)
                 );
             }
         }
@@ -127,14 +127,10 @@ fn dense_output_trace_cost() {
             trail: Vec::new(),
             output_layout: YsTableOutputLayout::new(width as i64),
             inputs: Vec::new(),
-            moves: Vec::new(),
+            moves: TransitionRows::new(1),
             fingerprints: HashMap::new(),
         };
-        let transition = Move {
-            next: 0,
-            steps: steps as u32,
-            output_start: 0,
-        };
+        let transition = yog_script_native::YsTableMove::new(0, steps as i32, 0);
         let mut timings = [Vec::new(), Vec::new()];
         let mut capacities = [0usize, 0];
         for round in 0..7 {
