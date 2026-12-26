@@ -362,9 +362,10 @@ mod piston_motion_snapshots;
 
 mod piston_tick_snapshots;
 
+mod inventory_random_state_tests;
 mod inventory_snapshots;
 mod inventory_transfer_tests;
-mod inventory_random_state_tests;
+mod repeater_state_tests;
 
 pub(crate) mod inventory_batch_snapshots;
 

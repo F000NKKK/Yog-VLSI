@@ -1,0 +1,41 @@
+// One redstone repeater's output and scheduled transition.
+// The host resolves neighboring signals and supplies the canonical power level.
+public sealed class RepeaterState {
+    private i32 _power;
+    private i32 _timer;
+
+    public RepeaterState(i32 power, i32 timer) {
+        _power = power;
+        _timer = timer;
+    }
+
+    public i32 Power => _power;
+    public i32 Timer => _timer;
+
+    public void Lock() {
+        _timer = 0;
+    }
+
+    // Delay is normalized to at least one step by the host.
+    public void Advance(bool input, i32 delay, i32 maximumPower) {
+        let on = _power > 0;
+        if (_timer == 0) {
+            if (input == on) {
+                return;
+            }
+            _timer = delay;
+        }
+        _timer = _timer - 1;
+        if (_timer == 0) {
+            if (on && !input) {
+                _power = 0;
+            } else if (!on) {
+                _power = maximumPower;
+                if (!input) {
+                    // A short pulse still lasts at least delay steps.
+                    _timer = delay;
+                }
+            }
+        }
+    }
+}

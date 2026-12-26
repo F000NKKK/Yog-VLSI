@@ -226,30 +226,16 @@ impl RedstoneVM {
                 BlockType::Repeater { .. } | BlockType::Comparator { .. }
             ) && c.emits(d.opposite()).0 > 0
         });
+        let mut state =
+            yog_script_native::YsRepeaterState::new(i32::from(cell.power), i32::from(cell.timer));
         if locked {
-            cell.timer = 0;
-            return cell;
+            state.ys_Lock();
+        } else {
+            let input = self.input_from(i, facing, true) > 0;
+            state.ys_Advance(input, i32::from(delay), i32::from(MAX_POWER));
         }
-        let input = self.input_from(i, facing, true) > 0;
-        let on = cell.power > 0;
-        if cell.timer == 0 {
-            if input == on {
-                return cell;
-            }
-            cell.timer = delay;
-        }
-        cell.timer -= 1;
-        if cell.timer == 0 {
-            if on && !input {
-                cell.power = 0;
-            } else if !on {
-                cell.power = MAX_POWER;
-                if !input {
-                    // A short pulse still comes out `delay` steps long.
-                    cell.timer = delay;
-                }
-            }
-        }
+        cell.power = state.ys_Power() as u8;
+        cell.timer = state.ys_Timer() as u8;
         cell
     }
 }
