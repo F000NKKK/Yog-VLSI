@@ -1,0 +1,9 @@
+// Persisted 64-bit inventory PRNG state; signed storage preserves every bit.
+public record InventoryRandomState(i64 Seed) {
+    public readonly InventoryRandomState Advance() =>
+        new InventoryRandomState(Seed * 6364136223846793005 + 1442695040888963407);
+
+    // The full 31-bit draw; the host reduces it by the actual slot count.
+    // Mask the signed shift to preserve the original unsigned bits.
+    public readonly i64 Draw() => (Seed >> 33) & 2147483647;
+}

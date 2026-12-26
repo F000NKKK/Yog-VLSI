@@ -2577,3 +2577,37 @@ Rust остаётся границей для существующего `Cell` 
 
 Воспроизведение после `yog-script-compiler check`:
 `bash tools/bench/nested-face-levels.sh 3 4`, baseline `65d7282`.
+
+### Native inventory random state
+
+The live Rust VM now advances the persisted inventory random state in
+`InventoryRandomState.ys` and reads its 31-bit draw from the generated
+record. The host still chooses the rank modulo the actual nonempty slot
+count, keeping the unsigned collection index and existing order. An empty
+source does not advance the state; a rejected insert still consumes exactly
+one draw. The JVM inventory system retains the same formula.
+The new scalar record changes neither the saved seed nor the inventory ABI.
+
+Tests exercise 65,541 seed values, all 255 nonempty byte-size slot counts,
+the actual native inventory transfer and previous RNG order. Host checks:
+190 passed, 72 ignored (game/external scenarios). On Rust 1.100 x86-64 -O,
+the exact old and new adapter fragments, compiled against the generated
+native rlib, are merged by rustc into one identical function. This is
+instruction-level equivalence, not a whole-VM speed or FPS measurement.
+Reproduce after `yog-script-compiler check`:
+`bash tools/bench/inventory-random-state.sh` (baseline `11a2887`).
+
+### Состояние генератора случайного выбора инвентаря
+
+Нативный VM теперь обновляет сохраняемое состояние в
+`InventoryRandomState.ys` и получает из сгенерированной записи 31-битное
+значение. Rust сохраняет прежний выбор по остатку от фактического количества
+непустых слотов и порядок обхода. Пустой источник не вызывает генератор,
+отклонённая вставка всё равно делает ровно один шаг. Формула JVM совпадает,
+формат сохранения и ABI не изменены.
+
+Проверено 65 541 состояние и все 255 ненулевых размеров байтового инвентаря,
+а также реальные операции передачи и порядок генератора. 190 host-тестов
+пройдены, 72 игровых/внешних пропущены. На Rust 1.100 x86-64 -O компилятор
+объединяет прежний и новый адаптеры в одну функцию; это проверка инструкций,
+не замер FPS или всего тика. Скрипт воспроизведения приведён выше.

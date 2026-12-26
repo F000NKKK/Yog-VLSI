@@ -123,11 +123,9 @@ impl RedstoneVM {
         if count == 0 {
             return false;
         }
-        self.rng = self
-            .rng
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        let pick = (self.rng >> 33) as usize % count;
+        let draw = yog_script_native::YsInventoryRandomState::new(self.rng as i64).ys_Advance();
+        self.rng = draw.ys_Seed() as u64;
+        let pick = draw.ys_Draw() as usize % count;
         let Some((slot, &(item, _))) = inv.iter().enumerate().filter(|(_, s)| s.1 > 0).nth(pick)
         else {
             return false;
