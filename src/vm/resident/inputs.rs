@@ -1,15 +1,11 @@
 use std::collections::BTreeMap;
+use yog_script_native::YsPortInputState;
 
-/// Stable port IDs never move under a piston. A change back to the last
-/// transmitted value still dirties the native VM, even with zero budget.
-struct PortInput {
-    sent: u8,
-    desired: u8,
-    first_change: Option<u8>,
-}
-
+/// Stable port IDs and ordered frame serialization belong to the transport.
+/// The generated Yog Script model owns each port's coalescing state.
 pub(super) struct PendingInputs {
-    ports: BTreeMap<u32, PortInput>,
+    ports: BTreeMap<u32, YsPortInputState>,
+    pending: bool,
 }
 
 pub(super) struct InputFrames {
@@ -21,17 +17,9 @@ impl PendingInputs {
     pub(super) fn new(ports: impl Iterator<Item = (u32, u8)>) -> Self {
         Self {
             ports: ports
-                .map(|(index, level)| {
-                    (
-                        index,
-                        PortInput {
-                            sent: level,
-                            desired: level,
-                            first_change: None,
-                        },
-                    )
-                })
+                .map(|(index, level)| (index, YsPortInputState::new(level)))
                 .collect(),
+            pending: false,
         }
     }
 
@@ -39,13 +27,7 @@ impl PendingInputs {
         let Some(port) = self.ports.get_mut(&index) else {
             return;
         };
-        if port.desired == level {
-            return;
-        }
-        port.desired = level;
-        if port.first_change.is_none() {
-            port.first_change = Some(level);
-        }
+        self.pending |= port.ys_Set(level);
     }
 
     pub(super) fn take(&mut self) -> InputFrames {
@@ -53,18 +35,27 @@ impl PendingInputs {
             transient: Vec::new(),
             final_values: Vec::new(),
         };
+        if !std::mem::take(&mut self.pending) {
+            return frames;
+        }
         for (&index, port) in &mut self.ports {
-            let Some(first) = port.first_change.take() else {
+            if !port.ys_Pending() {
                 continue;
-            };
-            if port.sent == port.desired {
-                frames.transient.extend([index as i32, i32::from(first)]);
+            }
+            if port.ys_HasTransient() {
+                frames
+                    .transient
+                    .extend([index as i32, i32::from(port.ys_FirstChange())]);
             }
             frames
                 .final_values
-                .extend([index as i32, i32::from(port.desired)]);
-            port.sent = port.desired;
+                .extend([index as i32, i32::from(port.ys_Desired())]);
+            port.ys_Commit();
         }
         frames
     }
 }
+
+#[cfg(test)]
+#[path = "../../Simulation/Tests/port_input_tests.rs"]
+mod tests;

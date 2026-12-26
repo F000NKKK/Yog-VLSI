@@ -1,0 +1,37 @@
+// One native resident port coalesces changes while preserving a dirtying
+// round trip to the last transmitted level. The transport owns frame order.
+public sealed class PortInputState {
+    private u8 _sent;
+    private u8 _desired;
+    private u8 _firstChange;
+    private bool _pending;
+
+    public PortInputState(u8 level) {
+        _sent = level;
+        _desired = level;
+        _firstChange = level;
+        _pending = false;
+    }
+
+    public bool Pending => _pending;
+    public bool HasTransient => _pending && _sent == _desired;
+    public u8 FirstChange => _firstChange;
+    public u8 Desired => _desired;
+
+    public bool Set(u8 level) {
+        if (_desired == level) {
+            return false;
+        }
+        _desired = level;
+        if (!_pending) {
+            _firstChange = level;
+            _pending = true;
+        }
+        return true;
+    }
+
+    public void Commit() {
+        _sent = _desired;
+        _pending = false;
+    }
+}
