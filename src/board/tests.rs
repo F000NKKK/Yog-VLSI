@@ -299,6 +299,29 @@ fn bus_drives_match_previous_hashmap_transitions() {
 }
 
 #[test]
+fn generated_bus_drive_boundary_uses_unsigned_bytes() {
+    use yog_script_native::YsBoardBusDriveState;
+
+    let mut face = YsBoardBusDriveState::new();
+    let stage: fn(&mut YsBoardBusDriveState, u8, u8) = YsBoardBusDriveState::ys_Stage;
+    let channel: fn(&YsBoardBusDriveState, i32) -> u8 = YsBoardBusDriveState::ys_Channel;
+    let level: fn(&YsBoardBusDriveState, i32) -> u8 = YsBoardBusDriveState::ys_Level;
+
+    stage(&mut face, u8::MAX, u8::MAX);
+    stage(&mut face, 0, 0);
+    face.ys_Commit();
+    assert_eq!((face.ys_Updates(), face.ys_Changes()), (2, 2));
+    assert_eq!((channel(&face, 0), level(&face, 0)), (255, 255));
+    assert_eq!((channel(&face, 1), level(&face, 1)), (0, 0));
+
+    stage(&mut face, u8::MAX, 0);
+    face.ys_Commit();
+    assert_eq!((face.ys_Updates(), face.ys_Changes()), (1, 2));
+    assert_eq!((channel(&face, 0), level(&face, 0)), (255, 0));
+    assert_eq!((channel(&face, 1), level(&face, 1)), (0, 0));
+}
+
+#[test]
 fn all_bus_channels_distinguish_zero_presence_and_last_write() {
     let mut drives = bus_drives::BoardBusDrives::default();
     let mut emitted = Vec::new();

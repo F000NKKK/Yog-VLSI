@@ -17,7 +17,7 @@ impl BoardBusDrives {
         };
         self.staged_faces |= 1 << side;
         face.get_or_insert_with(|| Box::new(YsBoardBusDriveState::new()))
-            .ys_Stage(i32::from(channel), i32::from(level));
+            .ys_Stage(channel, level);
     }
 
     /// Publish changed and new channels before clearing removed channels,
@@ -36,22 +36,14 @@ impl BoardBusDrives {
         for side in sides() {
             if let Some(face) = &self.faces[side] {
                 for change in 0..face.ys_Updates() {
-                    emit(
-                        side as u8,
-                        face.ys_Channel(change) as u8,
-                        face.ys_Level(change) as u8,
-                    );
+                    emit(side as u8, face.ys_Channel(change), face.ys_Level(change));
                 }
             }
         }
         for side in sides() {
             if let Some(face) = &self.faces[side] {
                 for change in face.ys_Updates()..face.ys_Changes() {
-                    emit(
-                        side as u8,
-                        face.ys_Channel(change) as u8,
-                        face.ys_Level(change) as u8,
-                    );
+                    emit(side as u8, face.ys_Channel(change), face.ys_Level(change));
                 }
             }
         }

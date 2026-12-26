@@ -14,13 +14,14 @@ public sealed class BoardBusDriveState {
     public i32 Updates => _updates;
     public i32 Changes => _changes.Count;
 
-    // The host supplies byte-sized channel and level values.
-    public void Stage(i32 channel, i32 level) {
-        let index = channel;
+    // Channel and signal are bytes at the boundary. The encoded level
+    // remains i32 because explicit 255 is represented as 256.
+    public void Stage(u8 channel, u8 level) {
+        let index = (i32)channel;
         if (_staged[index] == 0) {
             _nextChannels.Add(index);
         }
-        _staged[index] = level + 1;
+        _staged[index] = (i32)level + 1;
     }
 
     public void Commit() {
@@ -50,6 +51,6 @@ public sealed class BoardBusDriveState {
         _nextChannels.Clear();
     }
 
-    public readonly i32 Channel(i32 change) => (_changes[change] / 256);
-    public readonly i32 Level(i32 change) => (_changes[change] % 256);
+    public readonly u8 Channel(i32 change) => (u8)(_changes[change] / 256);
+    public readonly u8 Level(i32 change) => (u8)(_changes[change] % 256);
 }
