@@ -344,6 +344,7 @@ fn observer_pulses_once_per_change() {
 mod moving;
 mod nested;
 mod nested_child_snapshots;
+mod nested_face_encoding;
 pub(super) mod nested_recursive_snapshots;
 mod nested_wire_snapshots;
 

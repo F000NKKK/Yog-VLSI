@@ -1,0 +1,22 @@
+// Native six-face frame in the stable protocol order N S E W U D.
+public sealed class NestedFaceLevels {
+    private readonly u8 _north;
+    private readonly u8 _south;
+    private readonly u8 _east;
+    private readonly u8 _west;
+    private readonly u8 _up;
+    private readonly u8 _down;
+
+    public NestedFaceLevels(u8 north, u8 south, u8 east, u8 west, u8 up, u8 down) {
+        _north = north; _south = south; _east = east;
+        _west = west; _up = up; _down = down;
+    }
+
+    public readonly i32 Encode() =>
+        ((i32)(_north > 15u8 ? 15u8 : _north)) |
+        (((i32)(_south > 15u8 ? 15u8 : _south)) << 4) |
+        (((i32)(_east > 15u8 ? 15u8 : _east)) << 8) |
+        (((i32)(_west > 15u8 ? 15u8 : _west)) << 12) |
+        (((i32)(_up > 15u8 ? 15u8 : _up)) << 16) |
+        (((i32)(_down > 15u8 ? 15u8 : _down)) << 20);
+}

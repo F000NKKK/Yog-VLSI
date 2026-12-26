@@ -26,25 +26,20 @@ pub struct Cell {
     pub(super) points: u8,
 }
 
-/// Bits a face's level takes when a nested ALU's six faces are packed in
-/// its cell's `watched`.
-const FACE_BITS: u32 = 4;
-const FACE_MASK: u32 = (1 << FACE_BITS) - 1;
 /// The golden ratio's fraction: spreads a block's code over the bits.
 const GOLDEN: u32 = 0x9E37_79B9;
 /// Where an observed cell's power sits in what an observer sees.
 const LOOKS_POWER_SHIFT: u32 = 24;
 
-/// Six face levels, each `FACE_BITS` wide, in one word.
+/// Preserve the existing packed observer word at the native VM boundary.
 pub(super) fn pack_faces(levels: &[u8; 6]) -> u32 {
-    levels.iter().enumerate().fold(0, |p, (k, &l)| {
-        p | u32::from(l.min(MAX_POWER)) << (FACE_BITS * k as u32)
-    })
+    let [north, south, east, west, up, down] = *levels;
+    yog_script_native::YsNestedFaceLevels::new(north, south, east, west, up, down).ys_Encode()
+        as u32
 }
 
-/// Face `to`'s level out of six packed by [`pack_faces`].
 fn face_level(watched: u32, to: Facing) -> u8 {
-    ((watched >> (FACE_BITS * to.index() as u32)) & FACE_MASK) as u8
+    yog_script_native::YsPackedNestedFaces::new(watched as i32).ys_Read(to.index() as i32) as u8
 }
 
 pub(super) const AIR: Cell = Cell::new(BlockType::Air);

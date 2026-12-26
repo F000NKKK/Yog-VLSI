@@ -1,0 +1,4 @@
+// The exact persisted observer word: six four-bit signals in its low bits.
+public record PackedNestedFaces(i32 Encoded) {
+    public readonly i32 Read(i32 face) => (Encoded >> (face * 4)) & 15;
+}
