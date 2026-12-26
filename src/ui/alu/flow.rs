@@ -3,10 +3,11 @@
 //! the order of where what feeds its chips is — wires run left to right
 //! and cross little.
 
-use yog_script_native::YsGraphFlowDepths;
+use yog_script_native::{YsGraphColumnStack, YsGraphFlowDepths};
 
 use super::chip_lookup::ChipLookup;
 use super::column_groups::ColumnGroups;
+use super::column_order::ColumnOrder;
 use super::connections::Connections;
 use super::flow_positions::FlowPositions;
 use super::layout::{chip_height, row_y};
@@ -16,12 +17,6 @@ use crate::board::{BoardView, ChipView, Node, Pin};
 /// Passes over the columns: down the flow by what feeds each chip, back up
 /// by what it feeds, and down again.
 const SWEEPS: usize = 3;
-/// A key below which every real height sorts: chips with nothing to go by
-/// keep their place among the rest.
-const UNKNOWN: f32 = f32::MAX / 2.0;
-/// The step between unknown keys, keeping their order.
-const UNKNOWN_STEP: f32 = 1e-3;
-
 /// Project board protocol slots and links into the authored depth model.
 pub(super) fn flow_depths(view: &BoardView) -> YsGraphFlowDepths {
     let slots: Vec<i32> = view.chips.iter().map(|chip| i32::from(chip.slot)).collect();
@@ -53,27 +48,6 @@ pub(super) fn flow_layout(
     Flow::new(view, placed, source_y, FlowPositions::Empty).layout(depth, (x0, pitch))
 }
 
-/// `column` sorted by `key`, those with none keeping their place.
-fn sort_by(column: &mut [&ChipView], key: &dyn Fn(u8) -> Option<f32>) {
-    if column.len() < 2 {
-        return;
-    }
-    let mut ranked: Vec<_> = column
-        .iter()
-        .enumerate()
-        .map(|(i, &chip)| {
-            (
-                key(chip.slot).unwrap_or(i as f32 * UNKNOWN_STEP + UNKNOWN),
-                chip,
-            )
-        })
-        .collect();
-    ranked.sort_by(|(a, ac), (b, bc)| a.total_cmp(b).then(ac.slot.cmp(&bc.slot)));
-    for (chip, (_, sorted)) in column.iter_mut().zip(ranked) {
-        *chip = sorted;
-    }
-}
-
 fn mean(ys: impl Iterator<Item = f32>) -> Option<f32> {
     let (total, count) = ys.fold((-0.0_f32, 0usize), |(sum, count), y| (sum + y, count + 1));
     (count != 0).then(|| total / count as f32)
@@ -87,6 +61,7 @@ struct Flow<'a> {
     placed: &'a dyn Fn(Node) -> Option<(f32, f32)>,
     source_y: &'a dyn Fn(&Pin) -> Option<f32>,
     at: FlowPositions,
+    column_stack: YsGraphColumnStack,
 }
 
 impl<'a> Flow<'a> {
@@ -103,10 +78,27 @@ impl<'a> Flow<'a> {
             placed,
             source_y,
             at,
+            column_stack: YsGraphColumnStack::new(HEAD, ROW, GAP),
         }
     }
 
-    fn layout(mut self, depth: &YsGraphFlowDepths, (x0, pitch): (f32, f32)) -> FlowPositions {
+    fn layout(self, depth: &YsGraphFlowDepths, geometry: (f32, f32)) -> FlowPositions {
+        let mut order = ColumnOrder::default();
+        self.layout_ordered(
+            depth,
+            geometry,
+            |column, key| order.sort(column, key),
+            Self::stack,
+        )
+    }
+
+    fn layout_ordered(
+        mut self,
+        depth: &YsGraphFlowDepths,
+        (x0, pitch): (f32, f32),
+        mut sort: impl FnMut(&mut [&'a ChipView], &dyn Fn(u8) -> Option<f32>),
+        mut stack: impl FnMut(&mut Self, &[&'a ChipView], f32),
+    ) -> FlowPositions {
         let max_depth = depth.ys_Maximum() as usize;
         let mut columns = ColumnGroups::new(self.view, depth, self.placed);
         let x_of = |d: usize| x0 + d as f32 * pitch;
@@ -115,20 +107,20 @@ impl<'a> Flow<'a> {
                 for d in 0..columns.len() {
                     let column = columns.column_mut(d);
                     // The last times round, both ways: between what feeds it and what it feeds.
-                    sort_by(
+                    sort(
                         column,
                         &|slot| match (self.fed_from(slot), self.feeds(slot)) {
                             (Some(a), Some(b)) if sweep > 0 => Some((a + b) / 2.0),
                             (a, b) => a.or(b),
                         },
                     );
-                    self.stack(column, x_of(d));
+                    stack(&mut self, column, x_of(d));
                 }
             } else {
                 for d in (0..max_depth).rev() {
                     let column = columns.column_mut(d);
-                    sort_by(column, &|slot| self.feeds(slot));
-                    self.stack(column, x_of(d));
+                    sort(column, &|slot| self.feeds(slot));
+                    stack(&mut self, column, x_of(d));
                 }
             }
         }
@@ -189,13 +181,14 @@ impl<'a> Flow<'a> {
     /// Stacks `column` at `x`, each chip level with what feeds it where
     /// there's room.
     fn stack(&mut self, column: &[&ChipView], x: f32) {
-        let mut y = EDGE;
-        for c in column {
-            let want = self
-                .fed_from(c.slot)
-                .map_or(y, |m| (m - HEAD - ROW / 2.0).max(y));
-            self.at.set_position(c.slot, (x, want));
-            y = want + chip_height(c) + GAP;
+        let mut floor = EDGE;
+        for chip in column {
+            let feed = self.fed_from(chip.slot);
+            let y = self
+                .column_stack
+                .ys_Place(floor, feed.is_some(), feed.unwrap_or_default());
+            self.at.set_position(chip.slot, (x, y));
+            floor = self.column_stack.ys_Advance(y, chip_height(chip));
         }
     }
 }

@@ -1,0 +1,22 @@
+// A column's automatic world-space geometry, independent of the camera.
+// A chip is aligned with incoming signals only when the column has room.
+public sealed class GraphColumnStack {
+    private readonly f32 _headerHeight;
+    private readonly f32 _rowHeight;
+    private readonly f32 _gap;
+
+    public GraphColumnStack(f32 headerHeight, f32 rowHeight, f32 gap) {
+        _headerHeight = headerHeight;
+        _rowHeight = rowHeight;
+        _gap = gap;
+    }
+
+    public readonly f32 Place(f32 floor, bool hasSource, f32 sourceY) {
+        let preferred = sourceY - _headerHeight - _rowHeight / 2.0f32;
+        // Missing/NaN sources keep the current column floor. The floor is
+        // initialized to the positive graph edge and advances by chip sizes.
+        return hasSource && preferred > floor ? preferred : floor;
+    }
+
+    public readonly f32 Advance(f32 placeY, f32 chipHeight) => placeY + chipHeight + _gap;
+}
