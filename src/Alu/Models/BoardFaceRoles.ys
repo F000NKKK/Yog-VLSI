@@ -1,0 +1,33 @@
+// A board snapshot knows which physical faces are wired and which are sinks.
+// A face used as an output cannot be read as an input in that snapshot.
+public sealed class BoardFaceRoles {
+    public const i32 FaceCount = 6;
+    private i32 _wired = 0;
+    private i32 _outputs = 0;
+
+    public BoardFaceRoles() { }
+
+    public bool AllOutputs => _outputs == ((1 << FaceCount) - 1);
+
+    public void MarkInput(i32 face) {
+        if (face < 0 || face >= FaceCount) {
+            return;
+        }
+        _wired = _wired | (1 << face);
+    }
+
+    public void MarkOutput(i32 face) {
+        if (face < 0 || face >= FaceCount) {
+            return;
+        }
+        let bit = 1 << face;
+        _wired = _wired | bit;
+        _outputs = _outputs | bit;
+    }
+
+    public readonly bool IsWired(i32 face) =>
+        face >= 0 && face < FaceCount && (_wired & (1 << face)) != 0;
+
+    public readonly bool IsOutput(i32 face) =>
+        face >= 0 && face < FaceCount && (_outputs & (1 << face)) != 0;
+}

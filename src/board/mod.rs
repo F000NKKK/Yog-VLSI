@@ -27,6 +27,7 @@ use std::collections::HashMap;
 
 use yog_api::BlockPos;
 use yog_api::Schema;
+use yog_script_native::YsBoardFaceRoles;
 
 use crate::cables;
 use crate::chip::{ChipMeta, CircuitData};
@@ -35,6 +36,7 @@ use crate::vm::{PortMode, RedstoneVM};
 
 mod bus_drives;
 mod chip_simulation;
+mod face_roles;
 mod protocol;
 mod server;
 #[cfg(test)]
@@ -375,11 +377,11 @@ impl Board {
 
     /// What every source drives now: the inputs coming into the ALU's sides,
     /// the chips' output ports and the bus channels shown or wired.
-    pub(super) fn sources(&self, alu: &AluId) -> HashMap<Pin, u8> {
+    fn sources(&self, alu: &AluId, roles: &YsBoardFaceRoles) -> HashMap<Pin, u8> {
         let max = self.saved.tier.max_chips();
         let mut levels = HashMap::new();
         for (i, &side) in SIDES.iter().enumerate() {
-            if !self.side_is_output(side) {
+            if !roles.ys_IsOutput(i as i32) {
                 let level = cables::side_input(&alu.dimension, alu.xyz(), side, self.cables[i])
                     .unwrap_or(0);
                 levels.insert(Pin::new(Node::In, side), level);
@@ -430,7 +432,8 @@ impl Board {
         };
 
         // In: the sides' inputs and the other chips' outputs, into each chip.
-        let before = self.sources(alu);
+        let roles = face_roles::project(&self.saved.wires);
+        let before = self.sources(alu, &roles);
         let mut inputs = Vec::new();
         for (slot, chip) in self.chips.iter().enumerate().take(max) {
             let Some(chip) = chip else { continue };
@@ -463,10 +466,10 @@ impl Board {
         }
 
         // Out: what they put out now, through the output sides.
-        let mut levels = self.sources(alu);
+        let mut levels = self.sources(alu, &roles);
         let mut driven = Vec::new();
         for (i, &side) in SIDES.iter().enumerate() {
-            if self.side_is_output(side) {
+            if roles.ys_IsOutput(i as i32) {
                 let level = incoming(&self.saved.wires, &levels, &Pin::new(Node::Out, side));
                 cables::side_output(&alu.dimension, alu.xyz(), side, self.cables[i], level);
                 driven.push((Pin::new(Node::Out, side), level));
@@ -500,6 +503,7 @@ impl Board {
     }
 
     pub(super) fn view(&self, alu: &AluId) -> BoardView {
+        let roles = face_roles::project(&self.saved.wires);
         BoardView {
             alu: alu.clone(),
             tier: self.saved.tier,
@@ -528,18 +532,13 @@ impl Board {
             sides: SIDES
                 .iter()
                 .enumerate()
-                .filter(|&(i, &side)| {
-                    self.cables[i] == Some(cables::ANALOG)
-                        || self.saved.wires.iter().any(|w| {
-                            [&w.from, &w.to]
-                                .iter()
-                                .any(|p| matches!(p.node, Node::In | Node::Out) && p.name == side)
-                        })
+                .filter(|&(i, _)| {
+                    self.cables[i] == Some(cables::ANALOG) || roles.ys_IsWired(i as i32)
                 })
-                .map(|(_, &side)| SideView {
+                .map(|(i, &side)| SideView {
                     side: side.to_string(),
                     name: self.side_names.get(side).cloned(),
-                    output: self.side_is_output(side),
+                    output: roles.ys_IsOutput(i as i32),
                 })
                 .collect(),
             buses: (0..SIDES.len() as u8)

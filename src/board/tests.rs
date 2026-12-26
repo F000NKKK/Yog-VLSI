@@ -387,3 +387,74 @@ fn board_bus_staging_uses_valid_channels_and_clears_disconnected_cables() {
     board.bus_driven.commit(|s, ch, v| emitted.push((s, ch, v)));
     assert!(emitted.is_empty());
 }
+
+#[test]
+fn generated_face_roles_preserve_all_saved_topologies_and_clear_after_edits() {
+    let mut b = board();
+    let alu = AluId {
+        dimension: String::new(),
+        x: 0,
+        y: 0,
+        z: 0,
+    };
+    for input_mask in 0..64 {
+        for output_mask in 0..64 {
+            b.saved.wires.clear();
+            for (index, side) in SIDES.iter().enumerate() {
+                if input_mask & (1 << index) != 0 {
+                    b.saved.wires.push(Wire {
+                        from: Pin::new(Node::In, *side),
+                        to: Pin::new(Node::Chip(0), "A"),
+                    });
+                }
+                if output_mask & (1 << index) != 0 {
+                    b.saved.wires.push(Wire {
+                        from: Pin::new(Node::Chip(0), "Q"),
+                        to: Pin::new(Node::Out, *side),
+                    });
+                }
+            }
+            // Legacy malformed endpoints still only affect exact physical
+            // names; an Out used as a source is visible, not an output sink.
+            b.saved.wires.push(Wire {
+                from: Pin::new(Node::Out, "X"),
+                to: Pin::new(Node::Out, "invalid"),
+            });
+            let roles = face_roles::project(&b.saved.wires);
+            assert_eq!(roles.ys_AllOutputs(), output_mask == 63);
+            let view = b.view(&alu);
+            for (index, side) in SIDES.iter().enumerate() {
+                let expected_wired = (input_mask | output_mask) & (1 << index) != 0;
+                let expected_output = output_mask & (1 << index) != 0;
+                assert_eq!(roles.ys_IsWired(index as i32), expected_wired);
+                assert_eq!(roles.ys_IsOutput(index as i32), expected_output);
+                assert_eq!(b.side_is_output(side), expected_output);
+                assert_eq!(
+                    view.sides
+                        .iter()
+                        .find(|entry| entry.side == *side)
+                        .map(|entry| entry.output),
+                    expected_wired.then_some(expected_output)
+                );
+            }
+        }
+    }
+    b.saved.wires.clear();
+    b.saved.wires.push(Wire {
+        from: Pin::new(Node::Out, "N"),
+        to: Pin::new(Node::Chip(0), "A"),
+    });
+    let roles = face_roles::project(&b.saved.wires);
+    assert!(roles.ys_IsWired(0));
+    assert!(!roles.ys_IsOutput(0));
+    for face in [-1, 6, 32, i32::MAX] {
+        assert!(!roles.ys_IsOutput(face));
+        assert!(!roles.ys_IsWired(face));
+    }
+    b.saved.wires.clear();
+    b.cables[4] = Some(cables::ANALOG);
+    let view = b.view(&alu);
+    assert_eq!(view.sides.len(), 1);
+    assert_eq!(view.sides[0].side, "U");
+    assert!(!view.sides[0].output);
+}
