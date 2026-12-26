@@ -80,3 +80,29 @@ The bridge absorbs the direct-JVM gain on these frames. Do not select
 this path as the release renderer merely because the direct JVM kernel
 is faster. Design requires moving the consumer/texture upload into the
 same executor or a more efficient bulk transfer and measuring again.
+
+### ALU contact colors (shared generated slot index)
+
+Rust 1.100, release, two pinned cloud CPU cores (3 and 4), nine
+alternating batches of 4,096 passes over the actual laid-out contact
+list. No wires: the renderer still needs the colors of these contacts.
+Includes adaptive index construction and all pin-color decisions;
+excludes geometry, text, Canvas submission and game rendering.
+The small case retains the allocation-free linear lookup; selection
+between linear and indexed traversal happens once per paint.
+
+| Chips | Contacts | Previous ns/pass (CPU 3 / 4) | Indexed/adaptive ns/pass (CPU 3 / 4) |
+|---:|---:|---:|---:|
+| 1 | 23 | 27.51 / 34.45 | 28.77 / 32.50 |
+| 4 | 38 | 101.10 / 179.93 | 89.41 / 173.74 |
+| 16 | 98 | 413.20 / 764.43 | 372.19 / 758.76 |
+| 64 | 338 | 3,589.75 / 3,650.27 | 1,405.28 / 1,466.12 |
+| 256 | 1,298 | 57,220.71 / 53,912.65 | 5,854.17 / 5,997.48 |
+
+The existing `GraphChipIndex.ys` is reused by flow and paint; it retains
+the first occurrence of a protocol slot. Color parity covers duplicate
+slots and pin names, missing pins, inactive chips, both bidirectional
+contacts and every u8 slot. Slot 255 now displays title number 256
+without overflowing. All three original Russian Canvas JSONL recordings
+(10,161 lines) match byte for byte. This is a local color-resolution
+benchmark, not a whole-frame or Minecraft FPS claim.

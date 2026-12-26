@@ -150,3 +150,40 @@ fn chip_lookup_amortized_cost() {
         );
     }
 }
+
+#[test]
+fn pin_color_workload_indexes_only_usable_chip_contacts() {
+    use crate::ui::alu::{
+        Camera, Edits,
+        layout::{PinAt, layout},
+    };
+    let small = board(1, 0);
+    let large = board(64, 0);
+    let contacts = |view: &BoardView| {
+        layout(view, &Edits::default(), 640.0, Camera::default(), &|text| {
+            text.len() as f32 * 4.0
+        })
+        .pins
+    };
+    assert!(
+        ChipLookup::for_pin_colors(&small, &contacts(&small))
+            .index
+            .is_none()
+    );
+    let pins = contacts(&large);
+    assert!(ChipLookup::for_pin_colors(&large, &pins).index.is_some());
+    let panel_or_disabled: Vec<PinAt> = pins
+        .into_iter()
+        .map(|mut pin| {
+            if matches!(pin.pin.node, Node::Chip(_)) {
+                pin.usable = false;
+            }
+            pin
+        })
+        .collect();
+    assert!(
+        ChipLookup::for_pin_colors(&large, &panel_or_disabled)
+            .index
+            .is_none()
+    );
+}

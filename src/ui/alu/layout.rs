@@ -415,10 +415,10 @@ impl Layouter<'_> {
             }
         }
         let title = if chip.active {
-            format!("{} {}", chip.slot + 1, chip.name)
+            format!("{} {}", u16::from(chip.slot) + 1, chip.name)
         } else {
             let sleeping = Strings::screen_alu_sleeping();
-            format!("{} {} ({sleeping})", chip.slot + 1, chip.name)
+            format!("{} {} ({sleeping})", u16::from(chip.slot) + 1, chip.name)
         };
         let title = self.fit(&title, CHIP_W - TITLE_CUT);
         self.place(NodeAt {

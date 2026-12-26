@@ -10,29 +10,39 @@ pub(super) struct ChipLookup<'a> {
 
 impl<'a> ChipLookup<'a> {
     pub(super) fn new(view: &'a BoardView) -> Self {
-        let chips = &view.chips;
-        // A wire endpoint may need to resolve its chip in each layout
-        // sweep. Only pay for the dense index when even one pass of the
-        // linear comparisons can amortize initialization + insertion.
-        let build = YsGraphChipIndex::k_SlotCount as usize + chips.len();
-        let pairs = view
-            .wires
-            .len()
-            .saturating_mul(2)
-            .saturating_mul(chips.len());
-        let index = if pairs <= build || i32::try_from(chips.len()).is_err() {
-            None
-        } else {
-            let endpoints = view
-                .wires
+        // A wire endpoint may need to resolve its chip in each layout sweep.
+        Self::for_requests(&view.chips, view.wires.len().saturating_mul(2), || {
+            view.wires
                 .iter()
                 .map(|wire| {
                     usize::from(matches!(wire.from.node, Node::Chip(_)))
                         + usize::from(matches!(wire.to.node, Node::Chip(_)))
                 })
-                .sum::<usize>();
-            (endpoints.saturating_mul(chips.len()) > build).then(|| Self::index(chips))
-        };
+                .sum()
+        })
+    }
+
+    /// The painter's workload includes unwired chip contacts. Skip the
+    /// request-count scan itself when even the upper bound is too small.
+    pub(super) fn for_pin_colors(view: &'a BoardView, pins: &[super::layout::PinAt]) -> Self {
+        Self::for_requests(&view.chips, pins.len(), || {
+            pins.iter()
+                .filter(|pin| pin.usable && matches!(pin.pin.node, Node::Chip(_)))
+                .count()
+        })
+    }
+
+    fn for_requests(
+        chips: &'a [ChipView],
+        upper_bound: usize,
+        requests: impl FnOnce() -> usize,
+    ) -> Self {
+        let build = YsGraphChipIndex::k_SlotCount as usize + chips.len();
+        let worth_indexing = |count: usize| count.saturating_mul(chips.len()) > build;
+        let index = (i32::try_from(chips.len()).is_ok()
+            && worth_indexing(upper_bound)
+            && worth_indexing(requests()))
+        .then(|| Self::index(chips));
         Self { chips, index }
     }
 
@@ -44,10 +54,18 @@ impl<'a> ChipLookup<'a> {
         index
     }
 
+    pub(super) fn indexed(&self) -> bool {
+        self.index.is_some()
+    }
+
+    pub(super) fn scan(chips: &'a [ChipView], slot: u8) -> Option<&'a ChipView> {
+        chips.iter().find(|chip| chip.slot == slot)
+    }
+
     pub(super) fn get(&self, slot: u8) -> Option<&'a ChipView> {
         match &self.index {
             Some(index) => self.chips.get(index.ys_get_Item(i32::from(slot)) as usize),
-            None => self.chips.iter().find(|chip| chip.slot == slot),
+            None => Self::scan(self.chips, slot),
         }
     }
 }

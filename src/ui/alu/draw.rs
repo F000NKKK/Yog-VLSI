@@ -7,13 +7,14 @@ use yog_api::gfx_draw2d::{Draw2D, TextStyle};
 use yog_api::ui::{Color, Rect, Vec2};
 use yog_script_native::YsGraphWireCurve;
 
+use super::chip_lookup::ChipLookup;
 use super::layout::{NodeAt, PinAt, layout};
 use super::{
     BG, BORDER, Camera, Drag, EDGE, GRID, GRID_STEP, GRIP, Graph, HEAD_BUS, HEAD_CHIP, HEAD_IN,
     HEAD_OUT, HEAD_SLEEPING, LABEL_INSET, MIN_GRID_PX, NODE, PIN_IN, PIN_OUT, PIN_RIM, SHADOW,
     TEXT, TEXT_DIM, TEXT_H, WIRE_GLOW, WIRE_NEW, level_color, shade,
 };
-use crate::board::{BoardView, Node, Pin, Wire};
+use crate::board::{BoardView, ChipView, Node, Pin, Wire};
 use crate::res::Strings;
 
 /// A wire's width, and its glow's.
@@ -300,10 +301,27 @@ fn pins(c: &Clip<'_>, g: &Graph, view: &BoardView) {
         .iter()
         .flat_map(|w| [(&w.from, true), (&w.to, false)])
         .collect();
-    for p in &g.layout.pins {
+    let chips = ChipLookup::for_pin_colors(view, &g.layout.pins);
+    // Select the lookup once per paint rather than branching at every dot.
+    if chips.indexed() {
+        paint_pins(c, &g.layout.pins, &wired, |slot| chips.get(slot));
+    } else {
+        paint_pins(c, &g.layout.pins, &wired, |slot| {
+            ChipLookup::scan(&view.chips, slot)
+        });
+    }
+}
+
+fn paint_pins<'a>(
+    c: &Clip<'_>,
+    pins: &[PinAt],
+    wired: &HashSet<(&Pin, bool)>,
+    chip: impl Fn(u8) -> Option<&'a ChipView>,
+) {
+    for p in pins {
         let (x, y) = c.at(p.x, p.y);
         let hollow = p.usable && !wired.contains(&(&p.pin, p.source));
-        c.dot(x, y, pin_color(view, p), hollow);
+        c.dot(x, y, pin_color(p, &chip), hollow);
     }
 }
 
@@ -326,17 +344,14 @@ fn new_wire(c: &Clip<'_>, g: &Graph) {
 }
 
 /// The pin's mode color.
-fn pin_color(view: &BoardView, p: &PinAt) -> u32 {
+fn pin_color<'a>(p: &PinAt, chip: &impl Fn(u8) -> Option<&'a ChipView>) -> u32 {
     if !p.usable {
         return TEXT_DIM;
     }
     match p.pin.node {
         Node::In => PIN_OUT,
         Node::Out => PIN_IN,
-        Node::Chip(slot) => view
-            .chips
-            .iter()
-            .find(|c| c.slot == slot)
+        Node::Chip(slot) => chip(slot)
             .and_then(|c| c.pins.iter().find(|(n, _)| *n == p.pin.name))
             .map_or(TEXT_DIM, |(_, m)| m.color()),
         // Left: driven onto the bus; right: read from it.
@@ -356,3 +371,7 @@ mod wire_curve_tests;
 #[cfg(test)]
 #[path = "../../Alu/Tests/text_clip_tests.rs"]
 mod text_clip_tests;
+
+#[cfg(test)]
+#[path = "../../Alu/Tests/pin_color_tests.rs"]
+mod pin_color_tests;
