@@ -26,8 +26,8 @@ public sealed class BoardFaceRoles {
     }
 
     public readonly bool IsWired(i32 face) =>
-        face >= 0 && face < FaceCount && (_wired & (1 << face)) != 0;
+    face >= 0 && face < FaceCount && (_wired & (1 << face)) != 0;
 
     public readonly bool IsOutput(i32 face) =>
-        face >= 0 && face < FaceCount && (_outputs & (1 << face)) != 0;
+    face >= 0 && face < FaceCount && (_outputs & (1 << face)) != 0;
 }

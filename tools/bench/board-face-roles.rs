@@ -37,7 +37,7 @@ mod board {
         face_roles::project(wires)
     }
 }
-use board::{Node, Pin, SIDES, Wire};
+use board::{Node, Pin, Wire, SIDES};
 fn old(wires: &[Wire]) -> u64 {
     let output = |side: &str| {
         wires

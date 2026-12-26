@@ -9,7 +9,10 @@ public sealed class GraphPinHit {
         _distance = reachX;
     }
 
-    public bool Found { get; private set; } = false;
+    public bool Found {
+        get;
+        private set;
+    } = false;
     public readonly bool Exact => Found && _distance == 0.0f32;
 
     public bool Consider(GraphPoint point, f32 reachY) {

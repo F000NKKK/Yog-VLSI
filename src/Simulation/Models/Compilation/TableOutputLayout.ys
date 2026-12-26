@@ -4,5 +4,5 @@
 public record TableOutputLayout(i64 PortCount) {
     public readonly bool ContainsPort(i64 port) => port < PortCount;
     public readonly i64 Offset(i64 start, i64 frame, i64 port) =>
-        start + frame * PortCount + port;
+    start + frame * PortCount + port;
 }

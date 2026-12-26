@@ -15,11 +15,19 @@ public sealed class GraphBusLayout {
     public f32 Height => GraphRowLayout.HeaderHeight + (f32)Rows * GraphRowLayout.RowHeight + BottomInset + GripHeight;
 
     public readonly i32 Resize(f32 grabbedWorldY, f32 worldY) {
-        if (_channels <= 0) { return 0; }
+        if (_channels <= 0) {
+            return 0;
+        }
         let target = (f32)Rows + (worldY - grabbedWorldY) / GraphRowLayout.RowHeight;
-        if (target != target) { return Rows; }
-        if (target <= 1.0f32) { return 1; }
-        if (target >= (f32)_channels) { return _channels; }
+        if (target != target) {
+            return Rows;
+        }
+        if (target <= 1.0f32) {
+            return 1;
+        }
+        if (target >= (f32)_channels) {
+            return _channels;
+        }
         let whole = (i32)target;
         return target - (f32)whole >= 0.5f32 ? whole + 1 : whole;
     }

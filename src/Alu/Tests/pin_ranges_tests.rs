@@ -41,9 +41,11 @@ fn indexed_pins_match_linear_order_including_duplicate_nodes() {
     }
     let mut empty = Layout::default();
     empty.build_pin_ranges();
-    assert!(empty
-        .pin(&Pin::new(Node::Bus(255), "none"), false)
-        .is_none());
+    assert!(
+        empty
+            .pin(&Pin::new(Node::Bus(255), "none"), false)
+            .is_none()
+    );
 }
 
 #[test]
