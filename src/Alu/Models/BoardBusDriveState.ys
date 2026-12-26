@@ -4,8 +4,8 @@
 public sealed class BoardBusDriveState {
     private i32[] _published = new i32[256];
     private i32[] _staged = new i32[256];
-    private List<i32> _previousChannels = new List<i32>();
-    private List<i32> _nextChannels = new List<i32>();
+    private List<u8> _previousChannels = new List<u8>();
+    private List<u8> _nextChannels = new List<u8>();
     private List<i32> _changes = new List<i32>();
     private i32 _updates = 0;
 
@@ -19,7 +19,7 @@ public sealed class BoardBusDriveState {
     public void Stage(u8 channel, u8 level) {
         let index = (i32)channel;
         if (_staged[index] == 0) {
-            _nextChannels.Add(index);
+            _nextChannels.Add(channel);
         }
         _staged[index] = (i32)level + 1;
     }
@@ -27,7 +27,7 @@ public sealed class BoardBusDriveState {
     public void Commit() {
         _changes.Clear();
         for (let mut i = 0; i < _nextChannels.Count; i += 1) {
-            let channel = _nextChannels[i];
+            let channel = (i32)_nextChannels[i];
             let encoded = _staged[channel];
             if (_published[channel] != encoded) {
                 _changes.Add(channel * 256 + encoded - 1);
@@ -36,7 +36,7 @@ public sealed class BoardBusDriveState {
         }
         _updates = _changes.Count;
         for (let mut i = 0; i < _previousChannels.Count; i += 1) {
-            let channel = _previousChannels[i];
+            let channel = (i32)_previousChannels[i];
             if (_staged[channel] == 0) {
                 _published[channel] = 0;
                 _changes.Add(channel * 256);
@@ -46,7 +46,7 @@ public sealed class BoardBusDriveState {
         for (let mut i = 0; i < _nextChannels.Count; i += 1) {
             let channel = _nextChannels[i];
             _previousChannels.Add(channel);
-            _staged[channel] = 0;
+            _staged[(i32)channel] = 0;
         }
         _nextChannels.Clear();
     }

@@ -59,20 +59,34 @@ mod counts {
     use std::alloc::{GlobalAlloc, Layout, System};
     use std::sync::atomic::{AtomicUsize, Ordering};
     pub static ALLOCS: AtomicUsize = AtomicUsize::new(0);
+    pub static LIVE_BYTES: AtomicUsize = AtomicUsize::new(0);
     pub struct Count;
     #[global_allocator]
     static ALLOCATOR: Count = Count;
     unsafe impl GlobalAlloc for Count {
         unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
             ALLOCS.fetch_add(1, Ordering::Relaxed);
-            unsafe { System.alloc(layout) }
+            // SAFETY: forward exactly the caller's allocator layout.
+            let ptr = unsafe { System.alloc(layout) };
+            if !ptr.is_null() {
+                LIVE_BYTES.fetch_add(layout.size(), Ordering::Relaxed);
+            }
+            ptr
         }
         unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+            LIVE_BYTES.fetch_sub(layout.size(), Ordering::Relaxed);
+            // SAFETY: forward the original pointer and layout unchanged.
             unsafe { System.dealloc(ptr, layout) }
         }
         unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, size: usize) -> *mut u8 {
             ALLOCS.fetch_add(1, Ordering::Relaxed);
-            unsafe { System.realloc(ptr, layout, size) }
+            // SAFETY: forward the original pointer, layout and requested size.
+            let ptr = unsafe { System.realloc(ptr, layout, size) };
+            if !ptr.is_null() {
+                LIVE_BYTES.fetch_add(size, Ordering::Relaxed);
+                LIVE_BYTES.fetch_sub(layout.size(), Ordering::Relaxed);
+            }
+            ptr
         }
     }
 }
@@ -103,12 +117,28 @@ fn median(mut values: Vec<f64>) -> f64 {
     values[values.len() / 2]
 }
 
+#[cfg(count_alloc)]
+fn retained_bytes(input: &[Drive]) -> usize {
+    use counts::LIVE_BYTES;
+    use std::sync::atomic::Ordering;
+    let before = LIVE_BYTES.load(Ordering::Relaxed);
+    let mut model = board::Candidate::new();
+    model.frame(input, |_, _, _| {});
+    model.frame(input, |_, _, _| {});
+    let retained = LIVE_BYTES.load(Ordering::Relaxed) - before;
+    drop(model);
+    assert_eq!(LIVE_BYTES.load(Ordering::Relaxed), before);
+    retained
+}
+
 fn main() {
     for n in [0, 1, 16, 128, 256, 1536] {
         let a: Vec<_> = (0..n)
             .map(|i| ((i / 256) as u8, i as u8, (i % 16) as u8))
             .collect();
         let b: Vec<_> = a.iter().map(|&(s, c, v)| (s, c, 15 - v)).collect();
+        #[cfg(count_alloc)]
+        println!("retained n={n} bytes={}", retained_bytes(&a));
         for changing in [false, true] {
             let inputs = [&a[..], if changing { &b[..] } else { &a[..] }];
             let reps = (262144 / n.max(1)).max(256);

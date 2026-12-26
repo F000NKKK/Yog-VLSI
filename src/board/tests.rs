@@ -361,6 +361,47 @@ fn all_bus_channels_distinguish_zero_presence_and_last_write() {
 }
 
 #[test]
+fn full_bus_faces_reuse_channel_storage_without_reordering_deltas() {
+    let mut drives = bus_drives::BoardBusDrives::default();
+    let mut emitted = Vec::new();
+    for side in 0..6 {
+        for channel in 0..=u8::MAX {
+            drives.stage(side, channel, channel);
+        }
+    }
+    drives.commit(|s, ch, v| emitted.push((s, ch, v)));
+    let full: Vec<_> = (0..6)
+        .flat_map(|side| (0..=u8::MAX).map(move |channel| (side, channel, channel)))
+        .collect();
+    assert_eq!(emitted, full);
+
+    emitted.clear();
+    let changed: Vec<_> = full
+        .iter()
+        .filter(|&&(side, channel, _)| side % 2 == 0 && channel % 2 == 0)
+        .map(|&(side, channel, value)| (side, channel, value.wrapping_add(1)))
+        .collect();
+    for &(side, channel, level) in &changed {
+        drives.stage(side, channel, level);
+    }
+    drives.commit(|s, ch, v| emitted.push((s, ch, v)));
+    let mut expected = changed.clone();
+    expected.extend(
+        full.iter()
+            .filter(|&&(side, channel, _)| side % 2 != 0 || channel % 2 != 0)
+            .map(|&(side, channel, _)| (side, channel, 0)),
+    );
+    assert_eq!(emitted, expected);
+
+    emitted.clear();
+    for &(side, channel, level) in &full {
+        drives.stage(side, channel, level);
+    }
+    drives.commit(|s, ch, v| emitted.push((s, ch, v)));
+    assert_eq!(emitted, full);
+}
+
+#[test]
 fn board_bus_staging_uses_valid_channels_and_clears_disconnected_cables() {
     let mut board = Board::new(Tier::Wood);
     board.cables[2] = Some(cables::DIGITAL);
