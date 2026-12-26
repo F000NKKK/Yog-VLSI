@@ -1,0 +1,26 @@
+// A bus's visible rows and grip in world coordinates. Resizing uses the
+// displacement of the grabbed point, not the distance from the node top.
+public sealed class GraphBusLayout {
+    public const f32 GripHeight = 4.0f32;
+    private const f32 BottomInset = 2.0f32;
+    private readonly i32 _rows;
+    private readonly i32 _channels;
+
+    public GraphBusLayout(i32 rows, i32 channels) {
+        _channels = channels;
+        _rows = rows;
+    }
+
+    public i32 Rows => _channels <= 0 ? 0 : _rows < 1 ? 1 : _rows > _channels ? _channels : _rows;
+    public f32 Height => GraphRowLayout.HeaderHeight + (f32)Rows * GraphRowLayout.RowHeight + BottomInset + GripHeight;
+
+    public readonly i32 Resize(f32 grabbedWorldY, f32 worldY) {
+        if (_channels <= 0) { return 0; }
+        let target = (f32)Rows + (worldY - grabbedWorldY) / GraphRowLayout.RowHeight;
+        if (target != target) { return Rows; }
+        if (target <= 1.0f32) { return 1; }
+        if (target >= (f32)_channels) { return _channels; }
+        let whole = (i32)target;
+        return target - (f32)whole >= 0.5f32 ? whole + 1 : whole;
+    }
+}

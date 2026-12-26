@@ -50,7 +50,12 @@ fn borrowed_pointer_keeps_pan_layout_and_bus_intent() {
     );
     assert_eq!(graph.edits.moved.get(&Node::Chip(0)), Some(&(30.0, 24.0)));
 
-    graph.drag = Drag::Rows { side: 2, top: 0.0 };
+    graph.drag = Drag::Rows {
+        side: 2,
+        start_rows: 3,
+        grabbed_world_y: 0.0,
+        prior_rows: None,
+    };
     pointer(
         &mut graph,
         Pointer::Drag { x: 1.0, y: 1000.0 },
@@ -64,7 +69,19 @@ fn borrowed_pointer_keeps_pan_layout_and_bus_intent() {
     );
     assert_eq!(graph.edits.rows.get(&2), Some(&1));
     let alu = &graph.view.as_ref().unwrap().alu;
-    match request(&graph, alu, Drag::Rows { side: 2, top: 0.0 }, None).unwrap() {
+    match request(
+        &graph,
+        alu,
+        Drag::Rows {
+            side: 2,
+            start_rows: 3,
+            grabbed_world_y: 0.0,
+            prior_rows: None,
+        },
+        None,
+    )
+    .unwrap()
+    {
         Request::BusRows {
             alu: sent,
             side,
@@ -232,4 +249,192 @@ fn dragging_existing_wire_moves_once_and_wrong_direction_cancels() {
             to: destination
         }]
     );
+}
+
+#[test]
+fn a_grabbed_bus_keeps_rows_under_the_pointer_and_resolves_the_release() {
+    let mut graph = Graph::new(Some(view()));
+    graph.camera = Camera::default().zoomed(Camera::MIN, (0.0, 0.0));
+    graph.layout = super::super::layout::layout(
+        graph.view.as_ref().unwrap(),
+        &graph.edits,
+        360.0,
+        graph.camera,
+        &|s| s.len() as f32 * 6.0,
+    );
+    let bus = graph
+        .layout
+        .nodes
+        .iter()
+        .find(|n| n.node == Node::Bus(2))
+        .unwrap();
+    let x = bus.x + bus.w / 2.0;
+    // At minimum zoom the hit tolerance and grip height span more than
+    // half a row. The former absolute-height calculation lost one row.
+    let y = bus.y + bus.h - GRIP * bus.scale - 0.9;
+    let legacy = ((y - bus.y - (super::super::HEAD + 2.0 + GRIP) * bus.scale)
+        / (super::super::ROW * bus.scale))
+        .round();
+    assert_eq!(legacy, 2.0);
+    let mut sent = Vec::new();
+    let size = (360.0, 220.0);
+    pointer_with(&mut graph, Pointer::Down { x, y }, size, |r| {
+        sent.push(r.clone())
+    });
+    assert!(matches!(graph.drag, Drag::Rows { start_rows: 3, .. }));
+    pointer_with(&mut graph, Pointer::Drag { x, y }, size, |r| {
+        sent.push(r.clone())
+    });
+    assert!(!graph.edits.rows.contains_key(&2));
+    // Zoom around the same pointer without moving its world coordinate.
+    graph.camera = graph.camera.zoomed(2.0, (x, y));
+    pointer_with(&mut graph, Pointer::Drag { x, y }, size, |r| {
+        sent.push(r.clone())
+    });
+    assert!(!graph.edits.rows.contains_key(&2));
+    let end = y + 2.0 * super::super::ROW * graph.camera.zoom;
+    pointer_with(&mut graph, Pointer::Up { x, y: end }, size, |r| {
+        sent.push(r.clone())
+    });
+    assert!(matches!(
+        sent.as_slice(),
+        [Request::BusRows {
+            side: 2,
+            rows: 5,
+            ..
+        }]
+    ));
+    assert_eq!(graph.edits.rows.get(&2), Some(&5));
+    assert!(matches!(graph.drag, Drag::None));
+}
+
+#[test]
+fn resize_uses_the_current_bus_limit_and_does_not_create_phantom_channels() {
+    use yog_script_native::YsGraphBusLayout;
+    // Every legal row count for a representative bus matches the original
+    // static world-space geometry exactly; extreme and NaN motion is safe.
+    for channels in [0, 1, 32, 256, u16::MAX] {
+        for rows in [0, 1, 3, channels, u16::MAX] {
+            let geometry = YsGraphBusLayout::new(i32::from(rows), i32::from(channels));
+            let expected = if channels == 0 {
+                0
+            } else {
+                rows.clamp(1, channels)
+            };
+            assert_eq!(geometry.ys_Rows(), i32::from(expected));
+            assert_eq!(
+                geometry.ys_Height().to_bits(),
+                (super::super::HEAD + f32::from(expected) * super::super::ROW + 2.0 + GRIP)
+                    .to_bits()
+            );
+            assert_eq!(geometry.ys_Resize(100.0, 100.0), i32::from(expected));
+            assert_eq!(geometry.ys_Resize(100.0, f32::NAN), i32::from(expected));
+            assert_eq!(
+                geometry.ys_Resize(100.0, f32::INFINITY),
+                i32::from(channels)
+            );
+            assert_eq!(
+                geometry.ys_Resize(100.0, f32::NEG_INFINITY),
+                i32::from(channels != 0)
+            );
+        }
+    }
+    let mut snapshot = view();
+    snapshot.buses[0].channels = 0;
+    let empty = super::super::layout::layout(
+        &snapshot,
+        &super::super::Edits::default(),
+        360.0,
+        Camera::default(),
+        &|s| s.len() as f32 * 6.0,
+    );
+    assert!(!empty.pins.iter().any(|pin| pin.pin.node == Node::Bus(2)));
+    let mut graph = Graph::new(Some(view()));
+    graph.drag = Drag::Rows {
+        side: 2,
+        start_rows: 3,
+        grabbed_world_y: 100.0,
+        prior_rows: None,
+    };
+    graph.view.as_mut().unwrap().buses[0].channels = 2;
+    let mut sent = Vec::new();
+    pointer_with(
+        &mut graph,
+        Pointer::Up { x: 8.0, y: 200.0 },
+        (360.0, 220.0),
+        |r| sent.push(r.clone()),
+    );
+    assert!(matches!(
+        sent.as_slice(),
+        [Request::BusRows {
+            side: 2,
+            rows: 2,
+            ..
+        }]
+    ));
+    graph.drag = Drag::Rows {
+        side: 2,
+        start_rows: 2,
+        grabbed_world_y: 100.0,
+        prior_rows: None,
+    };
+    graph.view.as_mut().unwrap().buses.clear();
+    sent.clear();
+    pointer_with(
+        &mut graph,
+        Pointer::Up { x: 8.0, y: 200.0 },
+        (360.0, 220.0),
+        |r| sent.push(r.clone()),
+    );
+    assert!(sent.is_empty());
+    assert!(!graph.edits.rows.contains_key(&2));
+}
+
+#[test]
+fn canceling_a_resize_does_not_restore_an_acknowledged_or_overwrite_a_remote_row() {
+    let mut graph = Graph::new(Some(view()));
+    graph.edits.rows.insert(2, 5);
+    graph.drag = Drag::Rows {
+        side: 2,
+        start_rows: 5,
+        grabbed_world_y: 100.0,
+        prior_rows: Some(5),
+    };
+    let mut echoed = view();
+    echoed.buses[0].rows = 5;
+    graph.take(echoed);
+    let mut remote = view();
+    remote.buses[0].rows = 7;
+    graph.take(remote);
+    let mut sent = Vec::new();
+    pointer_with(
+        &mut graph,
+        Pointer::Drag { x: 8.0, y: 120.0 },
+        (360.0, 220.0),
+        |r| sent.push(r.clone()),
+    );
+    pointer_with(
+        &mut graph,
+        Pointer::Up { x: 8.0, y: 100.0 },
+        (360.0, 220.0),
+        |r| sent.push(r.clone()),
+    );
+    assert!(sent.is_empty());
+    assert!(!graph.edits.rows.contains_key(&2));
+    assert_eq!(graph.view.as_ref().unwrap().buses[0].rows, 7);
+    graph.edits.rows.insert(2, 5);
+    graph.drag = Drag::Rows {
+        side: 2,
+        start_rows: 5,
+        grabbed_world_y: 100.0,
+        prior_rows: Some(5),
+    };
+    pointer_with(
+        &mut graph,
+        Pointer::Up { x: 8.0, y: 100.0 },
+        (360.0, 220.0),
+        |r| sent.push(r.clone()),
+    );
+    assert!(sent.is_empty());
+    assert_eq!(graph.edits.rows.get(&2), Some(&5));
 }

@@ -43,7 +43,7 @@ use yog_api::sync::{Arc, LazyLock, Mutex, Once};
 use yog_api::ui::{Pointer, Rect, Surface};
 use yog_api::{GfxContext, Registry};
 use yog_kit::prelude::*;
-use yog_script_native::{YsGraphColumnLayout, YsGraphRowLayout};
+use yog_script_native::{YsGraphBusLayout, YsGraphColumnLayout, YsGraphRowLayout};
 
 use crate::board::{self, BoardFrame, BoardView, Node, Pin, Request};
 use crate::res::{Colors, Strings};
@@ -122,7 +122,7 @@ const GAP: f32 = YsGraphColumnLayout::k_Gap;
 const SIDE_GAP: f32 = YsGraphColumnLayout::k_SideGap;
 /// A bus node's width and the height of the bar that pulls it open.
 const BUS_W: f32 = 64.0;
-const GRIP: f32 = 4.0;
+const GRIP: f32 = YsGraphBusLayout::k_GripHeight;
 /// How near a pin the pointer has to be to take it.
 const REACH: f32 = 6.0;
 /// How far in from a node's edge its labels and title start.
@@ -199,10 +199,13 @@ enum Drag {
         from: (f32, f32),
         pan: (f32, f32),
     },
-    /// A bus node being pulled open or closed: its side, its top (local).
+    /// A bus node being pulled open or closed: its starting visible row
+    /// count and the grabbed world coordinate, invariant under camera zoom.
     Rows {
         side: u8,
-        top: f32,
+        start_rows: u16,
+        grabbed_world_y: f32,
+        prior_rows: Option<u16>,
     },
 }
 
@@ -262,6 +265,17 @@ impl Graph {
             .retain(|node, p| !view.layout.iter().any(|(n, q)| n == node && q == p));
         e.rows
             .retain(|side, r| !view.buses.iter().any(|b| b.index == *side && b.rows == *r));
+        if let Drag::Rows {
+            side, prior_rows, ..
+        } = &mut self.drag
+            && prior_rows.is_some_and(|rows| {
+                view.buses
+                    .iter()
+                    .any(|b| b.index == *side && b.rows == rows)
+            })
+        {
+            *prior_rows = None;
+        }
         self.view = Some(view);
     }
 }

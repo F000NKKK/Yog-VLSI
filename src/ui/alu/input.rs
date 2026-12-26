@@ -4,8 +4,9 @@
 use yog_api::ui::Pointer;
 
 use super::layout::PinAt;
-use super::{Camera, Drag, GRIP, Graph, HEAD, OFF_GRAPH, ROW};
+use super::{Camera, Drag, GRIP, Graph, OFF_GRAPH};
 use crate::board::{self, AluId, BoardView, Node, Request, Wire};
+use yog_script_native::YsGraphBusLayout;
 
 /// What the pointer did on the graph `g`; whether the graph took it.
 pub(super) fn pointer(g: &mut Graph, ev: Pointer, size: (f32, f32)) -> bool {
@@ -14,13 +15,13 @@ pub(super) fn pointer(g: &mut Graph, ev: Pointer, size: (f32, f32)) -> bool {
 
 /// Keep event routing testable without a loaded game host.
 fn pointer_with(g: &mut Graph, ev: Pointer, size: (f32, f32), send: impl FnOnce(&Request)) -> bool {
-    let Some(view) = g.view.as_ref() else {
+    if g.view.is_none() {
         return false;
-    };
+    }
     match ev {
         Pointer::Down { x, y } => {
             g.pointer = (x, y);
-            g.drag = pressed(g, view, x, y);
+            g.drag = pressed(g, g.view.as_ref().expect("board available"), x, y);
             true
         }
         Pointer::Drag { x, y } | Pointer::Move { x, y } => {
@@ -30,6 +31,10 @@ fn pointer_with(g: &mut Graph, ev: Pointer, size: (f32, f32), send: impl FnOnce(
         }
         Pointer::Up { x, y } => {
             g.pointer = (x, y);
+            // Some hosts coalesce the last move into the release event.
+            if matches!(g.drag, Drag::Rows { .. }) {
+                dragged(g, x, y);
+            }
             let target = g.layout.hit(x, y).cloned();
             let drag = std::mem::replace(&mut g.drag, Drag::None);
             if matches!(drag, Drag::FromSource { .. } | Drag::FromSink { .. })
@@ -37,7 +42,12 @@ fn pointer_with(g: &mut Graph, ev: Pointer, size: (f32, f32), send: impl FnOnce(
             {
                 return true;
             }
-            if let Some(request) = request(g, &view.alu, drag, target) {
+            if let Some(request) = request(
+                g,
+                &g.view.as_ref().expect("board available").alu,
+                drag,
+                target,
+            ) {
                 show_now(g, &request);
                 send(&request);
             }
@@ -80,12 +90,22 @@ fn pressed(g: &Graph, view: &BoardView, x: f32, y: f32) -> Drag {
                 && y >= n.y + n.h - GRIP * n.scale - 1.0
                 && y <= n.y + n.h + 1.0 =>
         {
-            Some((side, n.y))
+            let bus = view
+                .buses
+                .iter()
+                .find(|bus| bus.index == side && bus.channels > 0)?;
+            let geometry = YsGraphBusLayout::new(n.labels.len() as i32, i32::from(bus.channels));
+            Some((side, geometry.ys_Rows() as u16))
         }
         _ => None,
     });
-    if let Some((side, top)) = grip {
-        return Drag::Rows { side, top };
+    if let Some((side, start_rows)) = grip {
+        return Drag::Rows {
+            side,
+            start_rows,
+            grabbed_world_y: g.camera.to_world((x, y)).1,
+            prior_rows: g.edits.rows.get(&side).copied(),
+        };
     }
     match g.layout.hit(x, y).cloned() {
         Some(p) if p.usable && p.source => Drag::FromSource {
@@ -125,17 +145,35 @@ fn dragged(g: &mut Graph, x: f32, y: f32) {
         Drag::Pan { from, pan } => {
             g.camera = Camera { pan, ..g.camera }.panned(from, (x, y));
         }
-        Drag::Rows { side, top } => {
-            let z = g.camera.zoom;
-            let channels = g
-                .view
-                .as_ref()
-                .and_then(|view| view.buses.iter().find(|b| b.index == side))
-                .map_or(1, |b| b.channels);
-            let rows = ((y - top - (HEAD + 2.0 + GRIP) * z) / (ROW * z))
-                .round()
-                .clamp(1.0, f32::from(channels)) as u16;
-            g.edits.rows.insert(side, rows);
+        Drag::Rows {
+            side,
+            start_rows,
+            grabbed_world_y,
+            prior_rows,
+        } => {
+            let Some(bus) = g.view.as_ref().and_then(|view| {
+                view.buses
+                    .iter()
+                    .find(|b| b.index == side && b.channels > 0)
+            }) else {
+                g.edits.rows.remove(&side);
+                return;
+            };
+            let geometry = YsGraphBusLayout::new(i32::from(start_rows), i32::from(bus.channels));
+            let rows = geometry.ys_Resize(grabbed_world_y, g.camera.to_world((x, y)).1) as u16;
+            if rows == start_rows {
+                // Returning to the grabbed row cancels this gesture's preview,
+                // but an unacknowledged earlier request still belongs to it.
+                if let Some(prior) = prior_rows.filter(|prior| *prior != bus.rows) {
+                    g.edits.rows.insert(side, prior);
+                } else {
+                    g.edits.rows.remove(&side);
+                }
+            } else if rows == bus.rows {
+                g.edits.rows.remove(&side);
+            } else {
+                g.edits.rows.insert(side, rows);
+            }
         }
         _ => {}
     }
@@ -183,11 +221,21 @@ fn request(g: &Graph, alu: &AluId, drag: Drag, target: Option<PinAt>) -> Option<
             x: x.round(),
             y: y.round(),
         }),
-        Drag::Rows { side, .. } => g.edits.rows.get(&side).map(|&rows| Request::BusRows {
-            alu: alu.clone(),
+        Drag::Rows {
             side,
-            rows,
-        }),
+            start_rows,
+            prior_rows,
+            ..
+        } => g
+            .edits
+            .rows
+            .get(&side)
+            .filter(|&&rows| rows != start_rows && Some(rows) != prior_rows)
+            .map(|&rows| Request::BusRows {
+                alu: alu.clone(),
+                side,
+                rows,
+            }),
         Drag::Pan { .. } | Drag::None => None,
     }
 }

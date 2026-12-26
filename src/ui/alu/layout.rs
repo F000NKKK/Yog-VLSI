@@ -4,13 +4,14 @@
 
 use std::collections::HashMap;
 use yog_script_native::{
-    YsGraphColumnLayout, YsGraphPinHit, YsGraphPinRanges, YsGraphPoint, YsGraphRowLayout,
+    YsGraphBusLayout, YsGraphColumnLayout, YsGraphPinHit, YsGraphPinRanges, YsGraphPoint,
+    YsGraphRowLayout,
 };
 
 use super::flow::{flow_depths, flow_layout};
 use super::placement_lookup::PlacementLookup;
 use super::{
-    BUS_W, CHIP_LABEL_INSET, CHIP_W, Camera, EDGE, Edits, GAP, GRIP, HEAD, LABEL_INSET, PANEL_PAD,
+    BUS_W, CHIP_LABEL_INSET, CHIP_W, Camera, EDGE, Edits, GAP, HEAD, LABEL_INSET, PANEL_PAD,
     PIN_NAME_CUT, REACH, ROW, SIDE_GAP, SIDE_MIN_W, TEXT, TEXT_DIM, TITLE_CUT,
 };
 use crate::board::{BoardView, ChipView, Node, Pin, SideView};
@@ -322,14 +323,10 @@ impl Layouter<'_> {
         let mut bus_at = HashMap::new();
         for bus in &self.view.buses {
             let node = Node::Bus(bus.index);
-            let n_rows = self
-                .edits
-                .rows
-                .get(&bus.index)
-                .copied()
-                .unwrap_or(bus.rows)
-                .clamp(1, bus.channels.max(1));
-            let nh = HEAD + n_rows as f32 * ROW + 2.0 + GRIP;
+            let rows = self.edits.rows.get(&bus.index).copied().unwrap_or(bus.rows);
+            let geometry = YsGraphBusLayout::new(i32::from(rows), i32::from(bus.channels));
+            let n_rows = geometry.ys_Rows() as u16;
+            let nh = geometry.ys_Height();
             let (x, y) = self.placed(node).unwrap_or((EDGE, bus_y));
             bus_at.insert(bus.index, (x, y));
             bus_y += nh + GAP;
