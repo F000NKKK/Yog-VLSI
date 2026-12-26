@@ -240,3 +240,150 @@ fn reconnect_protocol_changes_only_the_expected_wire_atomically() {
     assert!(send(&mut b, from.clone(), Pin::new(Node::Out, "E")).is_err());
     assert_eq!(b.saved.wires, [Wire { from, to: dest }]);
 }
+
+#[test]
+fn bus_drives_match_previous_hashmap_transitions() {
+    use std::collections::BTreeMap;
+
+    let mut model = bus_drives::BoardBusDrives::default();
+    let mut previous = HashMap::<(u8, u8), u8>::new();
+    let mut seed = 0x6a09_e667_f3bc_c909u64;
+    let mut next = || {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+        seed >> 32
+    };
+    for frame in 0..1024 {
+        let mut current = HashMap::new();
+        // Full channel address space, duplicate aliases, empty frames and
+        // repeated unchanged frames. Every raw u8 signal is preserved.
+        let writes = if frame % 17 == 0 {
+            0
+        } else {
+            (next() % 3072) as usize
+        };
+        for _ in 0..writes {
+            let side = (next() % 6) as u8;
+            let channel = next() as u8;
+            let level = next() as u8;
+            current.insert((side, channel), level);
+            model.stage(side, channel, level);
+        }
+        let updates: BTreeMap<_, _> = current
+            .iter()
+            .filter(|(key, value)| previous.get(key) != Some(value))
+            .map(|(&key, &value)| (key, value))
+            .collect();
+        let removals: BTreeMap<_, _> = previous
+            .keys()
+            .filter(|key| !current.contains_key(key))
+            .map(|&key| (key, 0))
+            .collect();
+        let mut actual = Vec::new();
+        model.commit(|s, ch, value| actual.push(((s, ch), value)));
+        assert_eq!(
+            actual.len(),
+            updates.len() + removals.len(),
+            "frame {frame}"
+        );
+        let (actual_updates, actual_removals) = actual.split_at(updates.len());
+        assert_eq!(
+            actual_updates.iter().copied().collect::<BTreeMap<_, _>>(),
+            updates
+        );
+        assert_eq!(
+            actual_removals.iter().copied().collect::<BTreeMap<_, _>>(),
+            removals
+        );
+        previous = current;
+    }
+}
+
+#[test]
+fn all_bus_channels_distinguish_zero_presence_and_last_write() {
+    let mut drives = bus_drives::BoardBusDrives::default();
+    let mut emitted = Vec::new();
+    for level in 0..=u8::MAX {
+        // Every level and all 256 channels. First write is overwritten,
+        // never published as a transient; repeated frames stay silent.
+        for channel in 0..=u8::MAX {
+            drives.stage(5, channel, level.wrapping_add(1));
+            drives.stage(5, channel, level);
+        }
+        drives.commit(|s, ch, v| emitted.push((s, ch, v)));
+        assert_eq!(emitted.len(), 256);
+        assert!(
+            emitted
+                .iter()
+                .enumerate()
+                .all(|(ch, &out)| out == (5, ch as u8, level))
+        );
+        emitted.clear();
+        for channel in 0..=u8::MAX {
+            drives.stage(5, channel, level);
+        }
+        drives.commit(|s, ch, v| emitted.push((s, ch, v)));
+        assert!(emitted.is_empty());
+    }
+    drives.commit(|s, ch, v| emitted.push((s, ch, v)));
+    assert_eq!(emitted.len(), 256);
+    assert!(
+        emitted
+            .iter()
+            .enumerate()
+            .all(|(ch, &out)| out == (5, ch as u8, 0))
+    );
+    emitted.clear();
+    drives.commit(|s, ch, v| emitted.push((s, ch, v)));
+    assert!(emitted.is_empty());
+}
+
+#[test]
+fn board_bus_staging_uses_valid_channels_and_clears_disconnected_cables() {
+    let mut board = Board::new(Tier::Wood);
+    board.cables[2] = Some(cables::DIGITAL);
+    let from = Pin::new(Node::In, "N");
+    let last = Pin::new(Node::In, "S");
+    board.saved.wires = vec![
+        Wire {
+            from: from.clone(),
+            to: Pin::new(Node::Bus(2), "01"),
+        },
+        Wire {
+            from: last.clone(),
+            to: Pin::new(Node::Bus(2), "1"),
+        },
+        Wire {
+            from: from.clone(),
+            to: Pin::new(Node::Bus(2), "32"),
+        },
+        Wire {
+            from: from.clone(),
+            to: Pin::new(Node::Bus(2), "33"),
+        },
+        Wire {
+            from: from.clone(),
+            to: Pin::new(Node::Bus(255), "1"),
+        },
+        Wire {
+            from: Pin::new(Node::In, "absent"),
+            to: Pin::new(Node::Bus(2), "2"),
+        },
+    ];
+    let levels = HashMap::from([(from, 15), (last, 6)]);
+    let mut emitted = Vec::new();
+    board.stage_bus_drives(&levels);
+    board.bus_driven.commit(|s, ch, v| emitted.push((s, ch, v)));
+    assert_eq!(emitted, [(2, 0, 6), (2, 31, 15), (2, 1, 0)]);
+    emitted.clear();
+    board.stage_bus_drives(&levels);
+    board.bus_driven.commit(|s, ch, v| emitted.push((s, ch, v)));
+    assert!(emitted.is_empty());
+    board.cables[2] = None;
+    board.stage_bus_drives(&levels);
+    board.bus_driven.commit(|s, ch, v| emitted.push((s, ch, v)));
+    assert_eq!(emitted, [(2, 0, 0), (2, 31, 0), (2, 1, 0)]);
+    emitted.clear();
+    board.stage_bus_drives(&levels);
+    board.bus_driven.commit(|s, ch, v| emitted.push((s, ch, v)));
+    assert!(emitted.is_empty());
+}

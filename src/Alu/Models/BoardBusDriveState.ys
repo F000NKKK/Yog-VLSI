@@ -1,0 +1,55 @@
+// One physical ALU face owns its published and staged channel levels.
+// Zero means absent, while an explicit zero signal is encoded as one.
+// Only touched channels are visited; duplicate writes keep the last level.
+public sealed class BoardBusDriveState {
+    private i32[] _published = new i32[256];
+    private i32[] _staged = new i32[256];
+    private List<i32> _previousChannels = new List<i32>();
+    private List<i32> _nextChannels = new List<i32>();
+    private List<i32> _changes = new List<i32>();
+    private i32 _updates = 0;
+
+    public BoardBusDriveState() { }
+
+    public i32 Updates => _updates;
+    public i32 Changes => _changes.Count;
+
+    // The host supplies byte-sized channel and level values.
+    public void Stage(i32 channel, i32 level) {
+        let index = channel;
+        if (_staged[index] == 0) {
+            _nextChannels.Add(index);
+        }
+        _staged[index] = level + 1;
+    }
+
+    public void Commit() {
+        _changes.Clear();
+        for (let mut i = 0; i < _nextChannels.Count; i += 1) {
+            let channel = _nextChannels[i];
+            let encoded = _staged[channel];
+            if (_published[channel] != encoded) {
+                _changes.Add(channel * 256 + encoded - 1);
+            }
+            _published[channel] = encoded;
+        }
+        _updates = _changes.Count;
+        for (let mut i = 0; i < _previousChannels.Count; i += 1) {
+            let channel = _previousChannels[i];
+            if (_staged[channel] == 0) {
+                _published[channel] = 0;
+                _changes.Add(channel * 256);
+            }
+        }
+        _previousChannels.Clear();
+        for (let mut i = 0; i < _nextChannels.Count; i += 1) {
+            let channel = _nextChannels[i];
+            _previousChannels.Add(channel);
+            _staged[channel] = 0;
+        }
+        _nextChannels.Clear();
+    }
+
+    public readonly i32 Channel(i32 change) => (_changes[change] / 256);
+    public readonly i32 Level(i32 change) => (_changes[change] % 256);
+}

@@ -33,6 +33,7 @@ use crate::chip::{ChipMeta, CircuitData};
 use crate::content::Tier;
 use crate::vm::{PortMode, RedstoneVM};
 
+mod bus_drives;
 mod chip_simulation;
 mod protocol;
 mod server;
@@ -203,7 +204,7 @@ pub(super) struct Board {
     /// `cables` has been looked at.
     cables_known: bool,
     /// What this ALU last drove onto each bus channel `(side, channel)`.
-    bus_driven: HashMap<(u8, u8), u8>,
+    bus_driven: bus_drives::BoardBusDrives,
 }
 
 impl Board {
@@ -221,7 +222,7 @@ impl Board {
             side_names: HashMap::new(),
             cables: [None; 6],
             cables_known: false,
-            bus_driven: HashMap::new(),
+            bus_driven: bus_drives::BoardBusDrives::default(),
         }
     }
 
@@ -369,7 +370,7 @@ impl Board {
 
     /// A digital cable reaches side `i`: it's a bus.
     pub(super) fn is_bus(&self, i: usize) -> bool {
-        self.cables[i] == Some(cables::DIGITAL)
+        self.cables.get(i) == Some(&Some(cables::DIGITAL))
     }
 
     /// What every source drives now: the inputs coming into the ALU's sides,
@@ -471,27 +472,31 @@ impl Board {
                 driven.push((Pin::new(Node::Out, side), level));
             }
         }
-        // And onto the buses: what's wired into their channels; a channel
-        // nothing drives any more goes back to 0.
-        let mut now: HashMap<(u8, u8), u8> = HashMap::new();
-        for w in self.saved.wires.iter() {
+        self.stage_bus_drives(&levels);
+        self.bus_driven.commit(|side, channel, level| {
+            cables::bus_drive(
+                &alu.dimension,
+                alu.xyz(),
+                SIDES[usize::from(side)],
+                channel,
+                level,
+            );
+        });
+        levels.extend(driven);
+        self.levels = levels;
+    }
+
+    /// The last valid wire wins when persisted aliases name the same channel.
+    /// Missing sources drive zero; disappeared bus outputs are cleared at commit.
+    fn stage_bus_drives(&mut self, levels: &HashMap<Pin, u8>) {
+        for w in &self.saved.wires {
             if let Node::Bus(side) = w.to.node
                 && let Some(ch) = self.bus_channel(side, &w.to.name)
             {
-                now.insert((side, ch), levels.get(&w.from).copied().unwrap_or(0));
+                self.bus_driven
+                    .stage(side, ch, levels.get(&w.from).copied().unwrap_or(0));
             }
         }
-        for (&(side, ch), &level) in &now {
-            if self.bus_driven.get(&(side, ch)) != Some(&level) {
-                cables::bus_drive(&alu.dimension, alu.xyz(), SIDES[side as usize], ch, level);
-            }
-        }
-        for &(side, ch) in self.bus_driven.keys().filter(|k| !now.contains_key(k)) {
-            cables::bus_drive(&alu.dimension, alu.xyz(), SIDES[side as usize], ch, 0);
-        }
-        self.bus_driven = now;
-        levels.extend(driven);
-        self.levels = levels;
     }
 
     pub(super) fn view(&self, alu: &AluId) -> BoardView {
