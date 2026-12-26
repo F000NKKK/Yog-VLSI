@@ -161,12 +161,18 @@ fn migrated_mesh_matches_frame_and_depth_for_all_modes() {
         for (w, h) in [(31, 65), (128, 128), (256, 96)] {
             for ticks in [0.0, 1.5, 23.0, 256.0] {
                 let mut old = Raster::new(w, h, 0x12);
+                old.ensure_depth();
                 reference_mesh(&mut old, &draw, ticks);
                 let mut new = Raster::new(w, h, 0x12);
                 new.mesh(&draw, ticks);
                 assert_eq!(new.px, old.px);
-                for (a, b) in new.depth.into_iter().zip(old.depth) {
-                    assert_component(a, b);
+                if new.depth.is_empty() {
+                    assert!(old.depth.iter().all(|&depth| depth == f32::MIN));
+                } else {
+                    assert_eq!(new.depth.len(), old.depth.len());
+                    for (a, b) in new.depth.into_iter().zip(old.depth) {
+                        assert_component(a, b);
+                    }
                 }
                 let ops = [
                     Op::Clear {

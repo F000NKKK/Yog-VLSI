@@ -44,6 +44,7 @@ fn reference_triangle(raster: &mut Raster, p: [[f32; 3]; 3], c: [u8; 4]) {
 
 fn assert_same(actual: &Raster, expected: &Raster) {
     assert_eq!(actual.px, expected.px);
+    assert_eq!(actual.depth.len(), expected.depth.len());
     assert!(
         actual
             .depth
@@ -57,6 +58,8 @@ fn assert_same(actual: &Raster, expected: &Raster) {
 fn triangle_matches_clipping_winding_and_depth() {
     let mut actual = Raster::new(13, 9, 0);
     let mut expected = Raster::new(13, 9, 0);
+    actual.ensure_depth();
+    expected.ensure_depth();
     let pixels = actual.px.as_ptr();
     let depth = actual.depth.as_ptr();
     let mut state = 0xDEADBEEFu32;
@@ -87,6 +90,8 @@ fn triangle_matches_clipping_winding_and_depth() {
 fn triangle_matches_nonfinite_and_degenerate_coordinates() {
     let mut actual = Raster::new(8, 9, 0);
     let mut expected = Raster::new(8, 9, 0);
+    actual.ensure_depth();
+    expected.ensure_depth();
     let values = [
         f32::NAN,
         f32::INFINITY,
@@ -139,6 +144,8 @@ fn compare_triangle_kernel_to_original_rust() {
             .collect();
         let mut current = Raster::new(size, size, 0);
         let mut original = Raster::new(size, size, 0);
+        current.ensure_depth();
+        original.ensure_depth();
         let repeats = if size >= 256 { 4 } else { 64 };
         let mut old = Vec::new();
         let mut new = Vec::new();

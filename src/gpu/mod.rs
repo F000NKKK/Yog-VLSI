@@ -17,8 +17,8 @@
 
 use yog_api::Schema;
 use yog_script_native::{
-    YsMeshBufferCursor, YsPerspectiveProjection, YsProjectedVertex, YsRgb332Color, YsRgbaPixel,
-    YsScreenVertex, YsViewTransform,
+    YsMeshBufferCursor, YsPerspectiveProjection, YsProjectedVertex, YsRasterTriangle,
+    YsRgb332Color, YsRgbaPixel, YsScreenVertex, YsViewTransform,
 };
 
 /// The widest and tallest a screen can be, in pixels.
@@ -41,6 +41,8 @@ pub mod reg;
 mod color_tests;
 #[cfg(test)]
 mod cursor_tests;
+#[cfg(test)]
+mod frame_buffer_tests;
 #[cfg(test)]
 mod lighting_tests;
 #[cfg(test)]
@@ -316,8 +318,21 @@ impl Raster {
             w: w as i32,
             h: h as i32,
             px: vec![rgba(c, 1.0); n],
-            depth: vec![f32::MIN; n],
+            depth: Vec::new(),
         }
+    }
+
+    /// Only filled faces need depth. Once materialized, keep its storage
+    /// through clears for subsequent faces of the same frame.
+    fn ensure_depth(&mut self) {
+        if self.depth.is_empty() {
+            self.depth.resize(self.px.len(), f32::MIN);
+        }
+    }
+
+    fn clear(&mut self, color: u8) {
+        self.px.fill(rgba(color, 1.0));
+        self.depth.fill(f32::MIN);
     }
 
     fn into_pixels(self) -> Vec<u8> {
@@ -337,10 +352,13 @@ impl Raster {
     }
 
     /// A filled triangle of screen points with depths (bigger is nearer).
+    #[cfg(test)]
     fn triangle(&mut self, p: [[f32; 3]; 3], c: [u8; 4]) {
-        let triangle = yog_script_native::YsRasterTriangle::new(
-            p[0][0], p[0][1], p[0][2], p[1][0], p[1][1], p[1][2], p[2][0], p[2][1], p[2][2],
-        );
+        self.paint_triangle(&triangle_model(p), c);
+    }
+
+    fn paint_triangle(&mut self, triangle: &YsRasterTriangle, c: [u8; 4]) {
+        self.ensure_depth();
         triangle.ys_Draw(
             self.px.as_flattened_mut(),
             &mut self.depth,
@@ -380,6 +398,11 @@ fn screen_point(p: YsScreenVertex) -> [f32; 3] {
 /// A frame as an image `ticks` after it was shown: its width, height and
 /// RGBA bytes, rows from the top.
 pub fn render(ops: &[Op], ticks: f32) -> (u16, u16, Vec<u8>) {
+    let raster = rasterize(ops, ticks);
+    (raster.w as u16, raster.h as u16, raster.into_pixels())
+}
+
+fn rasterize(ops: &[Op], ticks: f32) -> Raster {
     let (w, h) = ops
         .iter()
         .find_map(|op| match op {
@@ -388,13 +411,16 @@ pub fn render(ops: &[Op], ticks: f32) -> (u16, u16, Vec<u8>) {
         })
         .unwrap_or((DEFAULT_SIZE, DEFAULT_SIZE));
     let (w, h) = (w.clamp(1, MAX_SIZE), h.clamp(1, MAX_SIZE));
-    let mut r = Raster::new(w, h, 0);
-    for op in ops {
+    // A leading clear is exactly the initial background, including the
+    // implicit untouched depth. Avoid writing the entire color buffer twice.
+    let (background, remaining) = match ops.split_first() {
+        Some((Op::Clear { color, .. }, rest)) => (*color, rest),
+        _ => (0, ops),
+    };
+    let mut r = Raster::new(w, h, background);
+    for op in remaining {
         match op {
-            Op::Clear { color, .. } => {
-                r.px.fill(rgba(*color, 1.0));
-                r.depth.fill(f32::MIN);
-            }
+            Op::Clear { color, .. } => r.clear(*color),
             Op::Pixel { x, y, color } => r.put(*x as i32, *y as i32, rgba(*color, 1.0)),
             Op::Line { from, to, color } => r.line(
                 (from.0 as i32, from.1 as i32),
@@ -404,7 +430,13 @@ pub fn render(ops: &[Op], ticks: f32) -> (u16, u16, Vec<u8>) {
             Op::Draw(d) => r.mesh(d, ticks),
         }
     }
-    (w, h, r.into_pixels())
+    r
+}
+
+fn triangle_model(p: [[f32; 3]; 3]) -> YsRasterTriangle {
+    YsRasterTriangle::new(
+        p[0][0], p[0][1], p[0][2], p[1][0], p[1][1], p[1][2], p[2][0], p[2][1], p[2][2],
+    )
 }
 
 impl Raster {
@@ -453,13 +485,12 @@ impl Raster {
                 screen_point(b.ys_Screen()),
                 screen_point(c.ys_Screen()),
             );
-            // On screen y grows down: counter-clockwise faces us when this is negative.
-            let facing = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-            if facing >= 0.0 {
+            let triangle = triangle_model([a, b, c]);
+            if !triangle.ys_FacesViewer() {
                 continue;
             }
             let shade = lighting.ys_Shade(va, vb, vc);
-            self.triangle([a, b, c], rgba_bytes(color.ys_Shade(shade)));
+            self.paint_triangle(&triangle, rgba_bytes(color.ys_Shade(shade)));
         }
     }
 }
