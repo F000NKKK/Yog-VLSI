@@ -272,11 +272,12 @@ impl RedstoneVM {
                     .map(|d| self.side_input(i, d))
                     .max()
                     .unwrap_or(0);
+                let signal =
+                    yog_script_native::YsComparatorSignal::new(i32::from(back), i32::from(side));
                 let power = match mode {
-                    ComparatorMode::Compare if back >= side => back,
-                    ComparatorMode::Compare => 0,
-                    ComparatorMode::Subtract => back.saturating_sub(side),
-                };
+                    ComparatorMode::Compare => signal.ys_Compare(),
+                    ComparatorMode::Subtract => signal.ys_Subtract(),
+                } as u8;
                 Cell { power, ..cell }
             }
             BlockType::Observer { facing } => {

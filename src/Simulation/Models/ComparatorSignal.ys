@@ -1,0 +1,6 @@
+// Inputs sampled by the host from the comparator's back and strongest side.
+// Compare passes the back signal when it is high enough; subtract clamps at zero.
+public record ComparatorSignal(i32 Back, i32 Side) {
+    public readonly i32 Compare() => Back >= Side ? Back : 0;
+    public readonly i32 Subtract() => Back >= Side ? Back - Side : 0;
+}
