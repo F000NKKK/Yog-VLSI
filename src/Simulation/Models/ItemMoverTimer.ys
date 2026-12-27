@@ -1,0 +1,8 @@
+// A mover's timer is host-persisted as a byte. A hopper is ready immediately
+// at zero or when its cooldown expires; a dropper fires only at expiry.
+public record ItemMoverTimer(i32 Timer) {
+    public readonly bool Pending() => Timer > 0;
+    public readonly bool HopperReady() => Timer <= 1;
+    public readonly bool DropperReady() => Timer == 1;
+    public readonly i32 Next() => Timer > 0 ? Timer - 1 : 0;
+}

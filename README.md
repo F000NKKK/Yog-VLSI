@@ -99,7 +99,7 @@ tick, so even a large machine can't slow the server down.
 The native observer now uses two scalar Yog Script records for its exact
 fingerprint and pulse transition; the host retains neighbor sampling,
 tick width and the saved cell layout. See [observer parity](docs/native-observer.md).
-The dropper edge timer likewise uses a [native Yog Script model](docs/native-dropper.md).
+The dropper edge and hopper/dropper countdowns likewise use [native Yog Script models](docs/native-dropper.md).
 
 ## 📚 Ready-made circuits
 

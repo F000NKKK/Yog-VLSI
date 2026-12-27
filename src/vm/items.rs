@@ -177,11 +177,12 @@ impl RedstoneVM {
         for k in 0..self.movers.len() {
             let Some(&i) = self.movers.get(k) else { break };
             let cell = *self.get(i);
+            let timer = yog_script_native::YsItemMoverTimer::new(i32::from(cell.timer));
             match cell.block {
                 BlockType::Hopper { facing } => {
-                    if cell.timer > 0 {
-                        self.get_mut(i).timer -= 1;
-                        if cell.timer > 1 {
+                    if timer.ys_Pending() {
+                        self.get_mut(i).timer = timer.ys_Next() as u8;
+                        if !timer.ys_HopperReady() {
                             continue;
                         }
                     }
@@ -200,9 +201,9 @@ impl RedstoneVM {
                         self.get_mut(i).timer = 4;
                     }
                 }
-                BlockType::Dropper { facing, .. } if cell.timer > 0 => {
-                    self.get_mut(i).timer -= 1;
-                    if cell.timer == 1 {
+                BlockType::Dropper { facing, .. } if timer.ys_Pending() => {
+                    self.get_mut(i).timer = timer.ys_Next() as u8;
+                    if timer.ys_DropperReady() {
                         let to = self.at(i, facing).filter(|&t| self.get(t).holds_items());
                         self.transfer(i, to, true);
                     }

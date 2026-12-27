@@ -367,6 +367,7 @@ mod dropper_transition_tests;
 mod inventory_random_state_tests;
 mod inventory_snapshots;
 mod inventory_transfer_tests;
+mod item_mover_timer_tests;
 mod observer_signal_tests;
 mod repeater_state_tests;
 
