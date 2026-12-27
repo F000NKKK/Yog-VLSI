@@ -213,6 +213,31 @@ public final class ComponentTickParity {
         }
     }
 
+    private static void validateSharedObserverFingerprint() {
+        int[] words = {0, 1, -1, Integer.MIN_VALUE, Integer.MAX_VALUE,
+            0x12345678, 0x80000001, 0x7f000000};
+        int[] powers = {Integer.MIN_VALUE, -257, -1, 256, 257, Integer.MAX_VALUE};
+        int checked = 0;
+        for (int low : words) for (int high : words) {
+            for (int power = 0; power <= 255; power++) {
+                assertObserverFingerprint(low, high, power);
+                checked++;
+            }
+            for (int power : powers) {
+                assertObserverFingerprint(low, high, power);
+                checked++;
+            }
+        }
+        System.out.printf("%d observer fingerprints: exact wrapped words and power%n", checked);
+    }
+
+    private static void assertObserverFingerprint(int low, int high, int power) {
+        int expected = ((low ^ high) * -1640531527) ^ (power * 16777216);
+        var fingerprint = new ObserverFingerprintScript.ObserverFingerprint(low, high, power);
+        if (fingerprint.Encode() != expected)
+            throw new AssertionError("observer fingerprint " + low + ":" + high + ":" + power);
+    }
+
     private static void sharedComponentRules() {
         for (int back = 0; back < 256; back++) {
             for (int side = 0; side < 256; side++) {
@@ -243,6 +268,7 @@ public final class ComponentTickParity {
 
     public static void main(String[] args) throws Exception {
         sharedComponentRules();
+        validateSharedObserverFingerprint();
         validateSharedRepeater();
         validateSignedComparatorInputs();
         validateWorkspaceOwnership();

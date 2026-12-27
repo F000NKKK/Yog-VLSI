@@ -170,6 +170,8 @@ fn component_tick_codegen_has_no_native_or_ref_calls() {
         "\n",
         include_str!("../../../src/Simulation/Models/DropperTransition.ys"),
         "\n",
+        include_str!("../../../src/Simulation/Models/ObserverFingerprint.ys"),
+        "\n",
         include_str!("../../../src/Simulation/Models/ObserverTransition.ys"),
         "\n",
         include_str!("../../../src/Simulation/Systems/ComponentTick.ys"),

@@ -191,7 +191,9 @@ public sealed class ComponentTick {
         let structural = kind == BlockCode.Air || kind == BlockCode.Solid
             || kind == BlockCode.Transparent || kind == BlockCode.Immovable;
         let shown = structural ? 0 : power;
-        // Exact wrapping native u32 fingerprint; JVM i32 preserves the bits.
-        return (code * (-1640531527)) ^ (shown * 16777216);
+        // The JVM board stores the low word; the same model also accepts the
+        // high word used by the native host.
+        let fingerprint = new ObserverFingerprint(code, 0, shown);
+        return fingerprint.Encode();
     }
 }

@@ -20,6 +20,10 @@ fn main() {
             include_str!("../../../src/Simulation/Models/DropperTransition.ys"),
         ),
         (
+            "ObserverFingerprint.ys",
+            include_str!("../../../src/Simulation/Models/ObserverFingerprint.ys"),
+        ),
+        (
             "ObserverTransition.ys",
             include_str!("../../../src/Simulation/Models/ObserverTransition.ys"),
         ),
