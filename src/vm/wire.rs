@@ -8,21 +8,24 @@ use super::{BlockType, Facing, PortMode, RedstoneVM};
 impl RedstoneVM {
     /// The wire cells wire `i` passes power to and from: next to it, one up
     /// (nothing solid above `i`) or one down (nothing solid beside it).
-    pub(super) fn wire_links(&self, i: u32) -> impl Iterator<Item = u32> + '_ {
+    pub(super) fn wire_links(&self, i: u32) -> impl Iterator<Item = u32> + use<> {
         let open_above = !self.next(i, Facing::Up).is_solid();
-        Facing::HORIZONTAL.into_iter().filter_map(move |d| {
-            let n = self.at(i, d)?;
-            let side = self.get(n);
-            if side.is_wire() {
-                return Some(n);
-            }
-            if side.is_solid() {
-                let up = self.at(n, Facing::Up)?;
-                return (open_above && self.get(up).is_wire()).then_some(up);
-            }
-            let down = self.at(n, Facing::Down)?;
-            self.get(down).is_wire().then_some(down)
-        })
+        Facing::HORIZONTAL
+            .map(|d| {
+                let n = self.at(i, d)?;
+                let side = self.get(n);
+                if side.is_wire() {
+                    return Some(n);
+                }
+                if side.is_solid() {
+                    let up = self.at(n, Facing::Up)?;
+                    return (open_above && self.get(up).is_wire()).then_some(up);
+                }
+                let down = self.at(n, Facing::Down)?;
+                self.get(down).is_wire().then_some(down)
+            })
+            .into_iter()
+            .flatten()
     }
 
     /// Wire `i` turns toward direction `d` (to wire, up or down a step, or
@@ -63,12 +66,6 @@ impl RedstoneVM {
         }
     }
 
-    /// Wire `i` powers the block in direction `d` (this step's shape).
-    pub(super) fn wire_points(&self, i: u32, d: Facing) -> bool {
-        let bit = Facing::ALL.iter().position(|&f| f == d).unwrap_or(0);
-        self.get(i).points & (1 << bit) != 0
-    }
-
     /// The power cell `i`'s neighbour in direction `d` gives it: a
     /// component's weak power, a solid block's strong one (with
     /// `wire`: its whole power), wire's level where it points at `i`.
@@ -76,8 +73,9 @@ impl RedstoneVM {
         let Some(n) = self.at(i, d) else { return 0 };
         let c = self.get(n);
         if c.is_wire() {
-            return if wire && self.wire_points(n, d.opposite()) {
-                c.power
+            return if wire {
+                yog_script_native::YsWireSignal::new(i32::from(c.power), i32::from(c.points))
+                    .ys_Toward(d.opposite().index() as i32) as u8
             } else {
                 0
             };
@@ -137,8 +135,9 @@ impl RedstoneVM {
                 if self.get(i).power != level {
                     continue;
                 }
-                let links: Vec<u32> = self.wire_links(i).collect();
-                for n in links {
+                // At most one immutable neighbor per horizontal direction.
+                // The value snapshot does not borrow the grid or allocate.
+                for n in self.wire_links(i) {
                     if self.get(n).power < level - 1 {
                         self.get_mut(n).power = level - 1;
                         buckets[level as usize - 1].push(n);
@@ -159,8 +158,14 @@ impl RedstoneVM {
                 .into_iter()
                 .filter_map(|d| {
                     let n = self.at(i, d)?;
-                    (self.get(n).is_wire() && self.wire_points(n, d.opposite()))
-                        .then(|| self.get(n).power)
+                    let c = self.get(n);
+                    c.is_wire().then(|| {
+                        yog_script_native::YsWireSignal::new(
+                            i32::from(c.power),
+                            i32::from(c.points),
+                        )
+                        .ys_Toward(d.opposite().index() as i32) as u8
+                    })
                 })
                 .max()
                 .unwrap_or(0);

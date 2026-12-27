@@ -1,0 +1,5 @@
+// A wire's published power and point mask, in the canonical six-face order.
+// The host resolves neighboring cells; this value owns directional reception.
+public record WireSignal(i32 Power, i32 Points) {
+    public readonly i32 Toward(i32 face) => (Points & (1 << face)) != 0 ? Power : 0;
+}

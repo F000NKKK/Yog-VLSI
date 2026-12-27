@@ -349,6 +349,7 @@ pub(super) mod nested_recursive_snapshots;
 mod nested_wire_snapshots;
 
 mod wire_shape_tests;
+mod wire_signal_tests;
 mod wire_snapshots;
 
 mod electrical_snapshots;
