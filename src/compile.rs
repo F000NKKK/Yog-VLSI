@@ -51,8 +51,8 @@ const ON: u8 = crate::vm::MAX_POWER;
 enum Slot {
     Working,
     Ready(Arc<Table>),
-    /// It stays redstone (and why).
-    Redstone(#[allow(dead_code)] String),
+    /// It stays redstone; the reason was logged at the decision.
+    Redstone,
 }
 
 static TABLES: LazyLock<Mutex<HashMap<String, Slot>>> = LazyLock::new(Default::default);
@@ -170,7 +170,7 @@ fn table_for(
             }
             Err(why) => {
                 yog_api::info!("[yog-vlsi] chip {key} runs as redstone: {why}");
-                Slot::Redstone(why)
+                Slot::Redstone
             }
         };
         let ready = match &slot {

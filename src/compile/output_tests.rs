@@ -181,3 +181,14 @@ fn dense_output_trace_cost() {
         );
     }
 }
+
+#[test]
+fn rejected_compilation_remains_cached_without_retaining_its_reason() {
+    let key = "test:reject-wide-input";
+    let vm = RedstoneVM::new(8);
+    let inputs = [(0, 0, 0); 13];
+    assert!(table_for(key, &vm, &inputs, &[]).is_none());
+    assert!(matches!(TABLES.lock().get(key), Some(Slot::Redstone)));
+    assert!(table_for(key, &vm, &[], &[]).is_none());
+    assert!(matches!(TABLES.lock().remove(key), Some(Slot::Redstone)));
+}

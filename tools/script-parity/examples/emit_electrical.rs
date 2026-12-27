@@ -12,6 +12,10 @@ fn main() {
         "\n",
         include_str!("../fixtures/WireTopologyFixture.ys"),
         "\n",
+        include_str!("../../../src/Simulation/Models/WireShape.ys"),
+        "\n",
+        include_str!("../../../src/Simulation/Models/WireSignal.ys"),
+        "\n",
         include_str!("../../../src/Simulation/Systems/PowerBeforeWire.ys"),
         "\n",
         include_str!("../../../src/Simulation/Systems/PowerReception.ys")

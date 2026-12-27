@@ -22,14 +22,14 @@ YOG_LOADER_SOURCE=/path/to/Yog-Mod-Loader \
 ```
 
 This does not rewrite the checked-in dependency manifest or lock. The
-registry interpreter 0.7.0 predates the detached `ToArray` operation now
-used by the wire topology; the four interpreter wire cases require the
-fixed Loader source until its next registry release. The compiled JVM
-parity scripts are independent of that interpreter limitation.
+published beta.14 toolchain (CLI 0.64.1, analyze 0.8.6, run 0.7.2,
+Java emitter 0.7.5) now supports the shared wire shape and directional
+signal rules in the interpreter. The isolated source harness remains
+available for future unpublished changes.
 
 
-This isolated development-only crate uses the published interpreter and
-analyzer from the Yog CLI 0.60.0 toolchain. It imports the **actual** native
+This isolated development-only crate uses pinned published interpreter and
+analyzer versions. It imports the **actual** native
 GPU module from `src/gpu`, rather than maintaining a second Rust oracle.
 `fixtures/GpuRaster2D.ys` is the candidate 2D batch kernel. The tests compare
 every RGBA byte with Rust (palette, clear/overwrite, all line octants,

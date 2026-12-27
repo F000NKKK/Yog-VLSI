@@ -70,7 +70,7 @@ public sealed class PowerReception {
             let neighbor = geometry.Neighbor(rank, face);
             if (neighbor < 0) { continue; }
             let opposite = FaceDirection.Opposite(face);
-            let power = electrical.IsWire(neighbor) ? (FaceDirection.Points(points[neighbor], opposite) ? powers[neighbor] : 0)
+            let power = electrical.IsWire(neighbor) ? new WireSignal(powers[neighbor], points[neighbor]).Toward(opposite)
                 : (electrical.IsSolid(neighbor) ? weak[neighbor] : electrical.WeakAt(neighbor, opposite));
             if (power > strongest) { strongest = power; }
         }
@@ -107,6 +107,7 @@ public sealed class PowerReception {
 
     private readonly i32 WirePower(i32 rank, i32 receivingFace, in PowerBeforeWire before, in i32[] powers) {
         let points = before.WirePoints(rank);
-        return FaceDirection.Points(points, FaceDirection.Opposite(receivingFace)) ? powers[rank] : 0;
+        let signal = new WireSignal(powers[rank], points);
+        return signal.Toward(FaceDirection.Opposite(receivingFace));
     }
 }

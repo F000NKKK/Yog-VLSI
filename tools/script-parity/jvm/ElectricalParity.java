@@ -12,6 +12,8 @@ import vlsi.parity.WirePropagationScript.WirePropagation;
 import vlsi.parity.WirePropagationScript.WireWorkspace;
 import vlsi.parity.CellElectricalScript.WireTopologyFixture;
 import vlsi.parity.CellElectricalScript.BoardGeometry;
+import vlsi.parity.CellElectricalScript.WireShape;
+import vlsi.parity.CellElectricalScript.WireSignal;
 
 /** Compare the actual native cell semantics and composed JVM electrical passes. */
 public final class ElectricalParity {
@@ -219,7 +221,28 @@ public final class ElectricalParity {
             throw new AssertionError("geometry independence, resize or wrap failure");
     }
 
+    private static void sharedWireRules() {
+        for (int turns = 0; turns < 16; turns++) {
+            int mask = turns == 0 ? 15 : Integer.bitCount(turns) == 1
+                ? ((turns & 3) != 0 ? 3 : 12) : turns;
+            if (new WireShape(turns).Points() != (mask | 32))
+                throw new AssertionError("wire shape " + turns);
+        }
+        for (int power = 0; power < 16; power++) {
+            for (int points = 0; points < 64; points++) {
+                var signal = new WireSignal(power, points);
+                for (int face = 0; face < 6; face++) {
+                    int expected = (points / (1 << face)) % 2 == 1 ? power : 0;
+                    if (signal.Toward(face) != expected)
+                        throw new AssertionError("wire signal " + power + ":" + points + ":" + face);
+                }
+            }
+        }
+        System.out.println("16 wire shapes and 6144 directional signals: exact shared rules");
+    }
+
     public static void main(String[] args) throws Exception {
+        sharedWireRules();
         geometryOwnership();
         receptionOwnership();
         System.out.printf("%d native cell-state cases: exact kind, connection and directional emissions%n", cells(args[0]));

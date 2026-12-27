@@ -21,7 +21,7 @@ VLSI_TOPOLOGY_FIXTURES="$work/topology.bin" VLSI_WIRE_FIXTURES="$work/wires.bin"
     cargo test --locked --manifest-path obj/Cargo.toml --lib vm::tests::wire_snapshots::export_native_wire_ \
     -- --ignored | tee "$work/wire-reference.log"
 "$generator" script src/Simulation/{FaceDirection,BlockCode}.ys \
-    src/Simulation/Models/{BoardGeometry,WireTopology}.ys \
+    src/Simulation/Models/{BoardGeometry,WireTopology,WireShape,WireSignal}.ys \
     src/Simulation/Systems/{CellElectrical,PowerBeforeWire,PowerReception,WireScratch}.ys \
     >"$work/electrical.g.rs"
 # A separate crate exercises the generated public surface; inspect optimized

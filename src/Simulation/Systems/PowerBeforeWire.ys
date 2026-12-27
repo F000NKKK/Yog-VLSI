@@ -75,18 +75,15 @@ public sealed class PowerBeforeWire {
 
     private readonly i32 Shape(in CellElectrical electrical, in BoardGeometry geometry, i32 rank) {
         let mut mask = 0;
-        let mut connections = 0;
         let above = geometry.Neighbor(rank, FaceDirection.Up);
         let openAbove = !electrical.IsSolid(above);
         for (let mut face = 0; face < FaceDirection.HorizontalCount; face += 1) {
             if (Connects(in electrical, in geometry, rank, face, openAbove)) {
                 mask += FaceDirection.Bit(face);
-                connections += 1;
             }
         }
-        if (connections == 0) { mask = FaceDirection.Horizontal; }
-        else if (connections == 1) { mask = StraightAxis(mask); }
-        return mask + FaceDirection.Bit(FaceDirection.Down);
+        let shape = new WireShape(mask);
+        return shape.Points;
     }
 
     private readonly bool Connects(in CellElectrical electrical, in BoardGeometry geometry,
@@ -102,9 +99,4 @@ public sealed class PowerBeforeWire {
         return electrical.IsWire(geometry.Below(rank, face));
     }
 
-    private readonly i32 StraightAxis(i32 mask) {
-        let northSouth = FaceDirection.Bit(FaceDirection.North) + FaceDirection.Bit(FaceDirection.South);
-        let eastWest = FaceDirection.Bit(FaceDirection.East) + FaceDirection.Bit(FaceDirection.West);
-        return FaceDirection.Points(mask, FaceDirection.North) || FaceDirection.Points(mask, FaceDirection.South) ? northSouth : eastWest;
-    }
 }
