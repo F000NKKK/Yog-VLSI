@@ -1,0 +1,24 @@
+{
+    kind: "dimension",
+    id: "editor",
+    dimension_type: {
+        min_y: 0,
+        height: 384,
+        logical_height: 384,
+        has_sky_light: false,
+        has_ceiling: false,
+        ambient_light: 1.0,
+        coordinate_scale: 1.0,
+        ultrawarm: false,
+        beds_explode: false,
+        respawn_anchors_explode: false,
+        piglin_safe: false,
+        natural: false,
+        effects: "minecraft:the_end"
+    },
+    biome: "@biome:minecraft:plains",
+    structures: false,
+    features: false,
+    mob_spawning: false,
+    generator: "editor_terrain"
+}

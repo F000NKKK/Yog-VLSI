@@ -22,7 +22,7 @@ yog_api::resources!();
 // `crate::content` — ids and definitions of content/ blocks and items.
 yog_api::content!();
 
-use yog_api::{Mod, Registry, YogDimensionDef, YogDimensionTypeDef, info};
+use yog_api::{Mod, Registry, info};
 
 pub struct YogVlsi;
 
@@ -30,7 +30,6 @@ impl Mod for YogVlsi {
     fn register(registry: &mut Registry) {
         info!("[yog-vlsi] initializing VLSI microchip system...");
         yog_script_native::register(registry);
-        editor_dimension(registry);
         item_texts(registry);
         workbench::setup(registry);
         alu::setup(registry);
@@ -45,34 +44,6 @@ impl Mod for YogVlsi {
         lifecycle(registry);
         info!("[yog-vlsi] ready.");
     }
-}
-
-/// A dedicated pocket dimension for the circuit editor (see `editor.rs`):
-/// void terrain — the editor lays its own floor and barrier box per
-/// session, so the generator itself has nothing to do.
-fn editor_dimension(registry: &mut Registry) {
-    registry.register_dimension(
-        &YogDimensionDef::new(editor::DIMENSION_ID)
-            .dimension_type(
-                YogDimensionTypeDef::default()
-                    .ambient_light(1.0)
-                    .has_sky_light(false)
-                    .has_ceiling(false)
-                    .natural(false)
-                    .piglin_safe(false)
-                    .effects(yog_api::yog_ids::game::THE_END)
-                    .min_y(0)
-                    .height(384)
-                    .logical_height(384),
-            )
-            .generator_type(editor::GENERATOR_ID)
-            .structures(false)
-            .features(false)
-            .mob_spawning(false),
-    );
-    registry.register_chunk_generator(editor::GENERATOR_ID, |_writer| {
-        // Void — the editor builds its own floor/walls per session.
-    });
 }
 
 /// What a written Blueprint and a fabricated chip show in their tooltips.

@@ -1,9 +1,9 @@
 //! Virtual circuit editor.
 //!
 //! Runs in a dedicated pocket dimension (`DIMENSION_ID`, declared in
-//! `lib.rs`). Each player gets a lane of their own: a cube the size of the
-//! chip's tier on every side (a tier-256 chip: 256³), wrapped in a shell of
-//! barriers one block thick — 258³ in all. The shell can't be broken, not
+//! `content/editor.ydef`). Each player gets a lane of their own: a cube the
+//! size of the chip's tier on every side (a tier-256 chip: 256³), wrapped
+//! in a shell of barriers one block thick — 258³ in all. The shell can't be broken, not
 //! even in creative. Past the barriers (seen through them) a second shell
 //! shows where the field ends: grey wool, a cyan grid every 8 blocks from
 //! the field's corner, sea lanterns where its lines cross.
@@ -47,11 +47,8 @@ use crate::content::{Blocks, Items};
 use crate::port;
 use crate::res::Strings;
 
-/// Id of the pocket dimension the editor runs in — declared via
-/// `Registry::register_dimension` in `lib.rs`.
+/// Id of the pocket dimension declared in `content/editor.ydef`.
 pub const DIMENSION_ID: &str = "yog-vlsi:editor";
-/// Id of the (void) chunk generator backing [`DIMENSION_ID`].
-pub const GENERATOR_ID: &str = "yog-vlsi:editor_terrain";
 
 /// Y of the cube's bottom layer inside every editor lane.
 const EDITOR_Y: i32 = 10;
