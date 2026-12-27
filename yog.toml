@@ -79,6 +79,8 @@ target = "jvm"
 "src/Simulation/Models/AnalogCableRange.ys" = "shared"
 "src/Simulation/Models/AnalogCableRun.ys" = "shared"
 "src/Simulation/Models/AnalogCableFace.ys" = "shared"
+"src/Simulation/Models/AnalogCableFaceColumn.ys" = "shared"
+"src/Simulation/Models/CellRankColumn.ys" = "shared"
 
 [dependencies]
 base64 = "0.22"
