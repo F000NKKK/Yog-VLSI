@@ -2611,3 +2611,32 @@ Reproduce after `yog-script-compiler check`:
 пройдены, 72 игровых/внешних пропущены. На Rust 1.100 x86-64 -O компилятор
 объединяет прежний и новый адаптеры в одну функцию; это проверка инструкций,
 не замер FPS или всего тика. Скрипт воспроизведения приведён выше.
+
+### Native container fill / Заполнение контейнера
+
+`ContainerFill.ys` owns the native comparator's ordered, single-precision
+accumulation and normalization. The Rust host retains inventory lookup,
+reciprocal chest membership, maximum-stack classification and the original
+saturating byte conversion. A nonempty slot contributes a positive fraction
+(maximum 1, 16 or 64); the accumulated sum therefore replaces the separate
+nonempty flag without changing the order, rounding or overfilled counts.
+
+`inventory_transfer_tests` compares the actual VM with the previous logic;
+the new generated model also checks the exact f32 bits at every prefix of
+4,096 sequences (up to 510 slots) including empty slots and counts up to
+255. `tools/bench/container-fill.sh` compares the previous and emitted
+arithmetic on pre-resolved slot pairs (not an FPS or full VM benchmark).
+Two Release runs (ns, old → generated): 5 slots 5.139→4.773 / 4.919→4.836;
+27 slots 16.900→15.758 / 19.005→18.055; 54 slots 30.414→29.384 /
+34.916→31.390; 510 slots 281.144→282.144 / 284.519→286.152. No
+stable gain at 510, generated calls inline.
+
+`ContainerFill.ys` отвечает за накопление долей заполнения в исходном
+порядке и расчёт уровня сигнала компаратора в f32. Rust оставляет обход
+контейнеров, проверку парных сундуков, определение размера стака и
+насыщающий перевод результата в байт. При положительном количестве и
+размере стака 1, 16 или 64 сумма строго положительна, поэтому отдельный
+флаг непустого слота не нужен. Сравнение каждого префикса 4 096
+последовательностей до 510 слотов по битам f32 и итоговому байту, а также
+регрессионный тест фактической VM сохраняют исходное округление. Замер
+выше относится только к арифметике, без заявлений о FPS.

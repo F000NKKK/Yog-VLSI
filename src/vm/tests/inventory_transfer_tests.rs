@@ -243,3 +243,51 @@ fn inventory_hot_path_cost() {
         eprintln!("{label}: {:.3} -> {:.3} ns/operation", old[3], new[3]);
     }
 }
+
+#[test]
+fn generated_container_fill_preserves_f32_bits_and_saturating_signal() {
+    use yog_script_native::YsContainerFill;
+    // A single native block has a u8 slot count and a double chest has at
+    // most two halves. Include malformed/legacy overfilled inventory bytes.
+    for seed in 0u64..4096 {
+        let mut state = YsContainerFill::new(0.0, 0);
+        let mut sum = 0.0f32;
+        let mut any = false;
+        let mut random = seed;
+        for slot in 0..=(seed % 510) {
+            random = random.wrapping_mul(6364136223846793005).wrapping_add(1);
+            let count = (random >> 32) as u8;
+            let maximum = [1u8, 16, 64][((random >> 40) % 3) as usize];
+            if count > 0 {
+                any = true;
+                sum += f32::from(count) / f32::from(maximum);
+            }
+            state = if count > 0 {
+                state.ys_AddFilled(i32::from(count), i32::from(maximum))
+            } else {
+                state.ys_AddEmpty()
+            };
+            assert_eq!(state.ys_Sum().to_bits(), sum.to_bits());
+            assert_eq!(state.ys_Slots(), (slot + 1) as i32);
+            assert_eq!(state.ys_HasItems(), any);
+            let expected = if any {
+                1.0 + sum / (slot + 1) as f32 * f32::from(MAX_POWER - 1)
+            } else {
+                0.0
+            };
+            let actual = state.ys_Signal(i32::from(MAX_POWER));
+            assert_eq!(actual.to_bits(), expected.to_bits());
+            assert_eq!(actual.floor() as u8, expected.floor() as u8);
+        }
+    }
+    let empty = YsContainerFill::new(0.0, 0);
+    assert_eq!(empty.ys_Signal(i32::from(MAX_POWER)), 0.0);
+    assert_eq!(empty.ys_AddEmpty().ys_Signal(i32::from(MAX_POWER)), 0.0);
+    assert_eq!(
+        empty
+            .ys_AddFilled(255, 1)
+            .ys_Signal(i32::from(MAX_POWER))
+            .floor() as u8,
+        u8::MAX
+    );
+}

@@ -46,21 +46,18 @@ impl RedstoneVM {
 
     /// How full the container at `i` is, as a comparator reads it.
     pub(super) fn fill(&self, i: u32) -> u8 {
-        let (mut sum, mut slots, mut any) = (0.0f32, 0usize, false);
+        let mut fill = yog_script_native::YsContainerFill::new(0.0, 0);
         for c in self.container(i).iter() {
             for &(id, n) in self.inventories.get(&c).into_iter().flatten() {
-                slots += 1;
-                if n > 0 {
-                    any = true;
-                    sum += n as f32 / max_stack(&self.items[id as usize]) as f32;
-                }
+                fill = if n > 0 {
+                    fill.ys_AddFilled(i32::from(n), i32::from(max_stack(&self.items[id as usize])))
+                } else {
+                    fill.ys_AddEmpty()
+                };
             }
         }
-        if !any || slots == 0 {
-            0
-        } else {
-            (1.0 + sum / slots as f32 * f32::from(MAX_POWER - 1)).floor() as u8
-        }
+        // Keep the host's saturating f32-to-byte conversion for overfilled slots.
+        fill.ys_Signal(i32::from(MAX_POWER)).floor() as u8
     }
 
     /// A comparator's back: a container's fill, through one solid block

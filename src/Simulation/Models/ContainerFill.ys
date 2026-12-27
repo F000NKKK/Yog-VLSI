@@ -1,0 +1,16 @@
+// The host supplies inventory slots in their existing traversal order.
+// Keep single-precision accumulation and normalization in that exact order.
+// Filled slots have count > 0 and stack sizes 1, 16 or 64, so Sum > 0
+// is exactly the previous non-empty flag (even for overfilled byte counts).
+public record ContainerFill(f32 Sum, i32 Slots) {
+    public readonly bool HasItems() => Sum > 0.0f32;
+
+    public readonly ContainerFill AddFilled(i32 count, i32 maximum) =>
+        new ContainerFill(Sum + (f32)count / (f32)maximum, Slots + 1);
+
+    public readonly ContainerFill AddEmpty() => new ContainerFill(Sum, Slots + 1);
+
+    public readonly f32 Signal(i32 maximumPower) =>
+        Sum <= 0.0f32 || Slots == 0 ? 0.0f32 :
+            1.0f32 + Sum / (f32)Slots * (f32)(maximumPower - 1);
+}
