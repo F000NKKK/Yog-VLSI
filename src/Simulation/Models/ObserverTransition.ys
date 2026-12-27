@@ -2,5 +2,5 @@
 // A change during an existing pulse is remembered but does not retrigger.
 public record ObserverTransition(i32 Previous, i32 Current, i32 Power) {
     public readonly i32 NextPower(bool initialized, i32 maximumPower) =>
-        initialized && Previous != Current && Power == 0 ? maximumPower : 0;
+    initialized && Previous != Current && Power == 0 ? maximumPower : 0;
 }
