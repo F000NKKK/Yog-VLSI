@@ -466,6 +466,23 @@ also exercise the extended inventory frames. This does not enable nested
 ALU/bus simulation or change the default native backend, nor does it
 measure actual JNI or render Minecraft gameplay.
 
+The native host now retains the same four contact columns and ascending
+run order across ticks. Block placement/movement invalidates the immutable
+plan; a VM clone shares it until either copy changes its layout. Sampling
+all runs still precedes publication, including disconnected runs sharing an
+output. Packed cell IDs remain u32 and the native level buffer is reused.
+The JVM authored topology remains unchanged: selecting its shared
+`CellRankColumn` / `AnalogCableRun` declarations as Rust-only removes them
+from the JVM partition, so this host cache does not claim that migration is
+complete.
+
+The native regression compares the cached phase with the previous full
+traversal across 384 changed-topology snapshots, including directional
+ALU faces and shared output ordering. Local release measurements compare
+the complete native analog phase after the cache is formed (not construction
+or full VM/game FPS): 224 cables, 9279.2 → 649.9 ns; 3968 cables,
+156808.3 → 5210.6 ns, with exact levels after every alternating batch. The independent compiled JVM inventory harness additionally matched 128 boards/713900 mover-phase fields, 136 boards/4896 full ticks (864 cable ticks, 42 cable and 74 analog port moves)/2263334 fields, and 72 boards/2592 batch checkpoints/1314772 fields.
+
 ## Wire-only nested ALUs and digital bus channels
 
 Run `bash tools/script-parity/run-nested-wire-local.sh /tmp/vlsi-nested-wire`

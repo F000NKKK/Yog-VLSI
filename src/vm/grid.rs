@@ -29,6 +29,8 @@ impl RedstoneVM {
             movers: Vec::new(),
             components: Vec::new(),
             cables: Vec::new(),
+            analog: None,
+            analog_levels: Vec::new(),
             tick: 0,
             inventories: HashMap::new(),
             nested: CellMap::default(),
@@ -145,6 +147,7 @@ impl RedstoneVM {
     /// Writes `cell` at `i` (air removes it).
     pub(super) fn put(&mut self, i: u32, cell: Cell) {
         self.buses = None;
+        self.analog = None;
         let found = self.active.binary_search(&i);
         // Its place in the passes' lists.
         let air = cell.is_air();

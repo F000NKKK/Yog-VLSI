@@ -7,7 +7,7 @@ use super::MAX_POWER;
 use super::cell::pack_faces;
 
 use super::nested::Buses;
-use super::{BlockType, Cell, ComparatorMode, Facing, FastMap, FastSet, NestedPin, RedstoneVM};
+use super::{BlockType, Cell, ComparatorMode, Facing, FastMap, NestedPin, RedstoneVM};
 use std::collections::VecDeque;
 
 /// Steps a dropper waits after being powered before it drops.
@@ -24,46 +24,6 @@ impl RedstoneVM {
             BlockType::RedstoneBlock => MAX_POWER,
             BlockType::Repeater { .. } | BlockType::Comparator { .. } => c.emits(d.opposite()).0,
             _ => 0,
-        }
-    }
-
-    /// 5a. Analog cables: each run carries the strongest level put into it
-    /// — by an input Redstone Port (the redstone around it) or an ALU's face
-    /// — to the ALUs' faces on it and out of its output ports. Worked out
-    /// from its sources each step: a source gone, the level goes.
-    pub(super) fn cable_networks(&mut self) {
-        let mut seen: FastSet<u32> = FastSet::default();
-        let mut changes: Vec<(u32, u8)> = Vec::new();
-        for k in 0..self.cables.len() {
-            let start = self.cables[k];
-            if self.get(start).block != BlockType::Cable || !seen.insert(start) {
-                continue;
-            }
-            let (mut run, mut outs, mut level) = (vec![start], Vec::new(), 0u8);
-            let mut queue = VecDeque::from([start]);
-            while let Some(i) = queue.pop_front() {
-                for d in Facing::ALL {
-                    let Some(n) = self.at(i, d) else { continue };
-                    match self.get(n).block {
-                        BlockType::Cable => {
-                            if seen.insert(n) {
-                                run.push(n);
-                                queue.push_back(n);
-                            }
-                        }
-                        BlockType::Alu => level = level.max(self.get(n).emits(d.opposite()).0),
-                        BlockType::RedstonePort { output: false } => {
-                            level = level.max(self.received(n, true))
-                        }
-                        BlockType::RedstonePort { output: true } => outs.push(n),
-                        _ => {}
-                    }
-                }
-            }
-            changes.extend(run.into_iter().chain(outs).map(|i| (i, level)));
-        }
-        for (i, level) in changes {
-            self.get_mut(i).power = level;
         }
     }
 

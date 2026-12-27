@@ -89,6 +89,7 @@ impl std::hash::Hasher for Fnv {
     }
 }
 
+mod analog;
 mod block;
 mod cell;
 mod components;
@@ -134,6 +135,9 @@ pub struct RedstoneVM {
     /// What decides its own next output (torches, repeaters, …) and analog cables.
     components: Vec<u32>,
     cables: Vec<u32>,
+    /// Immutable cable contacts are shared by cloned VMs until a block changes.
+    analog: Option<std::sync::Arc<analog::AnalogCablePlan>>,
+    analog_levels: Vec<u8>,
     pub tick: u64,
     /// The items of every container, by cell: (item, count) per slot.
     inventories: HashMap<u32, Vec<(u16, u8)>>,
