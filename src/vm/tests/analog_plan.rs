@@ -157,3 +157,48 @@ fn analog_contact_cache_benchmark() {
         );
     }
 }
+
+#[test]
+fn shared_analog_records_preserve_each_role_and_direction() {
+    for facing in Facing::ALL {
+        let mut vm = RedstoneVM::new(16);
+        let source = vm.idx(5, 5, 5);
+        let neighbor = vm.at(source, facing).unwrap();
+        let other = Facing::ALL
+            .into_iter()
+            .filter(|f| *f != facing)
+            .collect::<Vec<_>>();
+        let input = vm.at(source, other[0]).unwrap();
+        let output = vm.at(source, other[1]).unwrap();
+        vm.set_block(5, 5, 5, BlockType::Cable);
+        let (x, y, z) = vm.pos(neighbor);
+        vm.set_block(x, y, z, BlockType::Alu);
+        let (x, y, z) = vm.pos(input);
+        vm.set_block(x, y, z, BlockType::RedstonePort { output: false });
+        let (x, y, z) = vm.pos(output);
+        vm.set_block(x, y, z, BlockType::RedstonePort { output: true });
+        let plan = AnalogCablePlan::build(&vm).unwrap();
+        assert_eq!(plan.runs.len(), 1);
+        let run = &plan.runs[0];
+        assert_eq!(&plan.cables[bounds(run.ys_Cables())], &[source]);
+        assert_eq!(&plan.inputs[bounds(run.ys_Inputs())], &[input]);
+        assert_eq!(&plan.outputs[bounds(run.ys_Outputs())], &[output]);
+        let faces = &plan.faces[bounds(run.ys_AluFaces())];
+        assert_eq!(faces.len(), 1);
+        assert_eq!(faces[0].ys_Rank() as u32, neighbor);
+        assert_eq!(Facing::ALL[faces[0].ys_Face() as usize], facing.opposite());
+        compare(&mut vm);
+    }
+    assert_eq!(
+        std::mem::size_of::<YsAnalogCableRun>(),
+        8 * std::mem::size_of::<i32>()
+    );
+    let largest = i32::MAX as usize;
+    assert_eq!(
+        bounds(span(largest - 1, largest).unwrap()),
+        largest - 1..largest
+    );
+    assert!(span(largest, largest + 1).is_none());
+    let contact = YsAnalogCableFace::new(u32::MAX as i32, 0);
+    assert_eq!(contact.ys_Rank() as u32, u32::MAX);
+}

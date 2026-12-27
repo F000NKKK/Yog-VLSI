@@ -76,6 +76,9 @@ target = "jvm"
 "src/Simulation/Models/Compilation/TableTransitionLayout.ys" = "rust"
 "src/Simulation/Models/Compilation/TableOutputLayout.ys" = "rust"
 "src/Simulation/Models/Compilation/TableTransition.ys" = "rust"
+"src/Simulation/Models/AnalogCableRange.ys" = "shared"
+"src/Simulation/Models/AnalogCableRun.ys" = "shared"
+"src/Simulation/Models/AnalogCableFace.ys" = "shared"
 
 [dependencies]
 base64 = "0.22"

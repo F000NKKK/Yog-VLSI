@@ -1,17 +1,22 @@
-//! Immutable analog contacts in ascending-run and BFS order. The JVM
-//! authored topology uses the same four ranges; the host retains native
-//! packed IDs until the shared model can compile into both partitions.
+//! Immutable analog contacts in ascending-run and BFS order. Authored
+//! shared YS records describe the same ranges and directional contacts on
+//! the native and JVM paths. The sparse host still owns its packed columns.
 use super::{BlockType, Facing, FastSet, RedstoneVM};
-#[cfg(test)]
 use std::collections::VecDeque;
 use std::ops::Range;
 use std::sync::Arc;
 
-struct AnalogRun {
-    cables: Range<usize>,
-    inputs: Range<usize>,
-    outputs: Range<usize>,
-    faces: Range<usize>,
+use yog_script_native::{YsAnalogCableFace, YsAnalogCableRange, YsAnalogCableRun};
+
+fn span(start: usize, end: usize) -> Option<YsAnalogCableRange> {
+    Some(YsAnalogCableRange::new(
+        i32::try_from(start).ok()?,
+        i32::try_from(end).ok()?,
+    ))
+}
+
+fn bounds(range: YsAnalogCableRange) -> Range<usize> {
+    range.ys_Start() as usize..range.ys_End() as usize
 }
 
 #[derive(Default)]
@@ -19,24 +24,29 @@ pub(super) struct AnalogCablePlan {
     cables: Vec<u32>,
     inputs: Vec<u32>,
     outputs: Vec<u32>,
-    faces: Vec<(u32, Facing)>,
-    runs: Vec<AnalogRun>,
+    faces: Vec<YsAnalogCableFace>,
+    runs: Vec<YsAnalogCableRun>,
 }
 
 impl AnalogCablePlan {
-    fn build(vm: &RedstoneVM) -> Self {
+    fn build(vm: &RedstoneVM) -> Option<Self> {
         let mut plan = Self::default();
         let mut seen = FastSet::default();
         for &start in &vm.cables {
             if vm.get(start).block == BlockType::Cable && seen.insert(start) {
-                let run = plan.trace(vm, start, &mut seen);
+                let run = plan.trace(vm, start, &mut seen)?;
                 plan.runs.push(run);
             }
         }
-        plan
+        Some(plan)
     }
 
-    fn trace(&mut self, vm: &RedstoneVM, start: u32, seen: &mut FastSet<u32>) -> AnalogRun {
+    fn trace(
+        &mut self,
+        vm: &RedstoneVM,
+        start: u32,
+        seen: &mut FastSet<u32>,
+    ) -> Option<YsAnalogCableRun> {
         let c = self.cables.len();
         let i = self.inputs.len();
         let o = self.outputs.len();
@@ -52,36 +62,43 @@ impl AnalogCablePlan {
                 };
                 match vm.get(next).block {
                     BlockType::Cable if seen.insert(next) => self.cables.push(next),
-                    BlockType::Alu => self.faces.push((next, face.opposite())),
+                    BlockType::Alu => self.faces.push(YsAnalogCableFace::new(
+                        next as i32,
+                        face.opposite().index() as i32,
+                    )),
                     BlockType::RedstonePort { output: false } => self.inputs.push(next),
                     BlockType::RedstonePort { output: true } => self.outputs.push(next),
                     _ => {}
                 }
             }
         }
-        AnalogRun {
-            cables: c..self.cables.len(),
-            inputs: i..self.inputs.len(),
-            outputs: o..self.outputs.len(),
-            faces: f..self.faces.len(),
-        }
+        Some(YsAnalogCableRun::new(
+            span(c, self.cables.len())?,
+            span(i, self.inputs.len())?,
+            span(o, self.outputs.len())?,
+            span(f, self.faces.len())?,
+        ))
     }
 
-    fn sample(&self, vm: &RedstoneVM, run: &AnalogRun) -> u8 {
+    fn sample(&self, vm: &RedstoneVM, run: &YsAnalogCableRun) -> u8 {
         let mut level = 0;
-        for &input in &self.inputs[run.inputs.clone()] {
+        for &input in &self.inputs[bounds(run.ys_Inputs())] {
             level = level.max(vm.received(input, true));
         }
-        for &(cell, face) in &self.faces[run.faces.clone()] {
+        for contact in &self.faces[bounds(run.ys_AluFaces())] {
+            // Packed u32 host IDs retain their bits in the signed shared
+            // record; the face is one of the six authored directions.
+            let cell = contact.ys_Rank() as u32;
+            let face = Facing::ALL[contact.ys_Face() as usize];
             level = level.max(vm.get(cell).emits(face).0);
         }
         level
     }
 
-    fn publish(&self, vm: &mut RedstoneVM, run: &AnalogRun, level: u8) {
-        for &cell in self.cables[run.cables.clone()]
+    fn publish(&self, vm: &mut RedstoneVM, run: &YsAnalogCableRun, level: u8) {
+        for &cell in self.cables[bounds(run.ys_Cables())]
             .iter()
-            .chain(&self.outputs[run.outputs.clone()])
+            .chain(&self.outputs[bounds(run.ys_Outputs())])
         {
             vm.get_mut(cell).power = level;
         }
@@ -93,10 +110,16 @@ impl RedstoneVM {
         if self.cables.is_empty() {
             return;
         }
-        let plan = self
-            .analog
-            .take()
-            .unwrap_or_else(|| Arc::new(AnalogCablePlan::build(self)));
+        let plan = if let Some(plan) = self.analog.take() {
+            plan
+        } else if let Some(plan) = AnalogCablePlan::build(self) {
+            Arc::new(plan)
+        } else {
+            // The authored range uses JVM-compatible i32 indices. Preserve
+            // arbitrary host sizes without truncating or imposing a limit.
+            self.cable_networks_reference();
+            return;
+        };
         // All source levels must be sampled before any publication: a port may
         // be shared by disconnected runs, and the final run wins.
         let mut levels = std::mem::take(&mut self.analog_levels);
@@ -113,7 +136,6 @@ impl RedstoneVM {
     /// — by an input Redstone Port (the redstone around it) or an ALU's face
     /// — to the ALUs' faces on it and out of its output ports. Worked out
     /// from its sources each step: a source gone, the level goes.
-    #[cfg(test)]
     pub(super) fn cable_networks_reference(&mut self) {
         let mut seen: FastSet<u32> = FastSet::default();
         let mut changes: Vec<(u32, u8)> = Vec::new();
