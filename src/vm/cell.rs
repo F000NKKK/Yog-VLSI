@@ -26,11 +26,6 @@ pub struct Cell {
     pub(super) points: u8,
 }
 
-/// The golden ratio's fraction: spreads a block's code over the bits.
-const GOLDEN: u32 = 0x9E37_79B9;
-/// Where an observed cell's power sits in what an observer sees.
-const LOOKS_POWER_SHIFT: u32 = 24;
-
 /// Preserve the existing packed observer word at the native VM boundary.
 pub(super) fn pack_faces(levels: &[u8; 6]) -> u32 {
     let [north, south, east, west, up, down] = *levels;
@@ -189,6 +184,7 @@ impl Cell {
             _ => self.power as u32,
         };
         let c = self.block.code();
-        ((c ^ c >> 32) as u32).wrapping_mul(GOLDEN) ^ shown << LOOKS_POWER_SHIFT
+        yog_script_native::YsObserverFingerprint::new(c as i32, (c >> 32) as i32, shown as i32)
+            .ys_Encode() as u32
     }
 }

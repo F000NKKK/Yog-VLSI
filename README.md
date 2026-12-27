@@ -96,6 +96,10 @@ compiled into a lookup table in the background, so a chip of chips costs
 almost nothing to run. All ALUs in a world share a fixed time budget per
 tick, so even a large machine can't slow the server down.
 
+The native observer now uses two scalar Yog Script records for its exact
+fingerprint and pulse transition; the host retains neighbor sampling,
+tick width and the saved cell layout. See [observer parity](docs/native-observer.md).
+
 ## 📚 Ready-made circuits
 
 An empty Blueprint can be written with one of the built-in designs, so you

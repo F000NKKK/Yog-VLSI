@@ -1,0 +1,5 @@
+// The observed block code is split into its two exact 32-bit words.
+// The host supplies zero displayed power for structural blocks.
+public record ObserverFingerprint(i32 CodeLow, i32 CodeHigh, i32 ShownPower) {
+    public readonly i32 Encode() => ((CodeLow ^ CodeHigh) * (-1640531527)) ^ (ShownPower << 24);
+}

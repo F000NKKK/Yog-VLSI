@@ -282,10 +282,13 @@ impl RedstoneVM {
             }
             BlockType::Observer { facing } => {
                 let looks = self.next(i, facing).looks();
-                let changed = looks != cell.watched && self.tick > 1;
-                let pulse = changed && cell.power == 0;
+                let transition = yog_script_native::YsObserverTransition::new(
+                    cell.watched as i32,
+                    looks as i32,
+                    i32::from(cell.power),
+                );
                 Cell {
-                    power: if pulse { MAX_POWER } else { 0 },
+                    power: transition.ys_NextPower(self.tick > 1, i32::from(MAX_POWER)) as u8,
                     watched: looks,
                     ..cell
                 }

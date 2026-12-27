@@ -366,6 +366,7 @@ mod comparator_signal_tests;
 mod inventory_random_state_tests;
 mod inventory_snapshots;
 mod inventory_transfer_tests;
+mod observer_signal_tests;
 mod repeater_state_tests;
 
 pub(crate) mod inventory_batch_snapshots;
