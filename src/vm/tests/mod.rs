@@ -363,6 +363,7 @@ mod piston_motion_snapshots;
 mod piston_tick_snapshots;
 
 mod comparator_signal_tests;
+mod dropper_transition_tests;
 mod inventory_random_state_tests;
 mod inventory_snapshots;
 mod inventory_transfer_tests;

@@ -303,17 +303,19 @@ impl RedstoneVM {
             }
             BlockType::Dropper { facing, triggered } => {
                 let powered = self.piston_powered(i, facing) || self.received(i, true) > 0;
-                let mut next = Cell {
+                let transition = yog_script_native::YsDropperTransition::new(
+                    triggered,
+                    powered,
+                    i32::from(cell.timer),
+                );
+                Cell {
                     block: BlockType::Dropper {
                         facing,
                         triggered: powered,
                     },
+                    timer: transition.ys_NextTimer(i32::from(DROPPER_DELAY)) as u8,
                     ..cell
-                };
-                if powered && !triggered {
-                    next.timer = DROPPER_DELAY;
                 }
-                next
             }
             _ => return None,
         })

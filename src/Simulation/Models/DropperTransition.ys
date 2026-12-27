@@ -1,0 +1,5 @@
+// The host samples power and owns inventory movement. A falling or held
+// signal preserves the pending timer; only a rising edge starts a new delay.
+public record DropperTransition(bool Triggered, bool Powered, i32 Timer) {
+    public readonly i32 NextTimer(i32 delay) => Powered && !Triggered ? delay : Timer;
+}
