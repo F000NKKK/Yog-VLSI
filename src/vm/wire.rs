@@ -43,24 +43,13 @@ impl RedstoneVM {
     /// the block below; sideways where it points (a lone dot points
     /// everywhere, a dot turned one way runs straight through).
     pub(super) fn wire_shape(&self, i: u32) -> u8 {
-        let bit = |d: Facing| 1u8 << Facing::ALL.iter().position(|&f| f == d).unwrap_or(0);
         let mut turns = 0u8;
-        let mut count = 0;
-        for h in Facing::HORIZONTAL {
-            if self.wire_turns(i, h) {
-                turns |= bit(h);
-                count += 1;
+        for direction in Facing::HORIZONTAL {
+            if self.wire_turns(i, direction) {
+                turns |= 1u8 << direction.index();
             }
         }
-        let sides = match count {
-            0 => Facing::HORIZONTAL.iter().fold(0, |m, &h| m | bit(h)),
-            1 => Facing::HORIZONTAL
-                .iter()
-                .filter(|&&h| turns & (bit(h) | bit(h.opposite())) != 0)
-                .fold(0, |m, &h| m | bit(h)),
-            _ => turns,
-        };
-        sides | bit(Facing::Down)
+        yog_script_native::YsWireShape::new(i32::from(turns)).ys_Points() as u8
     }
 
     /// 0. Every wire's shape, for this step.

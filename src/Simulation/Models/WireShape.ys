@@ -1,0 +1,9 @@
+// The host samples horizontal turns in the canonical N/S/E/W bit order.
+// A dot points in all four horizontal directions; an axis stays straight.
+// The downward direction is always powered, never the upward direction.
+public record WireShape(i32 Turns) {
+    public i32 Points => 32 | (Turns == 0 ? 15
+        : (Turns & 12) == 0 ? 3
+        : (Turns & 3) == 0 ? 12
+        : Turns);
+}

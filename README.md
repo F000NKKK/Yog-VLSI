@@ -100,6 +100,7 @@ The native observer now uses two scalar Yog Script records for its exact
 fingerprint and pulse transition; the host retains neighbor sampling,
 tick width and the saved cell layout. See [observer parity](docs/native-observer.md).
 The dropper edge and hopper/dropper countdowns likewise use [native Yog Script models](docs/native-dropper.md).
+Wire mask normalization also uses the [native Yog Script record](docs/native-wire-shape.md).
 
 ## 📚 Ready-made circuits
 
