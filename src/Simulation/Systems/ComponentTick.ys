@@ -97,7 +97,8 @@ public sealed class ComponentTick {
                 let powered = PistonPowered(in electrical, in geometry, in before, in reception, i, BlockCode.Face(code))
                     || reception.ReceivedNow(i, in electrical, in geometry, in before, in _readerPower) > 0;
                 code = BlockCode.Dropper + BlockCode.Face(code) * 256 + (powered ? 4096 : 0);
-                if (powered && !triggered) { timer = 2; }
+                let transition = new DropperTransition(triggered, powered, timer);
+                timer = transition.NextTimer(2);
             } else if (kind == BlockCode.Piston && _pistons.Length != 0) {
                 let extended = code / 8192 % 2 == 1;
                 if (PistonPowered(in electrical, in geometry, in before, in reception, i, BlockCode.Face(code)) != extended) {
@@ -107,7 +108,8 @@ public sealed class ComponentTick {
             } else if (kind == BlockCode.Observer) {
                 let neighbor = geometry.Neighbor(i, BlockCode.Face(code));
                 let looks = neighbor < 0 ? 0 : ObservedFingerprint(codes[neighbor], _readerPower[neighbor]);
-                power = seen != looks && tick > 1 && power == 0 ? 15 : 0;
+                let transition = new ObserverTransition(seen, looks, power);
+                power = transition.NextPower(tick > 1, 15);
                 seen = looks;
             }
             _nextCode[i] = code;
@@ -136,7 +138,13 @@ public sealed class ComponentTick {
         let effectiveBack = inventoryBack.Length == 0 ? back : inventoryBack[rank];
         let first = SidePower(in codes, in electrical, in geometry, rank, sideFace);
         let second = SidePower(in codes, in electrical, in geometry, rank, sideFace + 1);
-        return ComparatorOutput(effectiveBack, Math.Max(first, second), BlockCode.Flag(code));
+        let side = Math.Max(first, second);
+        let signal = new ComparatorSignal(effectiveBack, side);
+        if (!BlockCode.Flag(code)) { return signal.Compare(); }
+        // Native samples are unsigned; the JVM phase historically also
+        // accepts signed caller columns and clamps their wrapping difference.
+        if (effectiveBack < 0 || side < 0) { return Math.Max(0, effectiveBack - side); }
+        return signal.Subtract();
     }
 
     private readonly bool PistonPowered(in CellElectrical electrical, in BoardGeometry geometry,
@@ -171,11 +179,6 @@ public sealed class ComponentTick {
         if (neighbor < 0) { return false; }
         let kind = BlockCode.Kind(codes[neighbor]);
         return (kind == BlockCode.Repeater || kind == BlockCode.Comparator) && electrical.WeakAt(neighbor, FaceDirection.Opposite(direction)) > 0;
-    }
-
-    private readonly i32 ComparatorOutput(i32 back, i32 side, bool subtractMode) {
-        if (subtractMode) { return Math.Max(0, back - side); }
-        return back >= side ? back : 0;
     }
 
     private readonly i32 ObservedFingerprint(i32 code, i32 power) {

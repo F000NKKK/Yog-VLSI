@@ -155,7 +155,65 @@ public final class ComponentTickParity {
             throw new AssertionError("stale staged state survived next tick");
     }
 
+    private static void validateSignedComparatorInputs() {
+        // The ordinary electrical columns validate 0..15, but the public
+        // component phase also accepts caller-supplied signed inventory
+        // samples and a separate reader column. Preserve its JVM overflow
+        // behavior for these historically accepted inputs.
+        int[] codes = {3, 6 + 256, 3};
+        int[] zero = {0, 0, 0};
+        var geometry = new BoardGeometry();
+        if (!geometry.Replace(4, new int[] {0, 1, 2})) throw new AssertionError("comparator fixture geometry");
+        var electrical = new CellElectrical(3);
+        var before = new PowerBeforeWire(3);
+        var reception = new PowerReception(3);
+        var phase = new ComponentTick(3);
+        if (!electrical.Calculate(codes, zero, zero, zero)
+            || !before.Calculate(electrical, geometry)
+            || !reception.Calculate(electrical, geometry, before, zero))
+            throw new AssertionError("comparator fixture columns");
+        int[] extremes = {Integer.MIN_VALUE, Integer.MIN_VALUE + 1, -256, -1, 0, 1, 15, 255, Integer.MAX_VALUE - 1, Integer.MAX_VALUE};
+        for (int back : extremes) for (int side : extremes) {
+            var inventory = new int[] {0, back, 0};
+            var powers = new int[] {side, 0, side};
+            if (!phase.CalculateInventory(codes, powers, zero, zero, electrical, geometry, before, reception, 2, inventory)
+                || phase.NextPower(1) != Math.max(0, back - side))
+                throw new AssertionError("signed comparator " + back + ":" + side + " expected "
+                    + Math.max(0, back - side) + " actual " + phase.NextPower(1));
+        }
+    }
+
+    private static void sharedComponentRules() {
+        for (int back = 0; back < 256; back++) {
+            for (int side = 0; side < 256; side++) {
+                var rule = new ComparatorSignalScript.ComparatorSignal(back, side);
+                if (rule.Compare() != (back >= side ? back : 0)
+                    || rule.Subtract() != Math.max(0, back - side))
+                    throw new AssertionError("comparator " + back + ":" + side);
+            }
+        }
+        for (int timer = 0; timer < 256; timer++) {
+            for (boolean triggered : new boolean[]{false, true}) {
+                for (boolean powered : new boolean[]{false, true}) {
+                    var rule = new DropperTransitionScript.DropperTransition(triggered, powered, timer);
+                    if (rule.NextTimer(2) != (powered && !triggered ? 2 : timer))
+                        throw new AssertionError("dropper");
+                }
+            }
+        }
+        int[] fingerprints = {0, 1, -1, Integer.MIN_VALUE, Integer.MAX_VALUE, 0x12345678};
+        for (int before : fingerprints) for (int after : fingerprints)
+            for (int power = 0; power < 256; power++) for (boolean initialized : new boolean[]{false, true}) {
+                var rule = new ObserverTransitionScript.ObserverTransition(before, after, power);
+                if (rule.NextPower(initialized, 15) != (initialized && before != after && power == 0 ? 15 : 0))
+                    throw new AssertionError("observer");
+            }
+        System.out.println("65536 comparator, 1024 dropper and 18432 observer decisions: exact shared rules");
+    }
+
     public static void main(String[] args) throws Exception {
+        sharedComponentRules();
+        validateSignedComparatorInputs();
         validateWorkspaceOwnership();
         validateBoardColumnOwnership();
         validateSynchronousStaging();
