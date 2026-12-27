@@ -10,7 +10,7 @@ public sealed class ComponentTick {
     private i32[] _pistons = new i32[0];
     private i32 _pistonCount = 0;
     private i32[] _noInventory = new i32[0];
-    private RepeaterRule _repeater = new RepeaterRule();
+    private RepeaterState _repeater = new RepeaterState(0, 0);
 
     public ComponentTick(i32 count) {
         _readerPower = new i32[count];
@@ -125,8 +125,13 @@ public sealed class ComponentTick {
         let sideFace = FaceDirection.FirstSide(facing);
         let locked = IsLocking(in codes, in electrical, in geometry, rank, sideFace)
             || IsLocking(in codes, in electrical, in geometry, rank, sideFace + 1);
-        let input = !locked && reception.Input(in electrical, in geometry, in before, in _readerPower, rank, facing) > 0;
-        _repeater.Evaluate(power, timer, BlockCode.RepeaterDelay(code), input, locked);
+        _repeater.Restore(power, timer);
+        if (locked) {
+            _repeater.Lock();
+        } else {
+            let input = reception.Input(in electrical, in geometry, in before, in _readerPower, rank, facing) > 0;
+            _repeater.Advance(input, Math.Max(1, BlockCode.RepeaterDelay(code)), 15);
+        }
     }
 
     private readonly i32 EvaluateComparator(i32 code, i32 rank, in i32[] codes,

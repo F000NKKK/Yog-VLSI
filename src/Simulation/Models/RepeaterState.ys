@@ -12,6 +12,12 @@ public sealed class RepeaterState {
     public i32 Power => _power;
     public i32 Timer => _timer;
 
+    // Reuse one state per component phase; no allocation for each repeater.
+    public void Restore(i32 power, i32 timer) {
+        _power = power;
+        _timer = timer;
+    }
+
     public void Lock() {
         _timer = 0;
     }
@@ -26,7 +32,9 @@ public sealed class RepeaterState {
             _timer = delay;
         }
         _timer = _timer - 1;
-        if (_timer == 0) {
+        // Preserve the component phase's signed timer behavior as well as
+        // the native host's byte-valued timers.
+        if (_timer <= 0) {
             if (on && !input) {
                 _power = 0;
             } else if (!on) {

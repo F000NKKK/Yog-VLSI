@@ -183,6 +183,36 @@ public final class ComponentTickParity {
         }
     }
 
+    private static void validateSharedRepeater() {
+        var state = new RepeaterStateScript.RepeaterState(0, 0);
+        int[] timers = {Integer.MIN_VALUE, Integer.MIN_VALUE + 1, -256, -1, 0, 1, 2, 255, Integer.MAX_VALUE};
+        int[] delays = {0, 1, 2, 4, 255};
+        for (int power = 0; power <= 15; power++) for (int timer : timers) {
+            state.Restore(power, timer);
+            state.Lock();
+            if (state.Power() != power || state.Timer() != 0)
+                throw new AssertionError("locked repeater");
+            for (int configuredDelay : delays) for (boolean input : new boolean[]{false, true}) {
+                int delay = Math.max(1, configuredDelay);
+                int expectedPower = power, expectedTimer = timer;
+                boolean on = power > 0;
+                // Independent former JVM transition, including signed timers.
+                if (expectedTimer == 0 && input != on) expectedTimer = delay;
+                if (expectedTimer != 0 && --expectedTimer <= 0) {
+                    if (on && !input) expectedPower = 0;
+                    else if (!on) {
+                        expectedPower = 15;
+                        if (!input) expectedTimer = delay;
+                    }
+                }
+                state.Restore(power, timer);
+                state.Advance(input, delay, 15);
+                if (state.Power() != expectedPower || state.Timer() != expectedTimer)
+                    throw new AssertionError("repeater " + power + ":" + timer + ":" + configuredDelay + ":" + input);
+            }
+        }
+    }
+
     private static void sharedComponentRules() {
         for (int back = 0; back < 256; back++) {
             for (int side = 0; side < 256; side++) {
@@ -213,6 +243,7 @@ public final class ComponentTickParity {
 
     public static void main(String[] args) throws Exception {
         sharedComponentRules();
+        validateSharedRepeater();
         validateSignedComparatorInputs();
         validateWorkspaceOwnership();
         validateBoardColumnOwnership();

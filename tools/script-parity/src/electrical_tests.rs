@@ -174,7 +174,7 @@ fn component_tick_codegen_has_no_native_or_ref_calls() {
         "\n",
         include_str!("../../../src/Simulation/Systems/ComponentTick.ys"),
         "\n",
-        include_str!("../../../src/Simulation/Components/RepeaterRule.ys"),
+        include_str!("../../../src/Simulation/Models/RepeaterState.ys"),
         "\n",
     );
     let checked = check("ComponentTick.ys", source);

@@ -112,8 +112,8 @@ fn main() {
             include_str!("../../../src/Simulation/Systems/PowerBeforeWire.ys"),
         ),
         (
-            "RepeaterRule.ys",
-            include_str!("../../../src/Simulation/Components/RepeaterRule.ys"),
+            "RepeaterState.ys",
+            include_str!("../../../src/Simulation/Models/RepeaterState.ys"),
         ),
         (
             "ComponentTick.ys",
