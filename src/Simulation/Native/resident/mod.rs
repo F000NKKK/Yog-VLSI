@@ -2,10 +2,15 @@
 mod batch_host;
 mod checkpoint;
 mod chip;
-mod journal;
 #[cfg(test)]
 #[path = "../../Resident/Tests/journal_budget_tests.rs"]
 mod journal_budget_tests;
+#[cfg(test)]
+#[path = "../../Resident/Tests/journal_host_tests.rs"]
+mod journal_host_tests;
+#[cfg(test)]
+#[path = "../../Resident/Tests/journal_replay_tests.rs"]
+mod journal_replay_tests;
 mod nested_definition;
 mod nested_proof;
 #[cfg(test)]
@@ -29,9 +34,9 @@ pub(crate) use transport::GameBus;
 pub(crate) use super::tests::inventory_batch_snapshots::initial as inventory_fixture;
 
 #[cfg(test)]
-pub(in crate::vm) use journal::Journal;
+pub(in crate::vm) use batch_host::replay as replay_journal;
 #[cfg(test)]
-pub(in crate::vm) use yog_script_native::YsSimulationBatch as SimulationBatch;
+pub(in crate::vm) use yog_script_native::YsResidentJournal as Journal;
 
 #[cfg(test)]
 pub(crate) use super::tests::nested_recursive_snapshots::resident::assert_native_anchor as assert_nested_native;

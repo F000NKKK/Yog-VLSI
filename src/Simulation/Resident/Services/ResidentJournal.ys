@@ -1,0 +1,45 @@
+using System.Linq;
+
+/// Bounded confirmed history between native recovery anchors. It owns the
+/// frames and their recovery budget; the host owns only the authoritative VM.
+public sealed class ResidentJournal {
+    private List<ConfirmedBatch> _entries = new List<ConfirmedBatch>();
+    private JournalBudget _budget;
+
+    public ResidentJournal(u64 frameWords, u32 tierSteps) {
+        _budget = new JournalBudget(frameWords, tierSteps);
+    }
+
+    public i32 Count => _entries.Count;
+    public u64 Words => _budget.Words;
+    public u64 Steps => _budget.Steps;
+    public bool Due => _budget.Due;
+
+    public void Record(i32[] updates, u32 budget, bool newTick, i32[] reply) {
+        _budget.Record(updates.Length, (u64)reply.LongCount(), budget, newTick);
+        let entry = new ConfirmedBatch(move updates, budget, newTick, move reply);
+        _entries.Add(move entry);
+    }
+
+    public void ResetLimit(u64 frameWords) {
+        _budget.ResetLimit(frameWords);
+    }
+
+    /// Detach the entire history before any native callback. A fault consumes
+    /// the old entries just like draining the native journal, but retains the
+    /// accounting until a successful replay clears it.
+    public ResidentReplay Replay(Action begin, Action<i32, i32> input, Func<u32, i32[]> settle) {
+        let entries = Memory.Replace(ref _entries, new List<ConfirmedBatch>());
+        let mut matched = true;
+        let mut hasLastSteps = false;
+        let mut lastSteps = 0;
+        for (let mut at = 0; at < entries.Count; at += 1) {
+            let frame = entries[at].Replay(begin, input, settle);
+            matched = matched && frame.Matched;
+            hasLastSteps = frame.HasLastSteps;
+            lastSteps = frame.LastSteps;
+        }
+        _budget.Clear();
+        return new ResidentReplay(matched, hasLastSteps, lastSteps);
+    }
+}

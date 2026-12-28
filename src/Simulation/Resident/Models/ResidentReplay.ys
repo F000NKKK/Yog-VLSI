@@ -1,0 +1,3 @@
+/// The last authoritative reply, together with the comparison of every frame.
+/// Steps retain their exact signed wire word until the host interprets it.
+public record ResidentReplay(bool Matched, bool HasLastSteps, i32 LastSteps);

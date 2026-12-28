@@ -35,12 +35,12 @@ jobs:
         with:
           toolchain: "1.100.0"
       # The project imports typed Rust contracts, owns nullable class slots
-      # and uses unsigned 64-bit arithmetic for the recovery history budget.
+      # and uses an owned history exchange during recovery.
       # Use the exact source SDK until an equivalent Loader SDK is released.
       - uses: actions/checkout@v7
         with:
           repository: F000NKKK/Yog-Mod-Loader
-          ref: 5b235b7fb808f727fbf253f9aa1fedc1b66d69c1
+          ref: 2994b04fb9fc16cf479e90d251e106b9f4f0d18c
           path: toolchain/Yog-Mod-Loader
       - name: Validate source layout
         run: python3 tests/check-source-layout.py

@@ -4,11 +4,10 @@ use std::time::Instant;
 use super::super::{MAX_POWER, RedstoneVM};
 use super::batch_host;
 use super::checkpoint::{inventory_checkpoint, output_ports, pending_inputs};
-use super::journal::Journal;
 use super::nested_definition::NestedDefinition;
 use super::nested_proof::NestedProof;
 use super::transport::{InventoryOpenRequest, ResidentTransport, Session};
-use yog_script_native::{YsPendingInputs, YsSimulationBatch as SimulationBatch};
+use yog_script_native::{YsPendingInputs, YsResidentJournal, YsSimulationBatch as SimulationBatch};
 
 enum ResidentMode {
     Inventory,
@@ -23,7 +22,7 @@ pub(crate) struct ResidentChip<T: ResidentTransport> {
     lease: Option<Session>,
     input: YsPendingInputs,
     outputs: BTreeMap<u32, u8>,
-    journal: Journal,
+    journal: YsResidentJournal,
     mode: ResidentMode,
 }
 
@@ -40,7 +39,7 @@ impl<T: ResidentTransport> ResidentChip<T> {
             lease,
             input,
             outputs,
-            journal: Journal::new(frame_words, tier_steps),
+            journal: YsResidentJournal::new(frame_words as u64, tier_steps),
             mode: ResidentMode::Inventory,
         }
     }
@@ -73,7 +72,7 @@ impl<T: ResidentTransport> ResidentChip<T> {
             lease,
             input,
             outputs,
-            journal: Journal::new(frame_words, tier_steps),
+            journal: YsResidentJournal::new(frame_words as u64, tier_steps),
             mode: ResidentMode::Nested { new_tick: false },
         };
         // Prove the freshly opened lease before exposing resident outputs.
@@ -228,7 +227,6 @@ impl<T: ResidentTransport> ResidentChip<T> {
                 (request.updates, reply)
             }
         };
-        let batch = SimulationBatch::new(updates, budget, new_tick);
         if let Some(reply) = reply.filter(|reply| self.valid(budget, reply)) {
             let steps = reply[0] as u32;
             for &[id, level] in reply[2..].as_chunks::<2>().0 {
@@ -236,8 +234,8 @@ impl<T: ResidentTransport> ResidentChip<T> {
                     *output = level as u8;
                 }
             }
-            self.journal.record(batch, reply);
-            if self.journal.due() {
+            self.journal.ys_Record(updates, budget, new_tick, reply);
+            if self.journal.ys_Due() {
                 return self.reconcile().unwrap_or(steps);
             }
             return steps;
@@ -245,7 +243,10 @@ impl<T: ResidentTransport> ResidentChip<T> {
         // Never retry an uncertain remote request. The confirmed journal and
         // this one native batch (including any tick reset) recover exactly once.
         self.recover();
-        batch_host::apply(&batch, &mut self.native)[0] as u32
+        batch_host::apply(
+            &SimulationBatch::new(updates, budget, new_tick),
+            &mut self.native,
+        )[0] as u32
     }
 
     fn reconcile(&mut self) -> Option<u32> {
@@ -254,7 +255,7 @@ impl<T: ResidentTransport> ResidentChip<T> {
             ResidentMode::Inventory => self.transport.snapshot_inventory(&lease.request()),
             ResidentMode::Nested { .. } => self.transport.inspect_nested(&lease.request()),
         };
-        let replay = self.journal.replay(&mut self.native);
+        let replay = batch_host::replay(&mut self.journal, &mut self.native);
         let verified_size = match &self.mode {
             ResidentMode::Inventory => inventory_checkpoint(&self.native)
                 .filter(|expected| remote.as_ref() == Some(expected))
@@ -268,14 +269,16 @@ impl<T: ResidentTransport> ResidentChip<T> {
                 .map(Vec::len),
         };
         match verified_size {
-            Some(words) if replay.matched => self.journal.reset_limit(words),
+            Some(words) if replay.ys_Matched() => self.journal.ys_ResetLimit(words as u64),
             _ => self.close_lease(),
         }
-        replay.last_steps
+        replay
+            .ys_HasLastSteps()
+            .then(|| replay.ys_LastSteps() as u32)
     }
 
     fn recover(&mut self) {
-        self.journal.replay(&mut self.native);
+        batch_host::replay(&mut self.journal, &mut self.native);
         self.close_lease();
     }
 

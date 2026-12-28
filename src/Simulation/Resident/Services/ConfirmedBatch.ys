@@ -1,0 +1,22 @@
+using System.Linq;
+
+/// One confirmed remote frame and its original reply, both uniquely owned.
+public sealed class ConfirmedBatch {
+    private readonly SimulationBatch _batch;
+    private readonly i32[] _reply;
+
+    public ConfirmedBatch(i32[] updates, u32 budget, bool newTick, i32[] reply) {
+        _batch = new SimulationBatch(move updates, budget, newTick);
+        _reply = move reply;
+    }
+
+    /// The VM runs the same native actions; compare its entire reply, not only
+    /// the step count or output ports. Empty replies have no final step word.
+    public readonly ResidentReplay Replay(Action begin, Action<i32, i32> input, Func<u32, i32[]> settle) {
+        let result = _batch.Apply(begin, input, settle);
+        let hasSteps = result.Any();
+        return new ResidentReplay(Matches(in _reply, in result), hasSteps, hasSteps ? result[0] : 0);
+    }
+
+    private readonly bool Matches(in i32[] expected, in i32[] actual) => expected.SequenceEqual(in actual);
+}

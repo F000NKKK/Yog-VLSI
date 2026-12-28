@@ -1,5 +1,5 @@
 use super::*;
-use crate::vm::resident::{Journal, SimulationBatch, test_transport::Process, transport::Session};
+use crate::vm::resident::{Journal, replay_journal, test_transport::Process, transport::Session};
 use yog_api::Schema;
 
 #[derive(Schema)]
@@ -181,7 +181,7 @@ fn fixed_nested_leases_restore_and_isolate() {
         let mut lease = open(&mut process, &open_request);
         let initial = snapshot(&mut process, &lease);
         let mut anchor = vm.clone();
-        let mut journal = Journal::new(initial.len(), 32);
+        let mut journal = Journal::new(initial.len() as u64, 32);
         open_request.token = uuid::Uuid::new_v4().to_string();
         assert!(
             process
@@ -246,7 +246,7 @@ fn fixed_nested_leases_restore_and_isolate() {
             if batch % 17 == 4 {
                 let stale = lease.clone();
                 process.reload();
-                assert!(journal.replay(&mut anchor).matched);
+                assert!(replay_journal(&mut journal, &mut anchor).ys_Matched());
                 journal_fields += assert_native_anchor(&mut anchor, &mut vm);
                 journals += 1;
                 lease = reopen(&mut process, &mut open_request, &stale, previous.clone());
@@ -260,7 +260,7 @@ fn fixed_nested_leases_restore_and_isolate() {
                 // then execute the unconfirmed batch once on a fresh lease.
                 process.discard_next = true;
                 assert!(process.call::<_, Vec<i32>>(13, &frame).is_none());
-                assert!(journal.replay(&mut anchor).matched);
+                assert!(replay_journal(&mut journal, &mut anchor).ys_Matched());
                 journal_fields += assert_native_anchor(&mut anchor, &mut vm);
                 journals += 1;
                 let stale = lease.clone();
@@ -277,17 +277,17 @@ fn fixed_nested_leases_restore_and_isolate() {
             if new_tick && budget == 0 {
                 zero_ticks += 1;
             }
-            journal.record(SimulationBatch::new(frame.updates, budget, new_tick), reply);
+            journal.ys_Record(frame.updates, budget, new_tick, reply);
             let checkpoint = snapshot(&mut process, &lease);
             fields += assert_root(&vm, &checkpoint);
-            if journal.due() {
-                assert!(journal.replay(&mut anchor).matched);
+            if journal.ys_Due() {
+                assert!(replay_journal(&mut journal, &mut anchor).ys_Matched());
                 journal_fields += assert_native_anchor(&mut anchor, &mut vm);
-                journal.reset_limit(checkpoint.len());
+                journal.ys_ResetLimit(checkpoint.len() as u64);
                 journals += 1;
             }
         }
-        assert!(journal.replay(&mut anchor).matched);
+        assert!(replay_journal(&mut journal, &mut anchor).ys_Matched());
         journal_fields += assert_native_anchor(&mut anchor, &mut vm);
         journals += 1;
         assert_eq!(process.call::<_, bool>(4, &lease.close()), Some(true));
