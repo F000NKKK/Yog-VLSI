@@ -30,8 +30,6 @@ use crate::gpu::{Gpu, Op};
 
 /// Channels a Display takes, from its first.
 pub const CHANNELS: u16 = 18;
-const TOGGLE: u16 = 16;
-const ACK: u16 = 17;
 /// Size, in blocks, a new Display shows its picture at.
 const DEFAULT_SIZE: u16 = 8;
 /// The biggest picture, in blocks a side.
@@ -86,11 +84,6 @@ impl Display {
             shown_at: 0,
             shown_version: 0,
         }
-    }
-
-    /// The bus channel (0-based) `offset` past its first.
-    fn ch(&self, offset: u16) -> u8 {
-        (self.channel.clamp(1, cables::BUS_CHANNELS - CHANNELS + 1) - 1 + offset) as u8
     }
 }
 
@@ -264,31 +257,20 @@ pub fn tick() {
                     crate::content::Blocks::DIGITAL_CABLE,
                 );
             }
-            let bit = |offset: u16| {
-                yog_script_native::ys_ReadBusLevel(
-                    cables::DIGITAL,
-                    dim,
-                    pos.x,
-                    pos.y,
-                    pos.z,
-                    d.ch(offset),
-                ) > 0
-            };
-            let toggle = bit(TOGGLE);
-            if toggle != d.toggle {
-                let byte = |from: u16| (0..8).fold(0u8, |b, i| b | (u8::from(bit(from + i)) << i));
-                let (data, reg) = (byte(0), byte(8));
-                d.gpu.write_register(reg, data);
-                d.toggle = toggle;
-            }
-            if let Some(error) = yog_script_native::ys_WriteBusLevel(
+            if let Some(error) = yog_script_native::ys_TickDisplayBus(
                 cables::DIGITAL,
                 dim,
                 pos.x,
                 pos.y,
                 pos.z,
-                d.ch(ACK),
-                if d.toggle { 15 } else { 0 },
+                i32::from(d.channel),
+                i32::from(cables::BUS_CHANNELS),
+                i32::from(CHANNELS),
+                d.toggle,
+                |register, data, toggle| {
+                    d.gpu.write_register(register, data);
+                    d.toggle = toggle;
+                },
             ) {
                 yog_api::warn!("[yog-vlsi] driving the bus: {error}");
             }

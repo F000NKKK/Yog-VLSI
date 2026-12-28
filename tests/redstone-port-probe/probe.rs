@@ -1,6 +1,7 @@
 // Exercise the generated VLSI methods through the real SDK's packed bus.
 // No game or world state is involved.
 use std::{ffi::c_void, ptr, sync::Mutex};
+mod display_bus;
 mod named_port;
 use yog_abi::{
     ABI_VERSION, YogApi, YogBus, YogBytes, YogGfxApi, YogHandlerFn, YogReply, YogStatus, YogStr,
@@ -28,6 +29,7 @@ enum Call {
     EntityRead(String),
     EntityWrite(String, String),
     ReplacePort,
+    DisplayRegister(u8, u8, bool),
 }
 #[derive(Schema)]
 #[data(crate = "::yog_api::yog_data")]
@@ -119,6 +121,9 @@ unsafe extern "C" fn call(
             bytes.to_vec(),
         ));
         match dim.as_str() {
+            value if value.starts_with("display:") => {
+                Ok::<u8, String>(display_bus::pattern(value, r.channel)).to_bytes()
+            }
             "test:live" => Ok::<u8, String>(r.channel).to_bytes(),
             "test:high" => Ok::<u8, String>(255).to_bytes(),
             "玩家🌍" => Ok::<u8, String>(128).to_bytes(),
@@ -142,6 +147,7 @@ unsafe extern "C" fn call(
             bytes.to_vec(),
         ));
         match dim.as_str() {
+            value if value.starts_with("display:") => Ok::<(), String>(()).to_bytes(),
             "test:live" | "test:high" | "test:zero" | "玩家🌍" => {
                 Ok::<(), String>(()).to_bytes()
             }
@@ -723,6 +729,7 @@ fn main() {
     named_port::cases();
     routing_cases();
     service_cases(p);
+    display_bus::cases(p);
     editor_data_cases();
     editor_player_cases();
     let mut checks = 0;
