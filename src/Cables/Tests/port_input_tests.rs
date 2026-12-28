@@ -19,8 +19,8 @@ fn take(inputs: &mut YsPendingInputs) -> InputFrames {
         final_values: Vec::new(),
     };
     inputs.ys_Take(
-        |index, level| frames.transient.extend([index as i32, i32::from(level)]),
-        |index, level| frames.final_values.extend([index as i32, i32::from(level)]),
+        |index, level| frames.transient.extend([index, level]),
+        |index, level| frames.final_values.extend([index, level]),
     );
     frames
 }

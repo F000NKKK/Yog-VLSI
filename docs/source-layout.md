@@ -39,9 +39,9 @@
 
 Для сборки этой редакции нужен Yog Mod Loader с автоматическим импортом
 типизированных Rust-экспортов из `[dependencies.exports]`, nullable scalar returns
-и собственными слотами `Cell?[]`.
-Проверенный исходный Loader: `90a99725369da9ac7dcfc44bb8868defd2d8d77d`.
-Выпущенный beta.16 содержит автоматические импорты; слоты требуют этого source SDK.
+собственными слотами `Cell?[]` и явными преобразованиями unsigned → signed.
+Проверенный исходный Loader: `c237273ec7fbb2172e111ac0d6f667e0588fe1e6`.
+Выпущенный beta.16 содержит автоматические импорты; слоты и преобразования требуют этого source SDK.
 
 ```sh
 python3 tests/check-source-layout.py

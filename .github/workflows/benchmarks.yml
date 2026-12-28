@@ -34,12 +34,13 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.100.0"
-      # The project imports typed Rust contracts and owns nullable class slots.
+      # The project imports typed Rust contracts, owns nullable class slots
+      # and encodes unsigned port IDs as signed wire words.
       # Use the exact source SDK until an equivalent Loader SDK is released.
       - uses: actions/checkout@v7
         with:
           repository: F000NKKK/Yog-Mod-Loader
-          ref: 90a99725369da9ac7dcfc44bb8868defd2d8d77d
+          ref: c237273ec7fbb2172e111ac0d6f667e0588fe1e6
           path: toolchain/Yog-Mod-Loader
       - name: Validate source layout
         run: python3 tests/check-source-layout.py

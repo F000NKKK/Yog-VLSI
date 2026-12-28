@@ -59,17 +59,18 @@ public sealed class PendingInputs {
     }
 
     /// The caller accumulates each frame independently. Within a frame,
-    /// IDs remain in unsigned numeric order; the transport encodes wire words.
-    public void Take(Action<u32, u8> transient, Action<u32, u8> finalValues) {
+    /// IDs remain in unsigned numeric order; conversion to signed transport
+    /// words happens only at emission, preserving their entire u32 bit pattern.
+    public void Take(Action<i32, i32> transient, Action<i32, i32> finalValues) {
         if (!_pending) { return; }
         _pending = false;
         for (let mut at = 0; at < _ports.Count; at += 1) {
             if (!_ports[at].Pending) { continue; }
-            let index = _ports[at].Index;
+            let index = (i32)_ports[at].Index;
             if (_ports[at].HasTransient) {
-                transient(index, _ports[at].FirstChange);
+                transient(index, (i32)_ports[at].FirstChange);
             }
-            finalValues(index, _ports[at].Desired);
+            finalValues(index, (i32)_ports[at].Desired);
             _ports[at].Commit();
         }
     }

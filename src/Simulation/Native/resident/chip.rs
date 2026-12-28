@@ -151,8 +151,8 @@ impl<T: ResidentTransport> ResidentChip<T> {
         let mut transient = Vec::new();
         let mut final_values = Vec::new();
         self.input.ys_Take(
-            |index, level| transient.extend([index as i32, i32::from(level)]),
-            |index, level| final_values.extend([index as i32, i32::from(level)]),
+            |index, level| transient.extend([index, level]),
+            |index, level| final_values.extend([index, level]),
         );
         (transient, final_values)
     }
