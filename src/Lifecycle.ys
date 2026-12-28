@@ -2,8 +2,8 @@
 /// operations directly, until each component is migrated to Yog Script.
 mod Lifecycle {
     public static void ServerTick(Action readInputs, Action stepBoards,
-                                  Action redrawDisplays, Action writeOutputs,
-                                  Action tickWorkbench) {
+        Action redrawDisplays, Action writeOutputs,
+        Action tickWorkbench) {
         readInputs();
         stepBoards();
         redrawDisplays();
@@ -12,9 +12,9 @@ mod Lifecycle {
     }
 
     public static void ServerStarted(Action loadResources, Action loadBoards,
-                                     Action loadCables, Action loadEditor,
-                                     Action loadPorts, Action loadDisplays,
-                                     Action clearPendingDisplays) {
+        Action loadCables, Action loadEditor,
+        Action loadPorts, Action loadDisplays,
+        Action clearPendingDisplays) {
         loadResources();
         loadBoards();
         loadCables();
@@ -25,8 +25,8 @@ mod Lifecycle {
     }
 
     public static void ServerSaving(Action saveEditor, Action saveResources,
-                                    Action saveBoards, Action saveCables,
-                                    Action savePorts, Action saveDisplays) {
+        Action saveBoards, Action saveCables,
+        Action savePorts, Action saveDisplays) {
         saveEditor();
         saveResources();
         saveBoards();
