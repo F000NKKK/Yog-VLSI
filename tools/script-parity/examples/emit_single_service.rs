@@ -4,9 +4,9 @@ fn main() {
     let mut args = std::env::args_os().skip(1);
     let root = PathBuf::from(args.next().expect("VLSI root"));
     let output = PathBuf::from(args.next().expect("Java output directory"));
-    let name = "SimulationBatch.ys";
-    let source = std::fs::read_to_string(root.join("src/Simulation/Resident/Services").join(name))
-        .expect("production source");
+    let relative = PathBuf::from(args.next().expect("authored service path"));
+    let name = relative.file_name().unwrap().to_str().unwrap();
+    let source = std::fs::read_to_string(root.join(&relative)).expect("production source");
     let checked = yog_script_analyze::check_in(name, &source, Default::default());
     assert!(checked.problems.is_empty(), "{:#?}", checked.problems);
     let target = yog_script_java::Target {

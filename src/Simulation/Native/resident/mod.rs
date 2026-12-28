@@ -3,6 +3,9 @@ mod batch_host;
 mod checkpoint;
 mod chip;
 mod journal;
+#[cfg(test)]
+#[path = "../../Resident/Tests/journal_budget_tests.rs"]
+mod journal_budget_tests;
 mod nested_definition;
 mod nested_proof;
 #[cfg(test)]

@@ -1,6 +1,6 @@
 use super::super::RedstoneVM;
 use super::batch_host;
-use yog_script_native::YsSimulationBatch as SimulationBatch;
+use yog_script_native::{YsJournalBudget, YsSimulationBatch as SimulationBatch};
 
 struct Confirmed {
     batch: SimulationBatch,
@@ -12,10 +12,7 @@ struct Confirmed {
 /// reconciliation advances the native anchor and clears confirmed history.
 pub(in crate::vm) struct Journal {
     entries: Vec<Confirmed>,
-    words: usize,
-    steps: u32,
-    word_limit: usize,
-    step_limit: u32,
+    budget: YsJournalBudget,
 }
 
 pub(in crate::vm) struct Replay {
@@ -27,27 +24,26 @@ impl Journal {
     pub(in crate::vm) fn new(frame_words: usize, tier_steps: u32) -> Self {
         Self {
             entries: Vec::new(),
-            words: 0,
-            steps: 0,
-            word_limit: frame_words,
-            step_limit: tier_steps.max(32),
+            budget: YsJournalBudget::new(frame_words as u64, tier_steps),
         }
     }
 
     pub(in crate::vm) fn record(&mut self, batch: SimulationBatch, reply: Vec<i32>) {
-        self.words = self.words.saturating_add(
-            batch.ys_WordCount() as usize + reply.len() + 1 + usize::from(batch.ys_NewTick()),
+        self.budget.ys_Record(
+            batch.ys_WordCount(),
+            reply.len() as u64,
+            batch.ys_Budget(),
+            batch.ys_NewTick(),
         );
-        self.steps = self.steps.saturating_add(batch.ys_Budget());
         self.entries.push(Confirmed { batch, reply });
     }
 
     pub(in crate::vm) fn due(&self) -> bool {
-        self.words >= self.word_limit || self.steps >= self.step_limit
+        self.budget.ys_Due()
     }
 
     pub(in crate::vm) fn reset_limit(&mut self, frame_words: usize) {
-        self.word_limit = frame_words;
+        self.budget.ys_ResetLimit(frame_words as u64);
     }
 
     pub(in crate::vm) fn replay(&mut self, native: &mut RedstoneVM) -> Replay {
@@ -60,8 +56,7 @@ impl Journal {
             report.matched &= result == entry.reply;
             report.last_steps = result.first().map(|&steps| steps as u32);
         }
-        self.steps = 0;
-        self.words = 0;
+        self.budget.ys_Clear();
         report
     }
 }
