@@ -61,8 +61,8 @@ integration must be measured independently.
 
 ## Wire attenuation
 
-`src/Simulation/Systems/WireScratch.ys` isolates the strongest-first wire attenuation
-pass of `src/vm/wire.rs`. The graph is compressed sparse-row adjacency over
+`src/Simulation/Wires/Systems/WireScratch.ys` isolates the strongest-first wire attenuation
+pass of `src/Simulation/Native/wire.rs`. The graph is compressed sparse-row adjacency over
 active wires; the caller provides existing non-wire source levels. Its
 16 intrusive buckets use one entry per wire, contiguous integer arrays and
 no per-edge object allocation or service invocation. Old source entries
@@ -222,7 +222,7 @@ the already-validated resident wire workspace between the pre/post phases.
 The fingerprint is not a proposed public serialization or ABI. The native
 world still owns cell/timer mutation at this stage.
 The post-wire candidate now owns its solid-weak and received columns in
-the board's `Simulation/Systems/PowerReception.ys` instance. The phase
+the board's `Simulation/Components/Systems/PowerReception.ys` instance. The phase
 oracle calls that concrete instance and checks each getter against the
 unchanged packed native fixture; the packed fixture is not its internal
 storage. Its extra ownership probe checks malformed input, independent
@@ -270,7 +270,7 @@ of changing block/timer state or measured rebuild latency.
 
 `ComponentTick.ys` adds the reader outputs, torch inversion, repeater delay
 and lock, comparator comparison/subtraction (no container input), and
-observer pulse/32-bit observed fingerprint. The authored `src/Simulation/RedstoneWorkspace.ys` initializes
+observer pulse/32-bit observed fingerprint. The authored `src/Simulation/Services/RedstoneWorkspace.ys` initializes
 its own state only once per circuit, applies explicit input-port changes,
 then computes all subsequent steps from its own preceding state. The JVM
 owns the geometry, cached wire graph, emissions, electrical passes and
@@ -703,7 +703,7 @@ no Minecraft, JNI bridge, graphical rendering or live-game claim.
 
 ## Native lifecycle ordering (local SDK candidate)
 
-`src/Lifecycle.ys` is a Rust-targeted authored Script unit. The existing
+`src/Infrastructure/Lifecycle/Lifecycle.ys` is a Rust-targeted authored Script unit. The existing
 Rust event subscriptions pass their component methods directly as
 `Action` parameters; the native compiler monomorphizes these callbacks,
 with no bus/JNI or boxed handler. Event registration remains the Rust

@@ -2,10 +2,10 @@
 
 The existing Rust Display view remains the default until a real Minecraft
 client has been visually and interactively checked. The experimental view
-is authored in `src/Views/Display.yui` (`x:Class="Display"`),
-`src/Views/Display.ys` (typed code-behind screen actions and external service entry points) and
-`src/ViewModels/DisplayViewModel.ys` (editable properties and effective values).
-Yog CLI generates the Rust `obj/generated/Views/Display.g.rs` adapter
+is authored in `src/Display/Presentation/Views/Script/Display.yui` (`x:Class="Display"`),
+`src/Display/Presentation/Views/Script/Display.ys` (typed code-behind screen actions and external service entry points) and
+`src/Display/Presentation/ViewModels/DisplayViewModel.ys` (editable properties and effective values).
+Yog CLI generates the Rust `obj/generated/Display/Presentation/Views/Script/Display.g.rs` adapter
 and the JVM bridge; these are not maintained by hand.
 
 ## Opt in on a test client
@@ -36,10 +36,10 @@ formats, geometry, GPU and rendering remain native and unchanged.
 
 ## Verification
 
-Native tests in `src/ui/display/tests.rs` cover actual packet schema
+Native tests in `src/Display/Presentation/Native/tests.rs` cover actual packet schema
 roundtrip, normalization, rejected dimension/position/ranges, exact block ID,
 missing Display and changed stored settings. The generated native adapter
-frame is checked in `src/ui/display/script/tests.rs`.
+frame is checked in `src/Display/Presentation/Native/script/tests.rs`.
 
 The test-only disposable Fabric/Minecraft server probe
 ([instructions](../tests/fabric-resident-probe/README.md)) supports

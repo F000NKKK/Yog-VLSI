@@ -2,7 +2,7 @@
 //! This exercises the interpreter, not the production JVM or its service bus.
 
 #[cfg(test)]
-#[path = "../../../src/gpu/mod.rs"]
+#[path = "../../../src/Graphics/Native/mod.rs"]
 mod gpu;
 
 #[cfg(test)]

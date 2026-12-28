@@ -33,7 +33,7 @@ code, so we can agree on the approach first.
 
 4. Open a pull request that explains what changed and why.
 
-Ready-made circuits live in src/designs as .vdesign files (see src/designs/README.md); every design needs a test of its truth table.
+Ready-made circuits live in src/Chip/Designs/Examples as .vdesign files (see src/Chip/Designs/Examples/README.md); every design needs a test of its truth table.
 
 ## Style
 

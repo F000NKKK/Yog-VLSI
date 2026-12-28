@@ -62,7 +62,7 @@ fn load(mode: i32, redstone: bool, channel: i32) -> Option<bool> {
 }
 
 fn bind(operation: i32, text: &str) -> Option<BindingSnapshot> {
-    // This address is derived from Views/Port.yui by the real CLI.
+    // This address is derived from Cables/Port/Views/Script/Port.yui by the real CLI.
     yog_api::call_export(
         "yog-vlsi",
         "yui/generatedyui56696577732f506f7274/bindings",

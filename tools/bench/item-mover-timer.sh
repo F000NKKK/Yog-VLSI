@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 p=Path(sys.argv[1])
 parts=['#![crate_type="lib"]', 'struct Cell { timer:u8 }']
-for name,path in [('old',p/'old.rs'),('new',Path('src/vm/items.rs'))]:
+for name,path in [('old',p/'old.rs'),('new',Path('src/Simulation/Native/items.rs'))]:
     s=path.read_text().split('pub(super) fn move_items',1)[1]
     constructor=s[s.index('            let timer ='):s.index('            match cell.block')] if name=='new' else ''
     hopper=s.split('BlockType::Hopper { facing } => {',1)[1].split('                    if self.received',1)[0]
@@ -23,7 +23,7 @@ for name,path in [('old',p/'old.rs'),('new',Path('src/vm/items.rs'))]:
 (p/'main.rs').write_text('\n'.join(parts)+'\n')
 PY
 cat > "$work/generated.rs" <<EOF2
-include!(r#"$PWD/obj/script-generated/rust/src/Simulation/Models/ItemMoverTimer.g.rs"#);
+include!(r#"$PWD/obj/script-generated/rust/src/Simulation/Inventory/Models/ItemMoverTimer.g.rs"#);
 EOF2
 rustc --edition 2024 -O --crate-type=rlib --crate-name yog_script_native "$work/generated.rs" -o "$work/libyog_script_native.rlib"
 rustc --edition 2024 -O --emit=asm "$work/main.rs" --extern "yog_script_native=$work/libyog_script_native.rlib" -o "$work/compare.s"

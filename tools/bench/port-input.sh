@@ -7,8 +7,8 @@ WORK=$(mktemp -d)
 trap 'rm -rf -- "$WORK"' EXIT
 cd "$ROOT"
 git show "$BASE:src/vm/resident/inputs.rs" > "$WORK/old.rs"
-cp src/vm/resident/inputs.rs "$WORK/current.rs"
-cp obj/script-generated/rust/src/Simulation/Models/PortInputState.g.rs "$WORK/generated.rs"
+cp src/Simulation/Native/resident/inputs.rs "$WORK/current.rs"
+cp obj/script-generated/rust/src/Cables/Models/PortInputState.g.rs "$WORK/generated.rs"
 cp tools/bench/port-input.rs "$WORK/main.rs"
 cd "$WORK"
 RUSTC=${RUSTC:-rustc}

@@ -1,8 +1,8 @@
 # Workbench presentation on Yog Script
 
 The Workbench's presentation computation now has an authored
-ViewModels/WorkbenchViewModel.ys, a Models/MaterialBalance.ys object and
-separate typed presentation records. Views/Workbench.ys is only the
+Workbench/ViewModels/WorkbenchViewModel.ys, a Workbench/Models/MaterialBalance.ys object and
+separate typed presentation records. Workbench/Views/Script/Workbench.ys is only the
 transport entry point required by Loader beta.8 ([Provide] must be static).
 All calculations belong to the instance, with no global model state.
 

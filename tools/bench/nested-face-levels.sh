@@ -10,7 +10,7 @@ python3 - "$temp" <<'PY'
 from pathlib import Path
 import sys
 p=Path(sys.argv[1])
-for name,source in [('old',p/'old-source.rs'),('new',Path('src/vm/cell.rs'))]:
+for name,source in [('old',p/'old-source.rs'),('new',Path('src/Simulation/Native/cell.rs'))]:
     text=source.read_text()
     start=text.index('pub(super) fn pack_faces')
     end=text.index('pub(super) const AIR',start)
@@ -20,7 +20,7 @@ for name,source in [('old',p/'old-source.rs'),('new',Path('src/vm/cell.rs'))]:
         prefix+='const MAX_POWER: u8 = 15;\nconst FACE_BITS: u32 = 4;\nconst FACE_MASK: u32 = (1 << FACE_BITS) - 1;\n'
     (p/(name+'.rs')).write_text(prefix+adapter)
 PY
-cat obj/script-generated/rust/src/Simulation/Models/{NestedFaceLevels,PackedNestedFaces}.g.rs > "$temp/generated.rs"
+cat obj/script-generated/rust/src/Simulation/Nested/Models/{NestedFaceLevels,PackedNestedFaces}.g.rs > "$temp/generated.rs"
 cp tools/bench/nested-face-levels.rs "$temp/main.rs"
 rustc --edition 2024 -O --crate-type=rlib --crate-name yog_script_native "$temp/generated.rs" -o "$temp/libyog_script_native.rlib"
 rustc --edition 2024 -O "$temp/main.rs" --extern "yog_script_native=$temp/libyog_script_native.rlib" -o "$temp/bench"

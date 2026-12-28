@@ -4,7 +4,7 @@ use std::{
 };
 use yog_api::{Mod, Registry, Schema};
 
-#[path = "../../../src/gpu/mod.rs"]
+#[path = "../../../src/Graphics/Native/mod.rs"]
 #[allow(dead_code)]
 mod gpu;
 

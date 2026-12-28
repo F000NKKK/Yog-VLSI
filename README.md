@@ -58,7 +58,7 @@ pick its channel, and it shows up on the ALU's board under that name.
 
 The workbench's confirmation cue is defined in
 [`resources/sound/fabricate.ysound`](resources/sound/fabricate.ysound) and
-played by [`src/FabricationFeedback.ys`](src/FabricationFeedback.ys).
+played by [`src/Fabrication/Services/FabricationFeedback.ys`](src/Fabrication/Services/FabricationFeedback.ys).
 Try crafting a chip on a server with two players: only the player who
 successfully fabricates should hear it. A full output slot or missing
 materials should stay silent. The sound never decides whether crafting
@@ -69,7 +69,7 @@ checkout: it needs the compiler's support for a `[Provide]` method inside a
 
 ### Material shortfalls in Yog Script
 
-[`FabricationMaterials.ys`](src/FabricationMaterials.ys) calculates what
+[`Fabrication/Services/FabricationMaterials.ys`](src/Fabrication/Services/FabricationMaterials.ys) calculates what
 each of the six workbench materials is missing before a chip can be made.
 The native workbench still owns inventory and commits payment. The bus
 uses signed 64-bit slots to preserve every bit of a balance; the script
@@ -81,7 +81,7 @@ unrounded totals for all six materials. Both workbench previews and actual
 fabrication stream through this native-compiled Yog Script model, without
 staging or cloning an array of nested chips. The server resolves recipes and
 saved chips; the model applies the discount and rounds once.
-[`FabricationQuote.ys`](src/FabricationQuote.ys) preserves the existing bus
+[`Fabrication/Services/FabricationQuote.ys`](src/Fabrication/Services/FabricationQuote.ys) preserves the existing bus
 provider and delegates to the same model.
 
 A [dedicated-server parity probe](tests/forge-materials-probe/) checks the
@@ -112,7 +112,7 @@ don't have to build the basics by hand:
 | NOT, AND, OR, NAND, NOR, XOR, XNOR | RS latch, D latch, D flip-flop, T flip-flop, register bit, memory bit | half adder, full adder, multiplexer, demultiplexer, 2-to-4 decoder |
 
 Each is a real redstone circuit with a test of its truth table. Designs are
-plain text files — see [src/designs](src/designs/README.md) to add your own.
+plain text files — see [src/Chip/Designs/Examples](src/Chip/Designs/Examples/README.md) to add your own.
 
 <p align="center"><img src="docs/images/board-decoder.png" alt="A 2-to-4 decoder on an ALU board" width="820"></p>
 
@@ -174,3 +174,5 @@ Ideas, bug reports and pull requests are welcome — see
 Part of the [Yog](https://github.com/F000NKKK/Yog-Mod-Loader) project · [Back to top](#top)
 
 </div>
+
+The [source layout](docs/source-layout.md) describes the feature domains and validation commands.

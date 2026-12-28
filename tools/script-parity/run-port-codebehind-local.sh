@@ -11,7 +11,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 loader=$(realpath "$YOG_LOADER_SOURCE")
 api=$(realpath "$YOG_JAVA_API_JAR")
-"$YOG_SCRIPT_GENERATOR" ui src/Views/Port.yui
+"$YOG_SCRIPT_GENERATOR" ui src/Cables/Port/Views/Script/Port.yui
 mkdir -p "$work/src" "$work/classes"
 cat > "$work/Cargo.toml" <<TOML
 [package]

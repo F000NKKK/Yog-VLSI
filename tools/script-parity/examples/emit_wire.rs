@@ -2,19 +2,19 @@ fn main() {
     let source = concat!(
         include_str!("../fixtures/WirePropagation.ys"),
         "\n",
-        include_str!("../../../src/Simulation/Models/WireTopology.ys"),
+        include_str!("../../../src/Simulation/Wires/Models/WireTopology.ys"),
         "\n",
-        include_str!("../../../src/Simulation/Models/BoardGeometry.ys"),
+        include_str!("../../../src/Simulation/Cells/Models/BoardGeometry.ys"),
         "\n",
-        include_str!("../../../src/Simulation/Systems/CellElectrical.ys"),
+        include_str!("../../../src/Simulation/Components/Systems/CellElectrical.ys"),
         "\n",
-        include_str!("../../../src/Simulation/BlockCode.ys"),
+        include_str!("../../../src/Simulation/Cells/Models/BlockCode.ys"),
         "\n",
-        include_str!("../../../src/Simulation/FaceDirection.ys"),
+        include_str!("../../../src/Simulation/Cells/Models/FaceDirection.ys"),
         "\n",
-        include_str!("../../../src/Simulation/Systems/WireScratch.ys"),
+        include_str!("../../../src/Simulation/Wires/Systems/WireScratch.ys"),
         "\n",
-        include_str!("../../../src/Simulation/Systems/WireWorkspace.ys")
+        include_str!("../../../src/Simulation/Wires/Systems/WireWorkspace.ys")
     );
     let checked = yog_script_analyze::check("WirePropagation.ys", source);
     assert!(checked.problems.is_empty(), "{:#?}", checked.problems);

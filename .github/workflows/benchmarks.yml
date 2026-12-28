@@ -6,6 +6,10 @@ on:
     paths:
       - "src/**"
       - "benches/**"
+      - "imports/**"
+      - "tests/**"
+      - "tools/**"
+      - ".github/workflows/benchmarks.yml"
       - "content/**"
       - "resources/**"
       - "yog.toml"
@@ -23,23 +27,28 @@ jobs:
   host:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    env:
+      YOG_API_PATH: ${{ github.workspace }}/toolchain/Yog-Mod-Loader/rust/crates/yog-api
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.100.0"
-      # The current source uses per-file native compilation. Until its SDK
-      # is published, test against the exact compiler source that provides it.
+      # The project imports typed Rust contracts and returns nullable scalars.
+      # Use the exact source SDK until an equivalent Loader SDK is released.
       - uses: actions/checkout@v7
         with:
           repository: F000NKKK/Yog-Mod-Loader
-          ref: d348f4f35574d481e701e6d7709492d5d06ee7ac
+          ref: b17535c54f4d45686893ae2bddac1be9ec23d910
           path: toolchain/Yog-Mod-Loader
+      - name: Validate source layout
+        run: python3 tests/check-source-layout.py
       - name: Build exact Yog compiler
         run: cargo build --manifest-path toolchain/Yog-Mod-Loader/rust/Cargo.toml --locked -p yog-script-compiler
       - name: Validate scripts and run Rust host tests
         run: |
           toolchain/Yog-Mod-Loader/rust/target/debug/yog-script-compiler check
+          python3 tests/check-source-layout.py --generated
           cargo test --manifest-path obj/Cargo.toml --locked --lib
       - name: Smoke-test benchmark harness without timing
         run: toolchain/Yog-Mod-Loader/rust/target/debug/yog-script-compiler bench --test

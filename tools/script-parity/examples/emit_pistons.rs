@@ -5,47 +5,47 @@ fn main() {
     let sources = [
         (
             "BoardGeometry.ys",
-            include_str!("../../../src/Simulation/Models/BoardGeometry.ys"),
+            include_str!("../../../src/Simulation/Cells/Models/BoardGeometry.ys"),
         ),
         (
             "BlockCode.ys",
-            include_str!("../../../src/Simulation/BlockCode.ys"),
+            include_str!("../../../src/Simulation/Cells/Models/BlockCode.ys"),
         ),
         (
             "FaceDirection.ys",
-            include_str!("../../../src/Simulation/FaceDirection.ys"),
+            include_str!("../../../src/Simulation/Cells/Models/FaceDirection.ys"),
         ),
         (
             "PushReaction.ys",
-            include_str!("../../../src/Simulation/Models/PushReaction.ys"),
+            include_str!("../../../src/Simulation/Pistons/Models/PushReaction.ys"),
         ),
         (
             "PistonMovementPlanner.ys",
-            include_str!("../../../src/Simulation/Systems/PistonMovementPlanner.ys"),
+            include_str!("../../../src/Simulation/Pistons/Systems/PistonMovementPlanner.ys"),
         ),
         (
             "CellState.ys",
-            include_str!("../../../src/Simulation/Models/CellState.ys"),
+            include_str!("../../../src/Simulation/Cells/Models/CellState.ys"),
         ),
         (
             "CellChange.ys",
-            include_str!("../../../src/Simulation/Models/CellChange.ys"),
+            include_str!("../../../src/Simulation/Cells/Models/CellChange.ys"),
         ),
         (
             "CellChanges.ys",
-            include_str!("../../../src/Simulation/Models/CellChanges.ys"),
+            include_str!("../../../src/Simulation/Cells/Models/CellChanges.ys"),
         ),
         (
             "CellColumns.ys",
-            include_str!("../../../src/Simulation/Models/CellColumns.ys"),
+            include_str!("../../../src/Simulation/Cells/Models/CellColumns.ys"),
         ),
         (
             "CellBoard.ys",
-            include_str!("../../../src/Simulation/Models/CellBoard.ys"),
+            include_str!("../../../src/Simulation/Cells/Models/CellBoard.ys"),
         ),
         (
             "PistonMotionSystem.ys",
-            include_str!("../../../src/Simulation/Systems/PistonMotionSystem.ys"),
+            include_str!("../../../src/Simulation/Pistons/Systems/PistonMotionSystem.ys"),
         ),
         (
             "PistonMotionFixture.ys",

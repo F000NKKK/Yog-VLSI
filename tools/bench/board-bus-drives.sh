@@ -2,8 +2,8 @@
 # Actual generated model + actual board adapter, pure host-side delta preparation.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-export VLSI_BOARD_BUS_GENERATED="$PWD/obj/script-generated/rust/src/Alu/Models/BoardBusDriveState.g.rs"
-export VLSI_BOARD_BUS_ADAPTER="$PWD/src/board/bus_drives.rs"
+export VLSI_BOARD_BUS_GENERATED="$PWD/obj/script-generated/rust/src/Board/Models/BoardBusDriveState.g.rs"
+export VLSI_BOARD_BUS_ADAPTER="$PWD/src/Board/Native/bus_drives.rs"
 test -f "$VLSI_BOARD_BUS_GENERATED"
 temp=$(mktemp -d)
 trap 'rm -rf -- "$temp"' EXIT

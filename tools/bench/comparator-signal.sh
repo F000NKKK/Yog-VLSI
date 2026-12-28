@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 p=Path(sys.argv[1])
 functions=[]
-for name,source in [('old',p/'old.rs'),('new',Path('src/vm/components.rs'))]:
+for name,source in [('old',p/'old.rs'),('new',Path('src/Simulation/Native/components.rs'))]:
     text=source.read_text()
     comparator=text.index('BlockType::Comparator { mode, facing } =>')
     start=text.index('                let power = match mode' if name=='old' else '                let signal =',comparator)
@@ -23,7 +23,7 @@ for name,source in [('old',p/'old.rs'),('new',Path('src/vm/components.rs'))]:
 (p/'main.rs').write_text('#![crate_type="lib"]\nenum ComparatorMode { Compare, Subtract }\n'+'\n'.join(functions)+'\n')
 PY
 rustc --edition 2024 -O --crate-type=rlib --crate-name yog_script_native \
-  obj/script-generated/rust/src/Simulation/Models/ComparatorSignal.g.rs \
+  obj/script-generated/rust/src/Simulation/Components/Models/ComparatorSignal.g.rs \
   -o "$temp/libyog_script_native.rlib"
 rustc --edition 2024 -O --emit=asm "$temp/main.rs" \
   --extern "yog_script_native=$temp/libyog_script_native.rlib" -o "$temp/compare.s"

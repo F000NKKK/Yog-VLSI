@@ -3,17 +3,17 @@ use yog_script_analyze::{check, system};
 use yog_script_run::{Interp, Program, Value};
 
 const SCRIPT: &str = concat!(
-    include_str!("../../../src/Simulation/Models/WireTopology.ys"),
+    include_str!("../../../src/Simulation/Wires/Models/WireTopology.ys"),
     "\n",
     include_str!("../fixtures/WireTopologyFixture.ys"),
     "\n",
-    include_str!("../../../src/Simulation/Models/BoardGeometry.ys"),
+    include_str!("../../../src/Simulation/Cells/Models/BoardGeometry.ys"),
     "\n",
-    include_str!("../../../src/Simulation/Systems/CellElectrical.ys"),
+    include_str!("../../../src/Simulation/Components/Systems/CellElectrical.ys"),
     "\n",
-    include_str!("../../../src/Simulation/BlockCode.ys"),
+    include_str!("../../../src/Simulation/Cells/Models/BlockCode.ys"),
     "\n",
-    include_str!("../../../src/Simulation/FaceDirection.ys"),
+    include_str!("../../../src/Simulation/Cells/Models/FaceDirection.ys"),
     r#"
 i32[] BuildTopology(i32 size, in i32[] cells, in i32[] kinds) {
     let count = cells.Length;

@@ -11,11 +11,11 @@ python3 - "$work" <<'PY'
 from pathlib import Path
 import sys
 p=Path(sys.argv[1])
-block=Path('src/vm/block.rs').read_text()
+block=Path('src/Simulation/Native/block.rs').read_text()
 a=block.index('#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]\npub enum Facing')
 b=block.index('    /// A quarter turn',a)
 parts=[block[a:b]+'}\n']
-for name,path in [('old',p/'old.rs'),('new',Path('src/vm/wire.rs'))]:
+for name,path in [('old',p/'old.rs'),('new',Path('src/Simulation/Native/wire.rs'))]:
     s=path.read_text().split('pub(super) fn wire_shape(&self, i: u32) -> u8 {',1)[1].split('\n    }',1)[0]
     s=s.replace('self.wire_turns(i, h)','flags[h.index()]').replace('self.wire_turns(i, direction)','flags[direction.index()]')
     parts.append(f'#[inline(never)]\nfn {name}(flags:[bool;4])->u8 {{'+s+'\n}')
@@ -50,6 +50,6 @@ fn main(){
 (p/'main.rs').write_text('\n'.join(parts))
 PY
 rustc --edition 2024 -O --crate-type=rlib --crate-name yog_script_native \
-    obj/script-generated/rust/src/Simulation/Models/WireShape.g.rs -o "$work/libyog_script_native.rlib"
+    obj/script-generated/rust/src/Simulation/Wires/Models/WireShape.g.rs -o "$work/libyog_script_native.rlib"
 rustc --edition 2024 -O "$work/main.rs" --extern "yog_script_native=$work/libyog_script_native.rlib" -o "$work/bench"
 "$work/bench"

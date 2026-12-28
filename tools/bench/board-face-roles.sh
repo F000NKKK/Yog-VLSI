@@ -2,8 +2,8 @@
 # Use the actual emitted model and the real Rust projection adapter.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-export VLSI_FACE_ROLES_GENERATED="$PWD/obj/script-generated/rust/src/Alu/Models/BoardFaceRoles.g.rs"
-export VLSI_FACE_ROLES_ADAPTER="$PWD/src/board/face_roles.rs"
+export VLSI_FACE_ROLES_GENERATED="$PWD/obj/script-generated/rust/src/Board/Models/BoardFaceRoles.g.rs"
+export VLSI_FACE_ROLES_ADAPTER="$PWD/src/Board/Native/face_roles.rs"
 test -f "$VLSI_FACE_ROLES_GENERATED"
 temp=$(mktemp -d)
 trap 'rm -rf -- "$temp"' EXIT
