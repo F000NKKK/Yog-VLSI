@@ -98,11 +98,6 @@ target = "jvm"
 "src/Simulation/Cables/Models/AnalogCableFaceColumn.ys" = "shared"
 "src/Simulation/Cells/Models/CellRankColumn.ys" = "shared"
 
-[[script.imports]]
-metadata = "imports/pipes.ydata"
-address = "yog-pipes:network_info"
-class = "PipeNetworkImports"
-
 [dependencies]
 base64 = "0.22"
 miniz_oxide = "0.8"

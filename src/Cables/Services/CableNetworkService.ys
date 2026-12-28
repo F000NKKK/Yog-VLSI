@@ -2,7 +2,7 @@ mod CableNetworkService {
     /// Missing provider, operation error and absent network are distinct from
     /// a present network ID, including zero and the full unsigned range.
     public static u64? NetworkId(string capability, string dimension, i32 x, i32 y, i32 z) {
-        let reply = PipeNetworkImports.NetworkInfo(capability, new PipePos(dimension, x, y, z));
+        let reply = YogPipes.NetworkInfo(capability, new PipePos(dimension, x, y, z));
         if (reply == null || reply.IsErr()) { return null; }
         let info = reply.Unwrap();
         if (info == null) { return null; }

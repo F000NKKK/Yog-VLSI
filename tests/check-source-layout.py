@@ -36,9 +36,9 @@ script = manifest.get("script", {})
 for name in script.get("files", {}):
     p = (root / name).resolve()
     require(p.is_file() and p.is_relative_to(src), f"stale script target: {name}")
-for entry in script.get("imports", []):
-    p = (root / entry["metadata"]).resolve()
-    require(p.is_file() and p.is_relative_to(root), f"missing import metadata: {entry['metadata']}")
+require(not script.get("imports"), "VLSI must use automatic exports, not manual import snapshots")
+require("yog-pipes" in manifest.get("dependencies", {}).get("exports", {}),
+        "missing Yog Pipes export dependency")
 
 screen_ids = set()
 for p in src.rglob("*.yui"):
@@ -62,6 +62,10 @@ for p in src.rglob("*.rs"):
             require((root / "obj/generated" / f"{name}.g.rs").is_file(), f"missing generated YUI {name}")
 
 if args.generated:
+    pipes = root / "obj/script-generated/imports/YogPipes.g.ys"
+    require(pipes.is_file(), "missing automatically generated Yog Pipes declarations")
+    if pipes.is_file():
+        require("NetworkInfo(" in pipes.read_text(), "missing automatically imported network service")
     for name, target in script.get("files", {}).items():
         if target in ("rust", "shared"):
             fragment = root / "obj/script-generated/rust" / Path(name).with_suffix(".g.rs")
