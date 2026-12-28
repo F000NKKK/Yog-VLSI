@@ -34,7 +34,6 @@ use crate::chip::{ChipMeta, CircuitData};
 use crate::content::Tier;
 use crate::vm::{PortMode, RedstoneVM};
 
-mod bus_drives;
 mod chip_simulation;
 mod face_roles;
 mod protocol;
@@ -206,7 +205,7 @@ pub(super) struct Board {
     /// `cables` has been looked at.
     cables_known: bool,
     /// What this ALU last drove onto each bus channel `(side, channel)`.
-    bus_driven: bus_drives::BoardBusDrives,
+    bus_driven: yog_script_native::YsBoardBusDrives,
 }
 
 impl Board {
@@ -224,7 +223,7 @@ impl Board {
             side_names: HashMap::new(),
             cables: [None; 6],
             cables_known: false,
-            bus_driven: bus_drives::BoardBusDrives::default(),
+            bus_driven: yog_script_native::YsBoardBusDrives::new(),
         }
     }
 
@@ -511,7 +510,7 @@ impl Board {
             }
         }
         self.stage_bus_drives(&levels);
-        self.bus_driven.commit(|side, channel, level| {
+        self.bus_driven.ys_Commit(|side, channel, level| {
             let at = cables::beside(alu.xyz(), SIDES[usize::from(side)]);
             if let Some(error) = yog_script_native::ys_WriteBusLevel(
                 cables::DIGITAL,
@@ -537,7 +536,7 @@ impl Board {
                 && let Some(ch) = self.bus_channel(side, &w.to.name)
             {
                 self.bus_driven
-                    .stage(side, ch, levels.get(&w.from).copied().unwrap_or(0));
+                    .ys_Stage(side, ch, levels.get(&w.from).copied().unwrap_or(0));
             }
         }
     }

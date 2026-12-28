@@ -825,9 +825,9 @@ dependencies = [
 
 [[package]]
 name = "yog-api"
-version = "0.110.4"
+version = "0.110.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "54bf6397e61ea16e2a56375b776965e2d8c1603678f2f597e372b638c9a215fa"
+checksum = "e138320b8f860a8cf04b8fd4473c2e829cefac48df17356f5fa9123a22d72f4a"
 dependencies = [
  "ctor",
  "substrate-data",
@@ -961,9 +961,9 @@ dependencies = [
 
 [[package]]
 name = "yog-event"
-version = "0.16.1"
+version = "0.16.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe49a0e1f428f28095fb2fdd9de5e4e4f07d650d934bfa161d904a8ae1f5e0e0"
+checksum = "a613da29c4df84d11cf4aea8e6ae4ce7eef7cfd8cdfdd0ce90beae6d693a1ec9"
 dependencies = [
  "pastey",
  "substrate-data",
@@ -992,9 +992,9 @@ dependencies = [
 
 [[package]]
 name = "yog-formats"
-version = "0.20.3"
+version = "0.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "13464848b087a60426588d38506a69c6750b675e5e9540064d77e8efa99db148"
+checksum = "b1c03dfaa7cffe414cd82e6ce245cca89e0f84b36a368c9b6f8d1dcf38a75925"
 dependencies = [
  "serde_json",
  "substrate-data",
@@ -1036,9 +1036,9 @@ dependencies = [
 
 [[package]]
 name = "yog-ids"
-version = "0.11.2"
+version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0666e3bc444926d5bc3f21f539103033eb4bb1851f8484dc1a18f4cd42992545"
+checksum = "43ea4a2e397e0e6f26b0dad8cd37bb182bb271e00926d60fa1113a85e1b25e09"
 dependencies = [
  "const_format",
  "yog-codegen",
@@ -1048,9 +1048,9 @@ dependencies = [
 
 [[package]]
 name = "yog-interop"
-version = "0.30.1"
+version = "0.30.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09f490f5a24200f6e67f094479713221cc0e38efe8880aa3200217a6866a9688"
+checksum = "c178a2a4d0fdac4f713c6b71b5e9021b52855d9a42115523cb5aed0fcdcc2cb9"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1128,7 +1128,7 @@ dependencies = [
 
 [[package]]
 name = "yog-script-native"
-version = "0.64.2"
+version = "0.64.3"
 dependencies = [
  "yog-api",
 ]

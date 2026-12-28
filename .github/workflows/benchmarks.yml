@@ -34,12 +34,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.100.0"
-      # The project imports typed Rust contracts and returns nullable scalars.
+      # The project imports typed Rust contracts and owns nullable class slots.
       # Use the exact source SDK until an equivalent Loader SDK is released.
       - uses: actions/checkout@v7
         with:
           repository: F000NKKK/Yog-Mod-Loader
-          ref: 86ad3ee2a8204cb8d4e112ca24ecb3b10cd4860d
+          ref: 90a99725369da9ac7dcfc44bb8868defd2d8d77d
           path: toolchain/Yog-Mod-Loader
       - name: Validate source layout
         run: python3 tests/check-source-layout.py

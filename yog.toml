@@ -31,6 +31,7 @@ target = "jvm"
 "src/Alu/Models/GraphRowLayout.ys" = "rust"
 "src/Alu/Models/GraphBusLayout.ys" = "rust"
 "src/Board/Models/BoardBusDriveState.ys" = "rust"
+"src/Board/Services/BoardBusDrives.ys" = "rust"
 "src/Board/Models/BoardFaceRoles.ys" = "rust"
 "src/Alu/Models/GraphPinRange.ys" = "rust"
 "src/Alu/Models/GraphPinRanges.ys" = "rust"
@@ -102,7 +103,7 @@ target = "jvm"
 base64 = "0.22"
 miniz_oxide = "0.8"
 uuid = { version = "1", features = ["v4"] }
-yog-api = "0.110.4"
+yog-api = "0.110.5"
 yog-kit = "0.21.0"
 
 [dependencies.exports]

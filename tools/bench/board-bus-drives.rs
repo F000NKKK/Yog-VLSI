@@ -1,32 +1,26 @@
-// Compile the actual generated Yog Script model and world adapter with rustc -O.
+// Compile the actual generated Yog Script model and service with rustc -O.
 // Host-side delta preparation only: no Minecraft, Pipes IPC or game-FPS claim.
 use std::collections::HashMap;
 use std::hint::black_box;
 use std::time::Instant;
 
-extern crate self as yog_script_native;
 mod generated {
     include!(env!("VLSI_BOARD_BUS_GENERATED"));
 }
-pub use generated::YsBoardBusDriveState;
 
 type Drive = (u8, u8, u8);
 
 mod board {
-    const SIDES: [&str; 6] = ["N", "S", "E", "W", "U", "D"];
-    mod bus_drives {
-        include!(env!("VLSI_BOARD_BUS_ADAPTER"));
-    }
-    pub(super) struct Candidate(bus_drives::BoardBusDrives);
+    pub(super) struct Candidate(super::generated::YsBoardBusDrives);
     impl Candidate {
         pub(super) fn new() -> Self {
-            Self(bus_drives::BoardBusDrives::default())
+            Self(super::generated::YsBoardBusDrives::new())
         }
         pub(super) fn frame(&mut self, input: &[super::Drive], mut emit: impl FnMut(u8, u8, u8)) {
             for &(side, channel, level) in input {
-                self.0.stage(side, channel, level);
+                self.0.ys_Stage(side, channel, level);
             }
-            self.0.commit(&mut emit);
+            self.0.ys_Commit(&mut emit);
         }
     }
 }

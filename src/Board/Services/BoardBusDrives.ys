@@ -1,0 +1,44 @@
+/// Sparse, owned state of the six physical ALU faces.
+/// Each physical face owns one lazily constructed drive state.
+/// The commit emits all new/changed signals before removed signals, always
+/// in physical face order, without copying the individual face delta buffers.
+public sealed class BoardBusDrives {
+    private BoardBusDriveState?[] _faces = new BoardBusDriveState?[6];
+    private i32 _publishedFaces = 0;
+    private i32 _stagedFaces = 0;
+    public BoardBusDrives() { }
+
+    public void Stage(u8 side, u8 channel, u8 level) {
+        let face = (i32)side;
+        if (face >= 6) { return; }
+        if (_faces[face] == null) {
+            _faces[face] = new BoardBusDriveState();
+        }
+        _faces[face]?.Stage(channel, level);
+        _stagedFaces |= 1 << face;
+    }
+
+    /// Settle every touched face before returning the first transmission.
+    /// Two publication phases preserve the original frame order.
+    public void Commit(Action<u8, u8, u8> emit) {
+        let touched = _publishedFaces | _stagedFaces;
+        if (touched == 0) { return; }
+        for (let mut face = 0; face < 6; face += 1) {
+            if ((touched & (1 << face)) != 0) {
+                _faces[face]?.Commit();
+            }
+        }
+        for (let mut face = 0; face < 6; face += 1) {
+            if ((touched & (1 << face)) != 0) {
+                _faces[face]?.PublishUpdates((u8)face, emit);
+            }
+        }
+        for (let mut face = 0; face < 6; face += 1) {
+            if ((touched & (1 << face)) != 0) {
+                _faces[face]?.PublishRemovals((u8)face, emit);
+            }
+        }
+        _publishedFaces = _stagedFaces;
+        _stagedFaces = 0;
+    }
+}

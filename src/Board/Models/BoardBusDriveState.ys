@@ -51,6 +51,21 @@ public sealed class BoardBusDriveState {
         _nextChannels.Clear();
     }
 
+    /// Publish this face's already prepared ranges using its single borrowed
+    /// receiver. The native caller reborrows the original host callback.
+    public readonly void PublishUpdates(u8 side, Action<u8, u8, u8> emit) {
+        for (let mut change = 0; change < _updates; change += 1) {
+            emit(side, Channel(change), Level(change));
+        }
+    }
+
+    public readonly void PublishRemovals(u8 side, Action<u8, u8, u8> emit) {
+        let end = _changes.Count;
+        for (let mut change = _updates; change < end; change += 1) {
+            emit(side, Channel(change), Level(change));
+        }
+    }
+
     public readonly u8 Channel(i32 change) => (u8)(_changes[change] / 256);
     public readonly u8 Level(i32 change) => (u8)(_changes[change] % 256);
 }

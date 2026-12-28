@@ -22,7 +22,7 @@ public class Port {
 
     [Provide("yog-vlsi:script_port_load")]
     public static bool Load(string label, i32 mode, i32 channel, bool redstone, string chipTitle, string redstoneTitle, i32 channelLimit) {
-        let mut model = ViewsPortViewHost.Model;
+        let mut model = CablesPortViewsScriptPortViewHost.Model;
         return model.Load(label, mode, channel, redstone, chipTitle, redstoneTitle, channelLimit);
     }
 

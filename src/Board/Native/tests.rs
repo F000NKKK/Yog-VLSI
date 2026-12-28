@@ -245,7 +245,7 @@ fn reconnect_protocol_changes_only_the_expected_wire_atomically() {
 fn bus_drives_match_previous_hashmap_transitions() {
     use std::collections::BTreeMap;
 
-    let mut model = bus_drives::BoardBusDrives::default();
+    let mut model = yog_script_native::YsBoardBusDrives::new();
     let mut previous = HashMap::<(u8, u8), u8>::new();
     let mut seed = 0x6a09_e667_f3bc_c909u64;
     let mut next = || {
@@ -266,7 +266,7 @@ fn bus_drives_match_previous_hashmap_transitions() {
             let channel = next() as u8;
             let level = next() as u8;
             current.insert((side, channel), level);
-            model.stage(side, channel, level);
+            model.ys_Stage(side, channel, level);
         }
         let updates: BTreeMap<_, _> = current
             .iter()
@@ -279,7 +279,7 @@ fn bus_drives_match_previous_hashmap_transitions() {
             .map(|&key| (key, 0))
             .collect();
         let mut actual = Vec::new();
-        model.commit(|s, ch, value| actual.push(((s, ch), value)));
+        model.ys_Commit(|s, ch, value| actual.push(((s, ch), value)));
         assert_eq!(
             actual.len(),
             updates.len() + removals.len(),
@@ -323,16 +323,16 @@ fn generated_bus_drive_boundary_uses_unsigned_bytes() {
 
 #[test]
 fn all_bus_channels_distinguish_zero_presence_and_last_write() {
-    let mut drives = bus_drives::BoardBusDrives::default();
+    let mut drives = yog_script_native::YsBoardBusDrives::new();
     let mut emitted = Vec::new();
     for level in 0..=u8::MAX {
         // Every level and all 256 channels. First write is overwritten,
         // never published as a transient; repeated frames stay silent.
         for channel in 0..=u8::MAX {
-            drives.stage(5, channel, level.wrapping_add(1));
-            drives.stage(5, channel, level);
+            drives.ys_Stage(5, channel, level.wrapping_add(1));
+            drives.ys_Stage(5, channel, level);
         }
-        drives.commit(|s, ch, v| emitted.push((s, ch, v)));
+        drives.ys_Commit(|s, ch, v| emitted.push((s, ch, v)));
         assert_eq!(emitted.len(), 256);
         assert!(
             emitted
@@ -342,12 +342,12 @@ fn all_bus_channels_distinguish_zero_presence_and_last_write() {
         );
         emitted.clear();
         for channel in 0..=u8::MAX {
-            drives.stage(5, channel, level);
+            drives.ys_Stage(5, channel, level);
         }
-        drives.commit(|s, ch, v| emitted.push((s, ch, v)));
+        drives.ys_Commit(|s, ch, v| emitted.push((s, ch, v)));
         assert!(emitted.is_empty());
     }
-    drives.commit(|s, ch, v| emitted.push((s, ch, v)));
+    drives.ys_Commit(|s, ch, v| emitted.push((s, ch, v)));
     assert_eq!(emitted.len(), 256);
     assert!(
         emitted
@@ -356,20 +356,20 @@ fn all_bus_channels_distinguish_zero_presence_and_last_write() {
             .all(|(ch, &out)| out == (5, ch as u8, 0))
     );
     emitted.clear();
-    drives.commit(|s, ch, v| emitted.push((s, ch, v)));
+    drives.ys_Commit(|s, ch, v| emitted.push((s, ch, v)));
     assert!(emitted.is_empty());
 }
 
 #[test]
 fn full_bus_faces_reuse_channel_storage_without_reordering_deltas() {
-    let mut drives = bus_drives::BoardBusDrives::default();
+    let mut drives = yog_script_native::YsBoardBusDrives::new();
     let mut emitted = Vec::new();
     for side in 0..6 {
         for channel in 0..=u8::MAX {
-            drives.stage(side, channel, channel);
+            drives.ys_Stage(side, channel, channel);
         }
     }
-    drives.commit(|s, ch, v| emitted.push((s, ch, v)));
+    drives.ys_Commit(|s, ch, v| emitted.push((s, ch, v)));
     let full: Vec<_> = (0..6)
         .flat_map(|side| (0..=u8::MAX).map(move |channel| (side, channel, channel)))
         .collect();
@@ -382,9 +382,9 @@ fn full_bus_faces_reuse_channel_storage_without_reordering_deltas() {
         .map(|&(side, channel, value)| (side, channel, value.wrapping_add(1)))
         .collect();
     for &(side, channel, level) in &changed {
-        drives.stage(side, channel, level);
+        drives.ys_Stage(side, channel, level);
     }
-    drives.commit(|s, ch, v| emitted.push((s, ch, v)));
+    drives.ys_Commit(|s, ch, v| emitted.push((s, ch, v)));
     let mut expected = changed.clone();
     expected.extend(
         full.iter()
@@ -395,9 +395,9 @@ fn full_bus_faces_reuse_channel_storage_without_reordering_deltas() {
 
     emitted.clear();
     for &(side, channel, level) in &full {
-        drives.stage(side, channel, level);
+        drives.ys_Stage(side, channel, level);
     }
-    drives.commit(|s, ch, v| emitted.push((s, ch, v)));
+    drives.ys_Commit(|s, ch, v| emitted.push((s, ch, v)));
     assert_eq!(emitted, full);
 }
 
@@ -436,19 +436,27 @@ fn board_bus_staging_uses_valid_channels_and_clears_disconnected_cables() {
     let levels = HashMap::from([(from, 15), (last, 6)]);
     let mut emitted = Vec::new();
     board.stage_bus_drives(&levels);
-    board.bus_driven.commit(|s, ch, v| emitted.push((s, ch, v)));
+    board
+        .bus_driven
+        .ys_Commit(|s, ch, v| emitted.push((s, ch, v)));
     assert_eq!(emitted, [(2, 0, 6), (2, 31, 15), (2, 1, 0)]);
     emitted.clear();
     board.stage_bus_drives(&levels);
-    board.bus_driven.commit(|s, ch, v| emitted.push((s, ch, v)));
+    board
+        .bus_driven
+        .ys_Commit(|s, ch, v| emitted.push((s, ch, v)));
     assert!(emitted.is_empty());
     board.cables[2] = None;
     board.stage_bus_drives(&levels);
-    board.bus_driven.commit(|s, ch, v| emitted.push((s, ch, v)));
+    board
+        .bus_driven
+        .ys_Commit(|s, ch, v| emitted.push((s, ch, v)));
     assert_eq!(emitted, [(2, 0, 0), (2, 31, 0), (2, 1, 0)]);
     emitted.clear();
     board.stage_bus_drives(&levels);
-    board.bus_driven.commit(|s, ch, v| emitted.push((s, ch, v)));
+    board
+        .bus_driven
+        .ys_Commit(|s, ch, v| emitted.push((s, ch, v)));
     assert!(emitted.is_empty());
 }
 
