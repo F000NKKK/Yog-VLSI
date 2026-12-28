@@ -1,0 +1,54 @@
+using Yog;
+using Yog.Native;
+
+mod ItemTooltips {
+    [Import("yog-vlsi:tooltip_blueprint")]
+    static extern BlueprintTextData? ReadBlueprint(string snbt);
+
+    [Import("yog-vlsi:tooltip_chip")]
+    static extern ChipTextData? ReadChip(string snbt);
+
+    [Import("yog-vlsi:tooltip_chip_items")]
+    static extern string[] ChipItems();
+
+    ItemTooltips() {
+        Register(Items.Blueprint, Blueprint);
+        foreach (string item in ChipItems()) {
+            Register(item, Chip);
+        }
+    }
+
+    static void Register(string item, Func<string, ItemText?> text) {
+        if (!ItemObject.RegisterText(item, text)) {
+            panic!("Duplicate VLSI item text provider: " + item);
+        }
+    }
+
+    static ItemText? Blueprint(string snbt) {
+        let data = ReadBlueprint(snbt);
+        if (data == null) return null;
+        return new ItemText(data.Name, new string[] { "§7" + BlueprintLine(data).Resolve() });
+    }
+
+    static ItemText? Chip(string snbt) {
+        let data = ReadChip(snbt);
+        if (data == null) return null;
+        return new ItemText(data.Name, new string[] { ChipLine(data).Resolve(), PortLine(data.Ports).Resolve() });
+    }
+
+    public static Text BlueprintLine(BlueprintTextData data) =>
+        Res.Strings.ScreenWorkbenchDesignTier.With(data.Tier, data.Ports, data.Blocks);
+
+    public static Text ChipLine(ChipTextData data) =>
+        Res.Strings.ChipInfo.With(data.Tier, data.Steps);
+
+    public static Text PortLine(ChipPortTextData[] ports) {
+        if (ports.Length == 0) return Res.Strings.ChipNoPorts;
+        let labels = new string[ports.Length];
+        for (let mut i = 0; i < ports.Length; i += 1) {
+            let port = ports[i];
+            labels[i] = port.Input ? (port.Output ? "↔" : "→") + port.Label : port.Label + "→";
+        }
+        return Res.Strings.ChipPorts.With(string.Join(", ", labels));
+    }
+}

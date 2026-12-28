@@ -1,0 +1,8 @@
+// Positional choice in the host's two existing Pipes capabilities.
+// The saved unsigned channel is widened losslessly at the native boundary.
+public record RedstonePortLink(i32 StoredChannel) {
+    public readonly bool Digital => StoredChannel != 0;
+
+    public readonly i32 Index(i32 capacity, i32 analogChannel) =>
+        StoredChannel == 0 ? analogChannel : (StoredChannel > capacity ? capacity : StoredChannel) - 1;
+}

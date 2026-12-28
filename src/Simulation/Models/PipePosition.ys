@@ -1,0 +1,2 @@
+/// Positional wire layout of Yog Pipes 0.15's exported PipePos.
+public record PipePosition(string Dim, i32 X, i32 Y, i32 Z);

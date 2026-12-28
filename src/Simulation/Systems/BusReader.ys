@@ -1,0 +1,11 @@
+/// The signal level at an adjacent cable or display connection. Preserve
+/// the historical zero fallback for an unavailable network or failed call.
+mod BusReader {
+    public static u8 ReadBusLevel(string capability, string dimension, i32 x, i32 y, i32 z, u8 channel) {
+        let reply = PipeExports.Level(capability, new PipePosition(dimension, x, y, z), channel);
+        if (reply == null) {
+            return 0;
+        }
+        return reply.UnwrapOr((u8)0);
+    }
+}

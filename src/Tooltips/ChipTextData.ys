@@ -1,0 +1,2 @@
+/// A fabricated chip's metadata, without its formatted presentation.
+public record ChipTextData(string Name, string Tier, u32 Steps, ChipPortTextData[] Ports);

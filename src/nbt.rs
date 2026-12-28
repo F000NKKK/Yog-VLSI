@@ -97,52 +97,28 @@ fn unescape_until(s: &str, quote: char) -> Option<String> {
 /// Where the value of top-level key `key` of compound `snbt` is (any
 /// value: a list, a compound, a number…), skipping nested ones and strings.
 pub fn top_value(snbt: &str, key: &str) -> Option<std::ops::Range<usize>> {
-    let b = snbt.as_bytes();
-    let (mut depth, mut i) = (0usize, 0usize);
-    let mut key_start: Option<usize> = None;
-    let mut value: Option<usize> = None;
-    while i < b.len() {
-        let c = b[i];
-        match c {
-            b'"' | b'\'' => {
-                // A string: to its closing quote.
-                i += 1;
-                while i < b.len() && b[i] != c {
-                    i += if b[i] == b'\\' { 2 } else { 1 };
-                }
-            }
-            b'{' | b'[' => {
-                depth += 1;
-                if depth == 1 {
-                    key_start = Some(i + 1);
-                }
-            }
-            b'}' | b']' => {
-                if depth == 1
-                    && let Some(v) = value
-                {
-                    return Some(v..i);
-                }
-                depth = depth.saturating_sub(1);
-            }
-            b',' if depth == 1 => {
-                if let Some(v) = value {
-                    return Some(v..i);
-                }
-                key_start = Some(i + 1);
-            }
-            b':' if depth == 1 && value.is_none() => {
-                if let Some(k) = key_start.take()
-                    && snbt[k..i].trim().trim_matches('"') == key
-                {
-                    value = Some(i + 1);
-                }
-            }
-            _ => {}
+    // Native Yog Script arrays have checked signed 32-bit lengths. The
+    // Minecraft entity snapshot is far smaller, but reject overflow safely.
+    i32::try_from(snbt.len()).ok()?;
+    let mut scanner = yog_script_native::YsSnbtTopValue::new();
+    let bytes = snbt.as_bytes();
+    loop {
+        let key_span = scanner.ys_Scan(bytes, false);
+        if key_span < 0 {
+            return None;
         }
-        i += 1;
+        if snbt
+            .get(decode_span(key_span))
+            .is_some_and(|candidate| candidate.trim().trim_matches('"') == key)
+        {
+            let value = scanner.ys_Scan(bytes, true);
+            return (value >= 0).then(|| decode_span(value));
+        }
     }
-    None
+}
+
+fn decode_span(span: i64) -> std::ops::Range<usize> {
+    ((span as u64 >> 32) as usize)..((span as u32) as usize)
 }
 
 /// `snbt` with top-level key `key` set to `value` (added if it isn't there).
@@ -156,6 +132,10 @@ pub fn with_top_value(snbt: &str, key: &str, value: &str) -> String {
         },
     }
 }
+
+#[cfg(test)]
+#[path = "Nbt/Tests/top_value.rs"]
+mod top_value_tests;
 
 #[cfg(test)]
 mod tests {

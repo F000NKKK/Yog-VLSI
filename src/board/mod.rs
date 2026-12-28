@@ -362,7 +362,14 @@ impl Board {
         // The first look: cables written into the world while the server was
         // down are joined up.
         if !self.cables_known {
-            cables::refresh_around(&alu.dimension, alu.pos());
+            yog_script_native::ys_RefreshAround(
+                &alu.dimension,
+                alu.x,
+                alu.y,
+                alu.z,
+                crate::content::Blocks::ANALOG_CABLE,
+                crate::content::Blocks::DIGITAL_CABLE,
+            );
         }
         for (i, side) in SIDES.iter().enumerate() {
             self.cables[i] = cables::cable_at(&alu.dimension, cables::beside(alu.xyz(), side));
@@ -382,8 +389,16 @@ impl Board {
         let mut levels = HashMap::new();
         for (i, &side) in SIDES.iter().enumerate() {
             if !roles.ys_IsOutput(i as i32) {
-                let level = cables::side_input(&alu.dimension, alu.xyz(), side, self.cables[i])
-                    .unwrap_or(0);
+                let level = yog_script_native::ys_ReadAnalogSide(
+                    cables::ANALOG,
+                    &alu.dimension,
+                    alu.x,
+                    alu.y,
+                    alu.z,
+                    side,
+                    self.cables[i] == Some(cables::ANALOG),
+                    cables::SIDE_CHANNEL,
+                );
                 levels.insert(Pin::new(Node::In, side), level);
             }
         }
@@ -406,9 +421,17 @@ impl Board {
                 .map(|w| w.from.name.clone());
             for name in shown.chain(wired) {
                 if let Some(ch) = self.bus_channel(i as u8, &name) {
+                    let at = cables::beside(alu.xyz(), side);
                     levels.insert(
                         Pin::new(Node::Bus(i as u8), name),
-                        cables::bus_level(&alu.dimension, alu.xyz(), side, ch),
+                        yog_script_native::ys_ReadBusLevel(
+                            cables::DIGITAL,
+                            &alu.dimension,
+                            at.x,
+                            at.y,
+                            at.z,
+                            ch,
+                        ),
                     );
                 }
             }
@@ -471,19 +494,36 @@ impl Board {
         for (i, &side) in SIDES.iter().enumerate() {
             if roles.ys_IsOutput(i as i32) {
                 let level = incoming(&self.saved.wires, &levels, &Pin::new(Node::Out, side));
-                cables::side_output(&alu.dimension, alu.xyz(), side, self.cables[i], level);
+                if let Some(error) = yog_script_native::ys_WriteAnalogSide(
+                    cables::ANALOG,
+                    &alu.dimension,
+                    alu.x,
+                    alu.y,
+                    alu.z,
+                    side,
+                    self.cables[i] == Some(cables::ANALOG),
+                    cables::SIDE_CHANNEL,
+                    level,
+                ) {
+                    yog_api::warn!("[yog-vlsi] driving an analog cable: {error}");
+                }
                 driven.push((Pin::new(Node::Out, side), level));
             }
         }
         self.stage_bus_drives(&levels);
         self.bus_driven.commit(|side, channel, level| {
-            cables::bus_drive(
+            let at = cables::beside(alu.xyz(), SIDES[usize::from(side)]);
+            if let Some(error) = yog_script_native::ys_WriteBusLevel(
+                cables::DIGITAL,
                 &alu.dimension,
-                alu.xyz(),
-                SIDES[usize::from(side)],
+                at.x,
+                at.y,
+                at.z,
                 channel,
                 level,
-            );
+            ) {
+                yog_api::warn!("[yog-vlsi] driving the bus: {error}");
+            }
         });
         levels.extend(driven);
         self.levels = levels;

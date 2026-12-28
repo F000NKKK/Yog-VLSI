@@ -1,0 +1,2 @@
+/// A chip's input/output flags and label, in the stored port order.
+public record ChipPortTextData(string Label, bool Input, bool Output);

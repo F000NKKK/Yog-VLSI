@@ -1,6 +1,8 @@
 //! Microchip data: the metadata a chip item carries in its NBT and the
 //! circuit (block grid + ports) kept in server storage.
 
+mod tooltips;
+
 use yog_api::Schema;
 
 use crate::content::Blocks;

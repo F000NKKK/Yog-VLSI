@@ -1,0 +1,63 @@
+# Native redstone port boundary parity
+
+Generate the actual VLSI native unit with a source-built SDK that supports
+native World service calls, lexical nullable strings and checked Rust export imports. Use the same source API for the whole generated crate:
+
+```sh
+export YOG_API_PATH="/path/to/Yog-Mod-Loader/rust/crates/yog-api"
+yog check
+python3 tests/run-native-probe.py --sdk /path/to/Yog-Mod-Loader --probe redstone-port
+```
+
+The standalone process supplies a test host through the published Yog ABI.
+It compares real generated Yog Script calls against the previous native
+redstone API and the published Pipes 0.15.0 Rust client for both port
+directions, zero and nonzero (including high-byte) signal levels, channel
+reset, and present, absent, malformed or failed host replies. The exact
+ordered SDK call payloads must match, including zero provider calls for
+inactive output ports. The output no longer uses a Rust callback. The additional state-query cases compare the historical port prefix
+and exact pre-property cable ID, including empty/Unicode state, absent or
+malformed replies, reversed choices and duplicate choices. Each query uses
+one actual SDK frame; no game object is simulated. It does not launch Minecraft, test physical block behavior, or
+claim a full Pipes network simulation.
+
+The routing extension also compares every persisted u16 channel, every
+byte intensity, and all six canonical plus five invalid face names against
+the historical mapping. Pure routing issues no SDK calls; the actual mod
+tests additionally verify positions over signed Minecraft coordinates.
+
+With Loader source ff25fba or later, the same executable also checks 30
+entity NBT read/write cases: present, empty, absent, malformed and unavailable
+reply frames, Unicode and nested SNBT text. Each migrated call matches the
+old native call payload, outcome, and exactly-one-call behavior. Run it in
+both debug and release profiles. The SNBT scanner itself is checked in the
+mod's `native_snbt_top_value_matches_previous_scanner` test (13,902 exact
+historical spans, nested values, duplicate keys, Unicode whitespace and
+malformed inputs). No player or world state is changed by these probes.
+
+With Loader source 91c63b2 or later, the editor player snapshot probe also
+checks 18 UUID/snapshot cases. The native generated code reads Player.Info
+once, moves the UUID string when needed, and preserves the exact original
+Info→Nbt order. Missing, malformed or unavailable Player.Info results do not
+query NBT; a valid UUID with an unavailable entity still makes the same
+second query. The test host provides real packed PlayerInfo and Nbt replies,
+including Unicode. No Minecraft connection is made.
+
+The next native compiler extension also returns a checked Atom projection
+as owned text. The same probe covers nine additional game mode reads,
+including all four vanilla modes, Unicode, missing, malformed and
+unavailable replies. Each call retains the existing exactly-once SDK
+request and null behavior; the editor's survival fallback is unchanged.
+
+Refresh-around parity exercises all 64 neighbor masks across five provider
+outcomes. The actual generated YS visits the center first, queries all six
+face neighbors in the historical order, and refreshes only exact cable IDs.
+The published Rust Pipes client and actual SDK block-state request are the
+oracle; compare full refresh frames, positions and ordering. Both profiles.
+
+
+On the beta.15 candidate SDK, 240 direction/capability/channel/outcome
+triples exercise 720 operations: raw input emission, channel reset, and
+lazy output reading/writing. The test deliberately includes raw 255 to
+guard against introducing the independent ALU nibble clamp. Both Debug
+and Release use the exact same source API as published Rust Pipes.

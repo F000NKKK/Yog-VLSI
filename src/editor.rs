@@ -28,7 +28,11 @@ use yog_api::sync::{LazyLock, Mutex};
 use yog_api::Schema;
 use yog_api::yog_ids::{game, gamemode, id, ns};
 use yog_api::{BlockPos, EventPhase, Registry};
-use yog_script_native::{YsEditorRegion, YsEditorRoom, YsEditorSkinGrid};
+use yog_script_native::{
+    YsEditorRegion, YsEditorRoom, YsEditorSkinGrid, ys_ReadEditorEntityData,
+    ys_ReadEditorPlayerData, ys_ReadEditorPlayerGamemode, ys_ReadEditorPlayerUuid,
+    ys_WriteEditorEntityData,
+};
 
 #[cfg(test)]
 #[path = "Editor/Tests/geometry_tests.rs"]
@@ -133,8 +137,7 @@ pub fn load() {
 
 /// The player's whole inventory, as their entity data has it.
 fn inventory_of(player: &str) -> Option<String> {
-    let uuid = yog_api::event::player::info(player)?.uuid;
-    let nbt = yog_api::event::entity::nbt(&uuid)?;
+    let nbt = ys_ReadEditorPlayerData(player)?;
     let r = crate::nbt::top_value(&nbt, INVENTORY_TAG)?;
     Some(nbt[r].to_string())
 }
@@ -142,15 +145,15 @@ fn inventory_of(player: &str) -> Option<String> {
 /// Gives the player back `inventory` (from [`inventory_of`]) — everything
 /// else about them as it is now.
 fn restore_inventory(player: &str, inventory: &str) -> bool {
-    let Some(uuid) = yog_api::event::player::info(player).map(|i| i.uuid) else {
+    let Some(uuid) = ys_ReadEditorPlayerUuid(player) else {
         return false;
     };
-    let Some(now) = yog_api::event::entity::nbt(&uuid) else {
+    let Some(now) = ys_ReadEditorEntityData(&uuid) else {
         return false;
     };
-    yog_api::event::entity::set_nbt(
+    ys_WriteEditorEntityData(
         &uuid,
-        crate::nbt::with_top_value(&now, INVENTORY_TAG, inventory),
+        &crate::nbt::with_top_value(&now, INVENTORY_TAG, inventory),
     )
 }
 
@@ -219,16 +222,7 @@ fn build_room(origin_x: i32, origin_z: i32, size: i32) {
         skin::paint_face(grid.ys_ForFace(face));
     }
     // What a previous design left inside.
-    for yog_api::PlacedBlock { pos, state } in
-        yog_api::event::world::scan_region(DIMENSION_ID, lo, hi)
-    {
-        yog_api::event::block::set_state(DIMENSION_ID, pos, game::AIR);
-        let id = yog_api::split_state(&state).0;
-        cables::refresh(DIMENSION_ID, pos, id);
-        if id == Blocks::REDSTONE_PORT {
-            cables::forget_port(DIMENSION_ID, pos);
-        }
-    }
+    clear_room_blocks(lo, hi);
 }
 
 /// Opens `blueprint` (from `source`) in `player_name`'s lane and moves them
@@ -259,10 +253,8 @@ pub fn enter(
     );
     // What they come in with, theirs again on the way out.
     let inventory = inventory_of(player_name);
-    let gamemode = yog_api::event::player::info(player_name).map_or_else(
-        || gamemode::SURVIVAL.to_string(),
-        |i| i.gamemode.to_string(),
-    );
+    let gamemode =
+        ys_ReadEditorPlayerGamemode(player_name).unwrap_or_else(|| gamemode::SURVIVAL.to_string());
     if !yog_api::event::player::teleport_to_dim(
         player_name,
         DIMENSION_ID,
@@ -325,7 +317,19 @@ fn place_blocks(circuit: &CircuitData, at: &dyn Fn(u32, u32, u32) -> BlockPos) {
     }
     // Cables and ports placed, Yog Pipes joins them up.
     for block in &circuit.blocks {
-        cables::refresh(DIMENSION_ID, at(block.x, block.y, block.z), block.id());
+        let pos = at(block.x, block.y, block.z);
+        if let Some(e) = yog_script_native::ys_RefreshCable(
+            DIMENSION_ID,
+            pos.x,
+            pos.y,
+            pos.z,
+            block.id(),
+            Blocks::ANALOG_CABLE,
+            Blocks::DIGITAL_CABLE,
+            Blocks::REDSTONE_PORT,
+        ) {
+            yog_api::warn!("[yog-vlsi] Yog Pipes: {e}");
+        }
     }
 }
 
@@ -516,14 +520,36 @@ fn finish(player_name: &str, session: EditorSession) -> String {
     message
 }
 
+/// Remove occupied cells and invalidate Pipes topology after each world edit.
+fn clear_room_blocks(lo: BlockPos, hi: BlockPos) {
+    for yog_api::PlacedBlock { pos, state } in
+        yog_api::event::world::scan_region(DIMENSION_ID, lo, hi)
+    {
+        let id = yog_api::split_state(&state).0;
+        if let Some(e) = yog_script_native::ys_RemoveEditorBlock(
+            DIMENSION_ID,
+            pos.x,
+            pos.y,
+            pos.z,
+            id,
+            Blocks::ANALOG_CABLE,
+            Blocks::DIGITAL_CABLE,
+            Blocks::REDSTONE_PORT,
+            game::AIR,
+        ) {
+            yog_api::warn!("[yog-vlsi] Yog Pipes: {e}");
+        }
+        if id == Blocks::REDSTONE_PORT {
+            cables::forget_port(DIMENSION_ID, pos);
+        }
+    }
+}
+
 /// Removes a field: what's in it, and its shell.
 fn remove_room(origin_x: i32, origin_z: i32, size: i32) {
     let room = room(origin_x, origin_z, size);
     let (lo, hi) = positions(room.ys_Bounds(0));
-    for yog_api::PlacedBlock { pos, .. } in yog_api::event::world::scan_region(DIMENSION_ID, lo, hi)
-    {
-        yog_api::event::block::set_state(DIMENSION_ID, pos, game::AIR);
-    }
+    clear_room_blocks(lo, hi);
     for face in faces(room.ys_Bounds(1))
         .into_iter()
         .chain(faces(room.ys_Bounds(2)))

@@ -1,0 +1,2 @@
+/// The stored design metadata, decoded by the existing native item codec.
+public record BlueprintTextData(string Name, string Tier, u64 Ports, u64 Blocks);

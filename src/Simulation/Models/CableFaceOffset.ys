@@ -1,0 +1,6 @@
+// One face's adjacent-block offset; the host retains coordinate arithmetic.
+public record CableFaceOffset(i32 Side) {
+    public readonly i32 X => Side == 2 ? 1 : (Side == 3 ? -1 : 0);
+    public readonly i32 Y => Side == 4 ? 1 : (Side == 5 ? -1 : 0);
+    public readonly i32 Z => Side == 0 ? -1 : (Side == 1 ? 1 : 0);
+}

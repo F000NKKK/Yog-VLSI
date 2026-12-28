@@ -1,0 +1,32 @@
+/// Own the native entity-data boundary used by the virtual circuit editor.
+/// The snapshot is nullable when the entity is unavailable; the SDK transfers
+/// its owned result to Rust until the SNBT value editor can migrate as well.
+mod EditorEntityData {
+    public static string? ReadEditorEntityData(string uuid) => new Entity(uuid).Nbt();
+
+    // Resolve the player's UUID once, and move its owned SDK text to the
+    // native caller when a later write needs the same identity.
+    public static string? ReadEditorPlayerUuid(string player) {
+        let info = new Player(player).Info();
+        if (info == null) { return null; }
+        return info.Uuid;
+    }
+
+    // Retain the original game mode before entering the editor; the native
+    // boundary copies only the selected Atom text, not the entire record.
+    public static string? ReadEditorPlayerGamemode(string player) {
+        let info = new Player(player).Info();
+        if (info == null) { return null; }
+        return info.Gamemode;
+    }
+
+    // Inventory snapshot: the same query order as the previous Rust path.
+    // A disconnected player never triggers an entity NBT query.
+    public static string? ReadEditorPlayerData(string player) {
+        let info = new Player(player).Info();
+        if (info == null) { return null; }
+        return new Entity(info.Uuid).Nbt();
+    }
+
+    public static bool WriteEditorEntityData(string uuid, string snbt) => new Entity(uuid).SetNbt(snbt);
+}

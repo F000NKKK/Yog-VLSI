@@ -679,3 +679,131 @@ so these results demonstrate lower allocation, not a sustained speedup.
 The static, piston, inventory batch and recursive native/JVM fixtures
 matched 4,244,558 fields in both revisions, including 540 fresh restores,
 1,620 rejected corrupt frames and 144 rejected topology changes.
+
+## Item tooltips (local SDK candidate)
+
+The native codec is still responsible for reading existing compressed and
+uncompressed NBT; typed export records carry the metadata without formatting.
+The authored Yog Script registers item text providers and formats the same
+resource keys. No native tooltip registration remains.
+
+Use a source-built Loader compiler and matching real Java API jar supporting
+`[Import]` records and `Res.Strings` access (Loader master e989a75 or later):
+
+```sh
+python3 tools/script-parity/run-tooltip-local.py /tmp/vlsi-tooltip-evidence \
+  --yog /path/to/source-built/yog --api /path/to/yog-java-api.jar
+```
+
+With JDK 21 and Rust 1.100.0 this captures 21 actual native export
+replies, compiles all of the mod's generated Java, and compares 72 tooltip
+lines across the six tiers and three actual resource locales. Translation
+lookup is supplied by the test from the existing resource files; there is
+no Minecraft, JNI bridge, graphical rendering or live-game claim.
+
+## Native lifecycle ordering (local SDK candidate)
+
+`src/Lifecycle.ys` is a Rust-targeted authored Script unit. The existing
+Rust event subscriptions pass their component methods directly as
+`Action` parameters; the native compiler monomorphizes these callbacks,
+with no bus/JNI or boxed handler. Event registration remains the Rust
+host's responsibility until the native registry API migrates.
+
+With Loader source 52a8705 or later, run `yog check` and
+`cargo test --manifest-path obj/Cargo.toml --locked --lib native_script_preserves_server_lifecycle_order`.
+The actual generated Tick, Started and Saving functions are checked
+against the original ordered phase lists. This is native source parity,
+not a Minecraft launch or a claim about full-game tick performance.
+
+## Native editor NBT snapshot boundary (local SDK candidate)
+
+`EditorEntityData.ys` reads and writes entity NBT through the native SDK;
+`SnbtTopValue.ys` owns the UTF-8 top-level key/value traversal and skips
+nested values and escaped strings. The Rust host retains the existing
+Unicode key comparison, SNBT replacement formatting and persisted schema.
+The old production scanner is removed; its implementation exists only as a
+differential-test oracle. No generated sources are hand-edited.
+
+Use a source-built Loader compiler at ff25fba or later, then run:
+
+```sh
+yog check
+cargo test --locked --manifest-path obj/Cargo.toml --lib native_snbt_top_value_matches_previous_scanner
+cargo test --locked --release --manifest-path obj/Cargo.toml --lib native_snbt_top_value_matches_previous_scanner
+python3 tests/run-native-probe.py --sdk /path/to/Yog-Mod-Loader --probe redstone-port
+```
+
+With Loader source 91c63b2 or later, `EditorEntityData.ys` also resolves
+player UUIDs from the actual SDK `PlayerInfo` record. Inventory capture calls
+Info then Nbt in Yog Script; inventory restore moves the UUID out of the
+owned reply before reading and replacing the existing inventory data. The
+separate historical gamemode lookup remains in Rust. The packed probe
+checks exact call counts/order and disconnected or unavailable branches.
+
+
+## Native digital bus read (local SDK candidate)
+
+The authored PipePosition, PipeExports and BusReader units replace the old
+Rust digital bus read wrappers. Both board simulation and display call the
+actual generated native ReadBusLevel with the existing DIGITAL capability.
+The optional import keeps unavailable or failed providers distinct from a
+business Result.Err until the caller applies the original zero fallback.
+
+With Loader source 2f80c78 or later:
+
+```sh
+export YOG_API_PATH="/path/to/Yog-Mod-Loader/rust/crates/yog-api"
+yog check
+python3 tests/run-native-probe.py --sdk /path/to/Yog-Mod-Loader --probe pipe-import
+```
+
+The same native SDK is shared by the generated unit, VLSI and the published
+Rust Pipes 0.15.0 client. The real wire parity probe checks 28 cases in both
+profiles without starting Minecraft. Physical network behavior still needs
+in-game validation with a compatible released Loader.
+
+## Native digital bus write (local SDK candidate)
+
+`BusWriter.ys` calls the original `RedstonePortIo.SignalLevel` directly
+across selected stateless Yog Script files, preserving the public generated
+`ys_SignalLevel` symbol. Loader source c6f62f4 or later resolves this native
+cross-module call without a handwritten wrapper. The optional PipeExports
+Emit import uses the original Rust Pipes API; a terminal ErrorOrNull return
+moves the owned native error rather than copying it. The original missing
+provider text and caller's native warning are preserved. Both legacy Rust
+bus-drive wrappers are removed; the board still computes the same adjacent
+position and the display uses its exact original position.
+
+The wire probe checks all 256 intensities, four channels, eight provider
+outcomes and exact emitted byte frames against published Rust Pipes 0.15.0.
+The new strict unit decoder rejects a malformed boolean success which the
+legacy generic exported Rust client accepted; valid unit success and all
+other business/transport outcomes match. This explicitly does not claim
+physical Minecraft behavior or publication against an older Loader.
+
+The editor's placement and removal passes now call authored
+`CableRefresh.ys` for exactly the analog cable, digital cable and Redstone
+Port IDs. No additional queries for unrelated blocks. Native Rust only
+displays the returned warning; original published Pipes export remains intact.
+The native pipe-import probe covers eligible, unrelated, lookalike block IDs and
+provider failure cases against the published Rust client.
+
+Board analog side reads and writes now use authored `AnalogSideIo.ys` with
+the existing `CableFaceOffset`, `BusReader` and `BusWriter`. The two former
+Rust side methods are removed. A missing or digital cached connection
+performs no provider call; the board still sees zero for unavailable analog
+input. Rust retains only the original warning boundary.
+
+Center-and-neighbor refresh is now the authored `CableRefresh.RefreshAround`
+operation used by board, display and first-seen port paths. It preserves
+best-effort refresh errors and the original face order; no Rust refresh loop
+remains. The native redstone probe exercises all 64 neighbor patterns and
+five provider outcomes through the real published Rust client.
+
+
+Redstone Port tick input, old-channel reset and output now execute authored
+`RedstonePortIo.ys` provider operations. The input passes raw world power
+without the ALU-specific clamp; the output reads Pipes only when configured
+as output and preserves the historical zero fallback. The prior Rust
+`emit`, `level` and `refresh` calls have all been removed from the mod
+source. Remaining Rust Pipes operations are registration and network-info.

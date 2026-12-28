@@ -1,0 +1,50 @@
+/// Scans the UTF-8 bytes of the SDK SNBT snapshot. String contents are skipped,
+/// including escapes, and only the outer compound's key/value spans are visited.
+/// The caller checks key spans with its existing Unicode whitespace semantics.
+public sealed class SnbtTopValue {
+    private i32 _depth = 0;
+    private i32 _index = 0;
+    private i32 _keyStart = -1;
+    private i32 _valueStart = -1;
+
+    private readonly i64 Span(i32 start, i32 end) => ((i64)start << 32) | (i64)end;
+
+    // First call requests a key; following calls either advance to the next
+    // key or, if the previous key matched, return its complete value span.
+    public i64 Scan(in u8[] bytes, bool matched) {
+        let value = matched ? _valueStart : -1;
+        while (_index < bytes.Length) {
+            let token = bytes[_index];
+            // Double quote or single quote: skip through the closing quote.
+            if (token == 34u8 || token == 39u8) {
+                _index += 1;
+                while (_index < bytes.Length && bytes[_index] != token) {
+                    if (bytes[_index] == 92u8) {
+                        if (_index == bytes.Length - 1) { return -1i64; }
+                        _index += 2;
+                    } else { _index += 1; }
+                }
+                if (_index == bytes.Length) { return -1i64; }
+            } else if (token == 123u8 || token == 91u8) {
+                _depth += 1;
+                if (_depth == 1) { _keyStart = _index + 1; }
+            } else if (token == 125u8 || token == 93u8) {
+                if (_depth == 1 && value >= 0) { return Span(value, _index); }
+                if (_depth > 0) { _depth -= 1; }
+            } else if (token == 44u8 && _depth == 1) {
+                if (value >= 0) { return Span(value, _index); }
+                _keyStart = _index + 1;
+            } else if (token == 58u8 && _depth == 1 && value < 0) {
+                if (_keyStart >= 0) {
+                    let candidate = Span(_keyStart, _index);
+                    _keyStart = -1;
+                    _index += 1;
+                    _valueStart = _index;
+                    return candidate;
+                }
+            }
+            _index += 1;
+        }
+        return -1i64;
+    }
+}

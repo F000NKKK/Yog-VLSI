@@ -255,9 +255,25 @@ pub fn tick() {
             };
             if n == 1 {
                 // Joined to cables written into the world while the server was down.
-                cables::refresh_around(dim, pos);
+                yog_script_native::ys_RefreshAround(
+                    dim,
+                    pos.x,
+                    pos.y,
+                    pos.z,
+                    crate::content::Blocks::ANALOG_CABLE,
+                    crate::content::Blocks::DIGITAL_CABLE,
+                );
             }
-            let bit = |offset: u16| cables::bus_level_at(dim, pos, d.ch(offset)) > 0;
+            let bit = |offset: u16| {
+                yog_script_native::ys_ReadBusLevel(
+                    cables::DIGITAL,
+                    dim,
+                    pos.x,
+                    pos.y,
+                    pos.z,
+                    d.ch(offset),
+                ) > 0
+            };
             let toggle = bit(TOGGLE);
             if toggle != d.toggle {
                 let byte = |from: u16| (0..8).fold(0u8, |b, i| b | (u8::from(bit(from + i)) << i));
@@ -265,7 +281,17 @@ pub fn tick() {
                 d.gpu.write_register(reg, data);
                 d.toggle = toggle;
             }
-            cables::bus_drive_at(dim, pos, d.ch(ACK), if d.toggle { 15 } else { 0 });
+            if let Some(error) = yog_script_native::ys_WriteBusLevel(
+                cables::DIGITAL,
+                dim,
+                pos.x,
+                pos.y,
+                pos.z,
+                d.ch(ACK),
+                if d.toggle { 15 } else { 0 },
+            ) {
+                yog_api::warn!("[yog-vlsi] driving the bus: {error}");
+            }
             d.gpu.tick();
             if d.gpu.version != d.shown_version {
                 d.shown_version = d.gpu.version;

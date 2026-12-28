@@ -37,7 +37,7 @@ use crate::content::Blocks;
 pub const ANALOG: &str = "yog-vlsi:analog";
 pub const DIGITAL: &str = "yog-vlsi:digital";
 /// The channel an ALU side's level travels on.
-const SIDE_CHANNEL: u8 = 0;
+pub const SIDE_CHANNEL: u8 = 0;
 /// A digital bus's channels (an ALU's tier sees the first of them).
 pub const BUS_CHANNELS: u16 = 256;
 
@@ -65,10 +65,12 @@ impl RedstonePort {
 
     /// The capability and channel it's on.
     fn link(&self) -> (&'static str, u8) {
-        match self.channel {
-            0 => (ANALOG, SIDE_CHANNEL),
-            c => (DIGITAL, (c.min(BUS_CHANNELS) - 1) as u8),
-        }
+        let link = yog_script_native::YsRedstonePortLink::new(i32::from(self.channel));
+        let capability = if link.ys_Digital() { DIGITAL } else { ANALOG };
+        (
+            capability,
+            link.ys_Index(i32::from(BUS_CHANNELS), i32::from(SIDE_CHANNEL)) as u8,
+        )
     }
 }
 
@@ -103,17 +105,6 @@ pub fn redstone_port(dimension: &str, pos: BlockPos) -> RedstonePort {
         .unwrap_or_else(RedstonePort::new)
 }
 
-/// A cable or Redstone Port the mod set or cleared itself (the editor's
-/// field), not a player: Yog Pipes looks at it again, and a port gone is
-/// forgotten.
-pub fn refresh(dim: &str, pos: BlockPos, block: &str) {
-    if (is_cable(block) || block == Blocks::REDSTONE_PORT)
-        && let Err(e) = pipes(yog_pipes::refresh(pipe_pos(dim, pos)))
-    {
-        warn!("[yog-vlsi] Yog Pipes: {e}");
-    }
-}
-
 /// Forgets the Redstone Port that stood at `pos`.
 pub fn forget_port(dim: &str, pos: BlockPos) {
     PORTS.lock().remove(&(dim.to_string(), pos.x, pos.y, pos.z));
@@ -121,21 +112,14 @@ pub fn forget_port(dim: &str, pos: BlockPos) {
 
 /// Sets a Redstone Port's mode and name.
 pub fn set_redstone_port(dimension: &str, pos: BlockPos, port: RedstonePort) {
-    if !port.output {
-        yog_api::event::block::set_redstone_output(dimension, pos, 0);
-    }
+    yog_script_native::ys_ClearInput(dimension, pos.x, pos.y, pos.z, port.output);
     // Off the channel it was on.
     let before = PORTS
         .lock()
         .insert((dimension.to_string(), pos.x, pos.y, pos.z), port);
     if let Some(old) = before {
         let (cap, ch) = old.link();
-        let _ = pipes(yog_pipes::emit(
-            cap.to_string(),
-            pipe_pos(dimension, pos),
-            ch,
-            0,
-        ));
+        yog_script_native::ys_ClearChannel(dimension, pos.x, pos.y, pos.z, cap, ch);
     }
 }
 
@@ -197,103 +181,29 @@ fn pipe_pos(dim: &str, p: BlockPos) -> PipePos {
 /// The block next to `pos` on ALU side `side` (`N` `S` `E` `W` `U` `D`).
 pub fn beside(pos: (i32, i32, i32), side: &str) -> BlockPos {
     let (x, y, z) = pos;
-    let (dx, dy, dz) = match side {
-        "N" => (0, 0, -1),
-        "S" => (0, 0, 1),
-        "E" => (1, 0, 0),
-        "W" => (-1, 0, 0),
-        "U" => (0, 1, 0),
-        _ => (0, -1, 0),
-    };
+    let offset = yog_script_native::YsCableFaceOffset::new(yog_script_native::ys_SideIndex(side));
     BlockPos {
-        x: x + dx,
-        y: y + dy,
-        z: z + dz,
+        x: x + offset.ys_X(),
+        y: y + offset.ys_Y(),
+        z: z + offset.ys_Z(),
     }
 }
 
 /// The cable network next to an ALU side: (capability, cable position).
 pub fn cable_at(dim: &str, pos: BlockPos) -> Option<&'static str> {
-    match yog_api::event::block::state(dim, pos)?.split('[').next()? {
-        id if id == Blocks::ANALOG_CABLE => Some(ANALOG),
-        id if id == Blocks::DIGITAL_CABLE => Some(DIGITAL),
-        _ => None,
-    }
+    let index = yog_script_native::ys_CableIndex(
+        dim,
+        pos.x,
+        pos.y,
+        pos.z,
+        Blocks::ANALOG_CABLE,
+        Blocks::DIGITAL_CABLE,
+    );
+    [ANALOG, DIGITAL].get(usize::try_from(index).ok()?).copied()
 }
 
 fn is_cable(block: &str) -> bool {
     block == Blocks::ANALOG_CABLE || block == Blocks::DIGITAL_CABLE
-}
-
-/// The level on channel `ch` of the bus at ALU side `side`.
-pub fn bus_level(dim: &str, alu: (i32, i32, i32), side: &str, ch: u8) -> u8 {
-    pipes(yog_pipes::level(
-        DIGITAL.to_string(),
-        pipe_pos(dim, beside(alu, side)),
-        ch,
-    ))
-    .unwrap_or(0)
-}
-
-/// The level on channel `ch` of the bus a block joins (a Display).
-pub fn bus_level_at(dim: &str, pos: BlockPos, ch: u8) -> u8 {
-    pipes(yog_pipes::level(
-        DIGITAL.to_string(),
-        pipe_pos(dim, pos),
-        ch,
-    ))
-    .unwrap_or(0)
-}
-
-/// Drives `level` onto channel `ch` of the bus a block joins.
-pub fn bus_drive_at(dim: &str, pos: BlockPos, ch: u8, level: u8) {
-    if let Err(e) = pipes(yog_pipes::emit(
-        DIGITAL.to_string(),
-        pipe_pos(dim, pos),
-        ch,
-        level.min(15),
-    )) {
-        warn!("[yog-vlsi] driving the bus: {e}");
-    }
-}
-
-/// Drives `level` onto channel `ch` of the bus at ALU side `side`.
-pub fn bus_drive(dim: &str, alu: (i32, i32, i32), side: &str, ch: u8, level: u8) {
-    if let Err(e) = pipes(yog_pipes::emit(
-        DIGITAL.to_string(),
-        pipe_pos(dim, beside(alu, side)),
-        ch,
-        level.min(15),
-    )) {
-        warn!("[yog-vlsi] driving the bus: {e}");
-    }
-}
-
-/// The level arriving at an ALU side from the cable there (`cable`, as
-/// [`cable_at`] said): an analog one's, else `None`.
-pub fn side_input(dim: &str, alu: (i32, i32, i32), side: &str, cable: Option<&str>) -> Option<u8> {
-    (cable? == ANALOG).then_some(())?;
-    pipes(yog_pipes::level(
-        ANALOG.to_string(),
-        pipe_pos(dim, beside(alu, side)),
-        SIDE_CHANNEL,
-    ))
-    .ok()
-}
-
-/// Drives `level` out of an ALU side into the cable there, if analog.
-pub fn side_output(dim: &str, alu: (i32, i32, i32), side: &str, cable: Option<&str>, level: u8) {
-    let at = beside(alu, side);
-    if cable == Some(ANALOG)
-        && let Err(e) = pipes(yog_pipes::emit(
-            ANALOG.to_string(),
-            pipe_pos(dim, at),
-            SIDE_CHANNEL,
-            level.min(15),
-        ))
-    {
-        warn!("[yog-vlsi] driving an analog cable: {e}");
-    }
 }
 
 /// Tells Yog Pipes about the cables and the Redstone Port — once every mod
@@ -404,15 +314,7 @@ fn ports(check: bool) -> Vec<(Key, RedstonePort)> {
     }
     all.into_iter()
         .filter(|((dim, x, y, z), _)| {
-            let there = yog_api::event::block::state(
-                dim,
-                BlockPos {
-                    x: *x,
-                    y: *y,
-                    z: *z,
-                },
-            )
-            .is_some_and(|s| s.starts_with(Blocks::REDSTONE_PORT));
+            let there = yog_script_native::ys_IsPort(dim, *x, *y, *z, Blocks::REDSTONE_PORT);
             if !there {
                 PORTS.lock().remove(&(dim.clone(), *x, *y, *z));
             }
@@ -428,22 +330,18 @@ pub fn tick_inputs() {
         .fetch_add(1, Ordering::Relaxed)
         .is_multiple_of(PORT_CHECK_EVERY);
     for ((dim, x, y, z), port) in ports(check) {
-        let pos = BlockPos { x, y, z };
         if PORTS_SEEN.lock().insert((dim.clone(), x, y, z)) {
-            refresh_around(&dim, pos);
+            yog_script_native::ys_RefreshAround(
+                &dim,
+                x,
+                y,
+                z,
+                Blocks::ANALOG_CABLE,
+                Blocks::DIGITAL_CABLE,
+            );
         }
         let (cap, ch) = port.link();
-        let power = if port.output {
-            0
-        } else {
-            yog_api::event::block::redstone_power(&dim, pos).unwrap_or(0)
-        };
-        let _ = pipes(yog_pipes::emit(
-            cap.to_string(),
-            pipe_pos(&dim, pos),
-            ch,
-            power,
-        ));
+        yog_script_native::ys_UpdateInput(&dim, x, y, z, port.output, cap, ch);
     }
 }
 
@@ -451,25 +349,8 @@ pub fn tick_inputs() {
 /// this tick leaves this tick.
 pub fn tick_outputs() {
     for ((dim, x, y, z), port) in ports(false) {
-        if port.output {
-            let pos = BlockPos { x, y, z };
-            let (cap, ch) = port.link();
-            let level =
-                pipes(yog_pipes::level(cap.to_string(), pipe_pos(&dim, pos), ch)).unwrap_or(0);
-            yog_api::event::block::set_redstone_output(&dim, pos, i32::from(level));
-        }
-    }
-}
-
-/// Yog Pipes looks again at `pos` and the cables beside it — joining up
-/// what was written into the world while the server was down.
-pub fn refresh_around(dim: &str, pos: BlockPos) {
-    let _ = pipes(yog_pipes::refresh(pipe_pos(dim, pos)));
-    for side in ["N", "S", "E", "W", "U", "D"] {
-        let at = beside((pos.x, pos.y, pos.z), side);
-        if cable_at(dim, at).is_some() {
-            let _ = pipes(yog_pipes::refresh(pipe_pos(dim, at)));
-        }
+        let (cap, ch) = port.link();
+        yog_script_native::ys_WriteOutput(&dim, x, y, z, port.output, cap, ch);
     }
 }
 
@@ -521,3 +402,6 @@ pub fn register(registry: &mut Registry) {
         true
     });
 }
+
+#[cfg(test)]
+mod routing_tests;

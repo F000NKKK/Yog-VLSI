@@ -825,9 +825,9 @@ dependencies = [
 
 [[package]]
 name = "yog-api"
-version = "0.110.1"
+version = "0.110.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d17564c7788bb491c02ba7b51bb2a8d32776d0233260b64f0ef649d3d5953961"
+checksum = "54bf6397e61ea16e2a56375b776965e2d8c1603678f2f597e372b638c9a215fa"
 dependencies = [
  "ctor",
  "substrate-data",
@@ -961,9 +961,9 @@ dependencies = [
 
 [[package]]
 name = "yog-event"
-version = "0.16.0"
+version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "12f53e8190e40a55113541e59857626b3240569898db93746d2895670c0e959e"
+checksum = "fe49a0e1f428f28095fb2fdd9de5e4e4f07d650d934bfa161d904a8ae1f5e0e0"
 dependencies = [
  "pastey",
  "substrate-data",
@@ -992,9 +992,9 @@ dependencies = [
 
 [[package]]
 name = "yog-formats"
-version = "0.20.1"
+version = "0.20.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c935d01629191c4e45b497df589534b9841da0760321e948e71f7f767873141a"
+checksum = "13464848b087a60426588d38506a69c6750b675e5e9540064d77e8efa99db148"
 dependencies = [
  "serde_json",
  "substrate-data",
@@ -1036,9 +1036,9 @@ dependencies = [
 
 [[package]]
 name = "yog-ids"
-version = "0.11.1"
+version = "0.11.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "adf770c3fd82f9bbfd5d60e3a8e0fad479e8f64fecd2aa7fa7e9cda138fc6270"
+checksum = "0666e3bc444926d5bc3f21f539103033eb4bb1851f8484dc1a18f4cd42992545"
 dependencies = [
  "const_format",
  "yog-codegen",
@@ -1048,9 +1048,9 @@ dependencies = [
 
 [[package]]
 name = "yog-interop"
-version = "0.30.0"
+version = "0.30.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fa440d171ab6fbd38a592742715aec1808faebaa1b6da1b765485160fef02781"
+checksum = "09f490f5a24200f6e67f094479713221cc0e38efe8880aa3200217a6866a9688"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1081,9 +1081,9 @@ dependencies = [
 
 [[package]]
 name = "yog-logging"
-version = "0.9.0"
+version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "84124afdfa29cc8acc4e4998f29ecf52c4e0b6b21f3c29b45aa99746efd9964f"
+checksum = "18f9659925baf581dcffe739c932f161932d37c8f25a4f208010a96426f7bf84"
 dependencies = [
  "tokio",
  "yog-script-runtime",
@@ -1128,16 +1128,16 @@ dependencies = [
 
 [[package]]
 name = "yog-script-native"
-version = "0.64.1"
+version = "0.64.2"
 dependencies = [
  "yog-api",
 ]
 
 [[package]]
 name = "yog-script-runtime"
-version = "0.1.1"
+version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6413126e069129aaae626873083c1a52c551ed23da32a20152f050f493eb9ab9"
+checksum = "36ce9cf68825fcda49792fd97865cd882c4021d49a8ab8f3b38b71b91fa064ca"
 dependencies = [
  "tokio",
  "yog-sync",

@@ -9,6 +9,8 @@ mod designs;
 mod display;
 mod editor;
 mod gpu;
+#[cfg(test)]
+mod lifecycle_tests;
 mod nbt;
 mod resources;
 mod saved;
@@ -30,7 +32,6 @@ impl Mod for YogVlsi {
     fn register(registry: &mut Registry) {
         info!("[yog-vlsi] initializing VLSI microchip system...");
         yog_script_native::register(registry);
-        item_texts(registry);
         workbench::setup(registry);
         alu::setup(registry);
         board::setup(registry);
@@ -46,76 +47,38 @@ impl Mod for YogVlsi {
     }
 }
 
-/// What a written Blueprint and a fabricated chip show in their tooltips.
-fn item_texts(registry: &mut Registry) {
-    // A written Blueprint shows its design: its name, then tier, ports and blocks.
-    registry.on_item_text(content::Items::BLUEPRINT, |_, snbt| {
-        let bp = chip::Blueprint::from_nbt(snbt)?;
-        let info = res::Strings::screen_workbench_design_tier(
-            bp.tier.name(),
-            bp.circuit.ports.len(),
-            bp.circuit.blocks.len(),
-        );
-        Some((Some(bp.name), vec![format!("§7{info}")]))
-    });
-    // A fabricated chip names its design and shows its tier, speed and ports.
-    for tier in content::Tier::ALL {
-        registry.on_item_text(tier.chip(), |_, snbt| {
-            let meta = chip::ChipMeta::from_nbt(snbt)?;
-            let ports: Vec<String> = meta
-                .ports
-                .iter()
-                .map(|p| match (p.dir.inputs(), p.dir.outputs()) {
-                    (true, true) => format!("↔{}", p.label),
-                    (true, false) => format!("→{}", p.label),
-                    _ => format!("{}→", p.label),
-                })
-                .collect();
-            let ports = if ports.is_empty() {
-                res::Strings::chip_no_ports()
-            } else {
-                res::Strings::chip_ports(ports.join(", "))
-            };
-            Some((
-                Some(meta.name),
-                vec![
-                    res::Strings::chip_info(meta.tier.name(), meta.tier.steps_per_tick()),
-                    ports,
-                ],
-            ))
-        });
-    }
-}
-
-/// Each tick: redstone in, the ALUs step, redstone out — a signal crosses
-/// ports, cables and ALUs in one tick; only the chips' steps take time.
-/// The state kept with the world: loaded as the server starts, written as
-/// it's saved.
+/// Native host event registration. The sequence itself is authored in
+/// Lifecycle.ys, with direct Rust callbacks until the components migrate.
 fn lifecycle(registry: &mut Registry) {
     registry.on::<yog_api::event::server::game::Tick, _>(|_, _| {
-        cables::tick_inputs();
-        board::tick();
-        display::tick();
-        cables::tick_outputs();
-        workbench::tick();
+        yog_script_native::ys_ServerTick(
+            cables::tick_inputs,
+            board::tick,
+            display::tick,
+            cables::tick_outputs,
+            workbench::tick,
+        );
     });
-
     registry.on::<yog_api::event::server::life::Started, _>(|_, _| {
-        workbench::load_resources();
-        board::load();
-        cables::load();
-        editor::load();
-        port::load();
-        display::load();
-        ui::display::clear_pending();
+        yog_script_native::ys_ServerStarted(
+            workbench::load_resources,
+            board::load,
+            cables::load,
+            editor::load,
+            port::load,
+            display::load,
+            ui::display::clear_pending,
+        );
     });
     registry.on::<yog_api::event::server::life::Saving, _>(|_, _| {
-        editor::save_sessions();
-        workbench::save_resources();
-        board::save();
-        cables::save();
-        port::save();
-        display::save();
+        yog_script_native::ys_ServerSaving(
+            editor::save_sessions,
+            workbench::save_resources,
+            board::save,
+            cables::save,
+            port::save,
+            display::save,
+        );
     });
 }
 

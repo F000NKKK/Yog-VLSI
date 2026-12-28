@@ -1,0 +1,19 @@
+/// Analog ALU face I/O. Use the existing cached capability selection and
+/// original face offsets, without querying the world again.
+mod AnalogSideIo {
+    public static u8 ReadAnalogSide(string capability, string dimension, i32 x, i32 y, i32 z, string side, bool analog, u8 channel) {
+        if (!analog) {
+            return 0;
+        }
+        let offset = new CableFaceOffset(RedstonePortIo.SideIndex(side));
+        return BusReader.ReadBusLevel(capability, dimension, x + offset.X, y + offset.Y, z + offset.Z, channel);
+    }
+
+    public static string? WriteAnalogSide(string capability, string dimension, i32 x, i32 y, i32 z, string side, bool analog, u8 channel, u8 level) {
+        let offset = new CableFaceOffset(RedstonePortIo.SideIndex(side));
+        if (!analog) {
+            return null;
+        }
+        return BusWriter.WriteBusLevel(capability, dimension, x + offset.X, y + offset.Y, z + offset.Z, channel, level);
+    }
+}
