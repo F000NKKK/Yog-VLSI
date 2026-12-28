@@ -32,7 +32,7 @@ fn journal_replay_preserves_order_match_and_last_steps() {
                 _ => vec![budget as i32, 1, -1, 15],
             };
             let mut expected = reply.clone();
-            if (case + frame) % 13 == 0 {
+            if (case + frame).is_multiple_of(13) {
                 expected.push(99);
                 matched = false;
             }

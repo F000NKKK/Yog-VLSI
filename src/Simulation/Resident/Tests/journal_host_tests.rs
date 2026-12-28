@@ -39,11 +39,11 @@ fn confirmed_journal_replay_matches_native_authority_and_detects_one_bad_reply()
             .collect();
         let mut journal = YsResidentJournal::new(u64::MAX, u32::MAX);
         for group in 0..6 {
-            let mismatch = (case as usize + group) % 3 == 0;
+            let mismatch = (case as usize + group).is_multiple_of(3);
             let mut final_steps = 0;
             for batch in 0..6 {
                 let budget = budgets[(case as usize + group + batch) % budgets.len()];
-                let tick = batch % 3 == 0;
+                let tick = batch.is_multiple_of(3);
                 let mut updates = Vec::new();
                 for &index in &inputs {
                     updates.extend([
@@ -51,7 +51,7 @@ fn confirmed_journal_replay_matches_native_authority_and_detects_one_bad_reply()
                         (index as i32 + group as i32 + batch as i32) & 15,
                     ]);
                 }
-                if batch % 2 == 0 {
+                if batch.is_multiple_of(2) {
                     updates.push(99);
                 }
                 let mut reply = reference(&mut expected, &updates, budget, tick);
