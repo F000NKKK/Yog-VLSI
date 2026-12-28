@@ -5,16 +5,20 @@ fn persisted_port_channels_preserve_exact_pipes_address() {
     // Includes every legacy and valid persisted u16 value, including
     // out-of-range values clamped to the last of the 256 bus channels.
     for channel in 0..=u16::MAX {
-        let port = RedstonePort {
-            channel,
-            ..RedstonePort::new()
-        };
+        let link = yog_script_native::YsRedstonePortLink::new(i32::from(channel));
         let expected = if channel == 0 {
             (ANALOG, SIDE_CHANNEL)
         } else {
             (DIGITAL, (channel.min(BUS_CHANNELS) - 1) as u8)
         };
-        assert_eq!(port.link(), expected, "persisted channel {channel}");
+        assert_eq!(
+            (
+                if link.ys_Digital() { DIGITAL } else { ANALOG },
+                link.ys_Index(i32::from(BUS_CHANNELS), i32::from(SIDE_CHANNEL)) as u8
+            ),
+            expected,
+            "persisted channel {channel}",
+        );
     }
 }
 
@@ -57,4 +61,18 @@ fn authored_signal_level_preserves_all_byte_inputs() {
     for level in 0..=u8::MAX {
         assert_eq!(yog_script_native::ys_SignalLevel(level), level.min(15));
     }
+}
+
+#[test]
+fn forgotten_port_invalidates_first_seen_state() {
+    let dim = "test:forgotten-port";
+    let pos = BlockPos::new(1, 2, 3);
+    let key = (dim.to_string(), pos.x, pos.y, pos.z);
+    PORTS.lock().insert(key.clone(), RedstonePort::new());
+    PORTS_SEEN.lock().insert(key.clone());
+    forget_port(dim, pos);
+    assert!(!PORTS.lock().contains_key(&key));
+    assert!(!PORTS_SEEN.lock().contains(&key));
+    assert!(PORTS_SEEN.lock().insert(key.clone()));
+    PORTS_SEEN.lock().remove(&key);
 }

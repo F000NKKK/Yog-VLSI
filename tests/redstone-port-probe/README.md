@@ -61,3 +61,20 @@ triples exercise 720 operations: raw input emission, channel reset, and
 lazy output reading/writing. The test deliberately includes raw 255 to
 guard against introducing the independent ALU nibble clamp. Both Debug
 and Release use the exact same source API as published Rust Pipes.
+
+RedstonePortService: actual generated input ticks revalidate first-seen links
+before signal emission; output ticks select the persisted channel and remain
+lazy for input ports. Configuration uses the real non-escaping host callback
+to replace persisted state between clearing world output and the old link.
+The probe compares 462 service ticks and 176 configuration changes to the
+historical Rust frames, including invalid persisted channels and failed
+providers. The source requires checked native stateless void call statements.
+
+Named-port discovery walks the six analog-only neighbours and queries the
+typed Pipes network metadata from Yog Script. The native host callback
+receives only present network IDs, not positions or a compound record.
+The probe compares all 64 mixed analog/digital masks across seven network
+outcomes, exact ordered state and metadata frames, and full unsigned network
+identities including zero and u64::MAX (448 cases). The previous Rust Pipes
+client remains exclusively the oracle for this behavior. Requires the source
+SDK with verified project imports and linked nullable scalar returns.

@@ -1,17 +1,18 @@
 // Exercise the generated VLSI methods through the real SDK's packed bus.
 // No game or world state is involved.
 use std::{ffi::c_void, ptr, sync::Mutex};
+mod named_port;
 use yog_abi::{
-    status, YogApi, YogBus, YogBytes, YogGfxApi, YogHandlerFn, YogReply, YogStatus, YogStr,
-    ABI_VERSION,
+    ABI_VERSION, YogApi, YogBus, YogBytes, YogGfxApi, YogHandlerFn, YogReply, YogStatus, YogStr,
+    status,
 };
 use yog_api::event::block::{RedstonePower, SetRedstoneOutput, State};
 use yog_api::event::entity::{Nbt, SetNbt};
 use yog_api::event::player::Info;
 use yog_api::{BlockPos, Message, PlayerInfo, Registry, Schema, Service};
 use yog_script_native::{
-    ys_CableIndex, ys_ClearChannel, ys_ClearInput, ys_IsPort, ys_ReadInput, ys_RefreshAround,
-    ys_UpdateInput, ys_WriteOutput,
+    ys_CableIndex, ys_ClearChannel, ys_ClearInput, ys_ConfigurePort, ys_IsPort, ys_ReadInput,
+    ys_RefreshAround, ys_TickPortInput, ys_TickPortOutput, ys_UpdateInput, ys_WriteOutput,
 };
 
 #[derive(Debug, PartialEq, Eq)]
@@ -20,11 +21,13 @@ enum Call {
     Write(String, BlockPos, i32),
     State(String, BlockPos),
     PipeRefresh(String, BlockPos, Vec<u8>),
+    PipeNetwork(String, String, BlockPos, Vec<u8>),
     PipeLevel(String, String, BlockPos, u8, Vec<u8>),
     PipeEmit(String, String, BlockPos, u8, u8, Vec<u8>),
     PlayerRead(String),
     EntityRead(String),
     EntityWrite(String, String),
+    ReplacePort,
 }
 #[derive(Schema)]
 #[data(crate = "::yog_api::yog_data")]
@@ -147,6 +150,8 @@ unsafe extern "C" fn call(
             "test:bad" | "test:malformed" => vec![255],
             _ => return status::NO_HANDLER,
         }
+    } else if id == address("yog-pipes:network_info") {
+        return unsafe { named_port::network_reply(bytes, reply) };
     } else if id == address("yog-pipes:refresh") {
         let Some(p) = yog_pipes::PipePos::from_bytes(bytes) else {
             return status::BAD_PAYLOAD;
@@ -580,13 +585,144 @@ fn editor_player_cases() {
     );
 }
 
+fn legacy_refresh(dim: &str, p: BlockPos) {
+    let refresh = |p: BlockPos| {
+        let _ = yog_pipes::refresh(yog_pipes::PipePos {
+            dim: dim.into(),
+            x: p.x,
+            y: p.y,
+            z: p.z,
+        });
+    };
+    refresh(p);
+    for (dx, dy, dz) in AROUND_DELTAS {
+        let at = BlockPos::new(p.x + dx, p.y + dy, p.z + dz);
+        let state = yog_api::event::block::state(dim, at);
+        if state
+            .as_deref()
+            .is_some_and(|s| matches!(s.split('[').next(), Some(ANALOG | DIGITAL)))
+        {
+            refresh(at);
+        }
+    }
+}
+
+fn service_cases(p: BlockPos) {
+    const CAP_A: &str = "yog-vlsi:analog";
+    const CAP_D: &str = "yog-vlsi:digital";
+    let link = |channel: i32| {
+        if channel == 0 {
+            (CAP_A, 0)
+        } else {
+            (CAP_D, (channel.min(256) - 1) as u8)
+        }
+    };
+    let mut ticks = 0;
+    let mut config = 0;
+    for dim in [
+        "test:live",
+        "test:high",
+        "test:zero",
+        "test:error",
+        "test:failed",
+        "test:missing",
+        "test:bad",
+        "玩家🌍",
+        "around:0:ok",
+        "around:21:ok",
+        "around:63:malformed",
+    ] {
+        let pos = || yog_pipes::PipePos {
+            dim: dim.into(),
+            x: p.x,
+            y: p.y,
+            z: p.z,
+        };
+        for output in [false, true] {
+            for stored in [0, 1, 2, 128, 256, 257, 65535] {
+                let (cap, ch) = link(stored);
+                for first in [false, true] {
+                    if first {
+                        legacy_refresh(dim, p);
+                    }
+                    let power = if output {
+                        0
+                    } else {
+                        yog_api::event::block::redstone_power(dim, p).unwrap_or(0)
+                    };
+                    let _ = yog_pipes::emit(cap.into(), pos(), ch, power);
+                    let old = drain();
+                    ys_TickPortInput(
+                        dim, p.x, p.y, p.z, output, stored, first, ANALOG, DIGITAL, CAP_A, CAP_D,
+                        256, 0,
+                    );
+                    assert_eq!(
+                        drain(),
+                        old,
+                        "input service {dim}:{output}:{stored}:{first}"
+                    );
+                    ticks += 1;
+                }
+                if output {
+                    let level = yog_pipes::level(cap.into(), pos(), ch)
+                        .and_then(Result::ok)
+                        .unwrap_or(0);
+                    yog_api::event::block::set_redstone_output(dim, p, i32::from(level));
+                }
+                let old = drain();
+                ys_TickPortOutput(dim, p.x, p.y, p.z, output, stored, CAP_A, CAP_D, 256, 0);
+                assert_eq!(drain(), old, "output service {dim}:{output}:{stored}");
+                ticks += 1;
+            }
+            for previous in [-1, 0, 1, 2, 128, 256, 257, 65535] {
+                if !output {
+                    yog_api::event::block::set_redstone_output(dim, p, 0);
+                }
+                CALLS.lock().unwrap().push(Call::ReplacePort);
+                if previous >= 0 {
+                    let (cap, ch) = link(previous);
+                    let _ = yog_pipes::emit(cap.into(), pos(), ch, 0);
+                }
+                let old = drain();
+                let mut replacements = 0;
+                ys_ConfigurePort(
+                    dim,
+                    p.x,
+                    p.y,
+                    p.z,
+                    output,
+                    || {
+                        replacements += 1;
+                        CALLS.lock().unwrap().push(Call::ReplacePort);
+                        previous
+                    },
+                    CAP_A,
+                    CAP_D,
+                    256,
+                    0,
+                );
+                assert_eq!(replacements, 1);
+                assert_eq!(drain(), old, "configure service {dim}:{output}:{previous}");
+                config += 1;
+            }
+        }
+    }
+    assert_eq!(ticks, 462);
+    assert_eq!(config, 176);
+    println!(
+        "PASS {ticks} full port service ticks and {config} configuration changes: exact refresh/read/emit and Clear/Replace/Clear order"
+    );
+}
+
 fn main() {
     // The global SDK pointer is valid for this entire isolated process.
     let _registry = unsafe { Registry::from_raw(&API) };
     let p = BlockPos::new(-16, 95, 31);
     state_cases(p);
     around_cases();
+    named_port::cases();
     routing_cases();
+    service_cases(p);
     editor_data_cases();
     editor_player_cases();
     let mut checks = 0;

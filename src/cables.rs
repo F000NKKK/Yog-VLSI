@@ -20,9 +20,7 @@ use yog_api::sync::{LazyLock, Mutex};
 
 use yog_api::Schema;
 use yog_api::{BlockPos, EventPhase, Registry, warn};
-use yog_pipes::{
-    AttachDef, CapabilityDef, Distribution, EndpointDef, EndpointTarget, Mechanic, PipePos,
-};
+use yog_pipes::{AttachDef, CapabilityDef, Distribution, EndpointDef, EndpointTarget, Mechanic};
 
 /// What a Yog Pipes call answered; an error when Pipes isn't loaded.
 fn pipes<T>(answer: Option<Result<T, String>>) -> Result<T, String> {
@@ -62,16 +60,6 @@ impl RedstonePort {
             channel: 0,
         }
     }
-
-    /// The capability and channel it's on.
-    fn link(&self) -> (&'static str, u8) {
-        let link = yog_script_native::YsRedstonePortLink::new(i32::from(self.channel));
-        let capability = if link.ys_Digital() { DIGITAL } else { ANALOG };
-        (
-            capability,
-            link.ys_Index(i32::from(BUS_CHANNELS), i32::from(SIDE_CHANNEL)) as u8,
-        )
-    }
 }
 
 /// (dimension, x, y, z) of a block.
@@ -107,31 +95,35 @@ pub fn redstone_port(dimension: &str, pos: BlockPos) -> RedstonePort {
 
 /// Forgets the Redstone Port that stood at `pos`.
 pub fn forget_port(dim: &str, pos: BlockPos) {
-    PORTS.lock().remove(&(dim.to_string(), pos.x, pos.y, pos.z));
+    let key = (dim.to_string(), pos.x, pos.y, pos.z);
+    PORTS.lock().remove(&key);
+    PORTS_SEEN.lock().remove(&key);
 }
 
 /// Sets a Redstone Port's mode and name.
 pub fn set_redstone_port(dimension: &str, pos: BlockPos, port: RedstonePort) {
-    yog_script_native::ys_ClearInput(dimension, pos.x, pos.y, pos.z, port.output);
-    // Off the channel it was on.
-    let before = PORTS
-        .lock()
-        .insert((dimension.to_string(), pos.x, pos.y, pos.z), port);
-    if let Some(old) = before {
-        let (cap, ch) = old.link();
-        yog_script_native::ys_ClearChannel(dimension, pos.x, pos.y, pos.z, cap, ch);
-    }
-}
-
-/// The analog network a cable block is part of.
-fn network_at(dim: &str, pos: BlockPos) -> Option<u64> {
-    pipes(yog_pipes::network_info(
-        ANALOG.to_string(),
-        pipe_pos(dim, pos),
-    ))
-    .ok()
-    .flatten()
-    .map(|n| n.network)
+    let output = port.output;
+    let mut pending = Some(port);
+    yog_script_native::ys_ConfigurePort(
+        dimension,
+        pos.x,
+        pos.y,
+        pos.z,
+        output,
+        || {
+            PORTS
+                .lock()
+                .insert(
+                    (dimension.to_string(), pos.x, pos.y, pos.z),
+                    pending.take().expect("replace called once"),
+                )
+                .map_or(-1, |old| i32::from(old.channel))
+        },
+        ANALOG,
+        DIGITAL,
+        i32::from(BUS_CHANNELS),
+        i32::from(SIDE_CHANNEL),
+    );
 }
 
 /// The names of the named Redstone Ports, by the analog network they're on.
@@ -144,14 +136,18 @@ pub fn port_names() -> HashMap<(String, u64), String> {
         .collect();
     let mut names = HashMap::new();
     for ((dim, x, y, z), name) in ports {
-        for side in ["N", "S", "E", "W", "U", "D"] {
-            let at = beside((x, y, z), side);
-            if cable_at(&dim, at) == Some(ANALOG)
-                && let Some(net) = network_at(&dim, at)
-            {
-                names.insert((dim.clone(), net), name.clone());
-            }
-        }
+        yog_script_native::ys_VisitNamedNetworks(
+            &dim,
+            x,
+            y,
+            z,
+            Blocks::ANALOG_CABLE,
+            Blocks::DIGITAL_CABLE,
+            ANALOG,
+            |network| {
+                names.insert((dim.clone(), network), name.clone());
+            },
+        );
     }
     names
 }
@@ -164,18 +160,8 @@ pub fn side_port_name(
 ) -> Option<String> {
     let at = beside((alu.x, alu.y, alu.z), side);
     (cable_at(&alu.dimension, at)? == ANALOG).then_some(())?;
-    names
-        .get(&(alu.dimension.clone(), network_at(&alu.dimension, at)?))
-        .cloned()
-}
-
-fn pipe_pos(dim: &str, p: BlockPos) -> PipePos {
-    PipePos {
-        dim: dim.to_string(),
-        x: p.x,
-        y: p.y,
-        z: p.z,
-    }
+    let network = yog_script_native::ys_NetworkId(ANALOG, &alu.dimension, at.x, at.y, at.z)?;
+    names.get(&(alu.dimension.clone(), network)).cloned()
 }
 
 /// The block next to `pos` on ALU side `side` (`N` `S` `E` `W` `U` `D`).
@@ -316,7 +302,7 @@ fn ports(check: bool) -> Vec<(Key, RedstonePort)> {
         .filter(|((dim, x, y, z), _)| {
             let there = yog_script_native::ys_IsPort(dim, *x, *y, *z, Blocks::REDSTONE_PORT);
             if !there {
-                PORTS.lock().remove(&(dim.clone(), *x, *y, *z));
+                forget_port(dim, BlockPos::new(*x, *y, *z));
             }
             there
         })
@@ -330,18 +316,22 @@ pub fn tick_inputs() {
         .fetch_add(1, Ordering::Relaxed)
         .is_multiple_of(PORT_CHECK_EVERY);
     for ((dim, x, y, z), port) in ports(check) {
-        if PORTS_SEEN.lock().insert((dim.clone(), x, y, z)) {
-            yog_script_native::ys_RefreshAround(
-                &dim,
-                x,
-                y,
-                z,
-                Blocks::ANALOG_CABLE,
-                Blocks::DIGITAL_CABLE,
-            );
-        }
-        let (cap, ch) = port.link();
-        yog_script_native::ys_UpdateInput(&dim, x, y, z, port.output, cap, ch);
+        let first = PORTS_SEEN.lock().insert((dim.clone(), x, y, z));
+        yog_script_native::ys_TickPortInput(
+            &dim,
+            x,
+            y,
+            z,
+            port.output,
+            i32::from(port.channel),
+            first,
+            Blocks::ANALOG_CABLE,
+            Blocks::DIGITAL_CABLE,
+            ANALOG,
+            DIGITAL,
+            i32::from(BUS_CHANNELS),
+            i32::from(SIDE_CHANNEL),
+        );
     }
 }
 
@@ -349,8 +339,18 @@ pub fn tick_inputs() {
 /// this tick leaves this tick.
 pub fn tick_outputs() {
     for ((dim, x, y, z), port) in ports(false) {
-        let (cap, ch) = port.link();
-        yog_script_native::ys_WriteOutput(&dim, x, y, z, port.output, cap, ch);
+        yog_script_native::ys_TickPortOutput(
+            &dim,
+            x,
+            y,
+            z,
+            port.output,
+            i32::from(port.channel),
+            ANALOG,
+            DIGITAL,
+            i32::from(BUS_CHANNELS),
+            i32::from(SIDE_CHANNEL),
+        );
     }
 }
 
@@ -361,6 +361,8 @@ pub fn load() {
     register_networks();
     let saved: Vec<(Key, RedstonePort)> = crate::saved::load(STORE_KEY);
     *PORTS.lock() = saved.into_iter().collect();
+    PORTS_SEEN.lock().clear();
+    PORT_TICKS.store(0, Ordering::Relaxed);
 }
 
 pub fn save() {
@@ -378,6 +380,9 @@ pub fn register(registry: &mut Registry) {
     registry.on::<yog_api::event::block::Place, _>(|e, cx| {
         let phase = cx.phase();
         if phase == EventPhase::Pre && e.block_id == Blocks::REDSTONE_PORT {
+            PORTS_SEEN
+                .lock()
+                .remove(&(e.dimension.clone(), e.pos.x, e.pos.y, e.pos.z));
             PORTS.lock().insert(
                 (e.dimension.clone(), e.pos.x, e.pos.y, e.pos.z),
                 RedstonePort::new(),
@@ -392,9 +397,7 @@ pub fn register(registry: &mut Registry) {
         let phase = cx.phase();
         if phase == EventPhase::Post {
             if e.block_id == Blocks::REDSTONE_PORT {
-                PORTS
-                    .lock()
-                    .remove(&(e.dimension.clone(), e.pos.x, e.pos.y, e.pos.z));
+                forget_port(&e.dimension, e.pos);
             } else if is_cable(&e.block_id) {
                 CABLES_CHANGED.store(true, Ordering::Relaxed);
             }

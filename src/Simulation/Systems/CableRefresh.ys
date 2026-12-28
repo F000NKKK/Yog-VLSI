@@ -27,7 +27,7 @@ mod CableRefresh {
             let atX = x + offset.X;
             let atY = y + offset.Y;
             let atZ = z + offset.Z;
-            if (RedstonePortIo.CableIndex(dimension, atX, atY, atZ, analog, digital) >= 0) {
+            if (RedstonePortService.CableIndex(dimension, atX, atY, atZ, analog, digital) >= 0) {
                 PipeExports.Refresh(new PipePosition(dimension, atX, atY, atZ));
             }
         }

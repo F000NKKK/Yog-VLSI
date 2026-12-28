@@ -61,7 +61,9 @@ target = "jvm"
 "src/Graphics/Models/Rgb332Color.ys" = "rust"
 "src/Graphics/Models/DecodedRgb332.ys" = "rust"
 "src/Simulation/Models/PortInputState.ys" = "rust"
-"src/Simulation/Models/RedstonePortIo.ys" = "rust"
+"src/Simulation/Systems/RedstonePortService.ys" = "rust"
+"src/Simulation/Systems/NamedPortDiscovery.ys" = "rust"
+"src/Simulation/Systems/CableNetworkService.ys" = "rust"
 "src/Simulation/Models/RedstonePortLink.ys" = "rust"
 "src/Simulation/Models/CableFaceOffset.ys" = "rust"
 "src/Simulation/Models/PipePosition.ys" = "rust"
@@ -93,6 +95,11 @@ target = "jvm"
 "src/Simulation/Models/AnalogCableFace.ys" = "shared"
 "src/Simulation/Models/AnalogCableFaceColumn.ys" = "shared"
 "src/Simulation/Models/CellRankColumn.ys" = "shared"
+
+[[script.imports]]
+metadata = "imports/pipes.ydata"
+address = "yog-pipes:network_info"
+class = "PipeNetworkImports"
 
 [dependencies]
 base64 = "0.22"

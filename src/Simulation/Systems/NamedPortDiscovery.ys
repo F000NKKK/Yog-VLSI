@@ -1,0 +1,16 @@
+/// Discover the exact analog networks reached by a named Redstone Port.
+/// Both the neighbour check and the typed Pipes query stay in Yog Script.
+mod NamedPortDiscovery {
+    public static void VisitNamedNetworks(string dimension, i32 x, i32 y, i32 z, string analogBlock, string digitalBlock, string capability, Action<u64> visit) {
+        for (let mut face = 0; face < 6; face += 1) {
+            let offset = new CableFaceOffset(face);
+            let atX = x + offset.X;
+            let atY = y + offset.Y;
+            let atZ = z + offset.Z;
+            if (RedstonePortService.CableIndex(dimension, atX, atY, atZ, analogBlock, digitalBlock) == 0) {
+                let network = CableNetworkService.NetworkId(capability, dimension, atX, atY, atZ);
+                if (network != null) { visit(network); }
+            }
+        }
+    }
+}

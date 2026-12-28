@@ -1,6 +1,6 @@
 // Port direction owns the vanilla redstone boundary. Pipes supplies the
 // output level lazily so an input port never queries its own cable.
-mod RedstonePortIo {
+mod RedstonePortService {
     // Unknown face names have always been handled as the downward face.
     public static i32 SideIndex(string side) {
         if (side == "N") {
@@ -85,6 +85,49 @@ mod RedstonePortIo {
         if (output) {
             let level = BusReader.ReadBusLevel(capability, dimension, x, y, z, channel);
             new World(dimension).SetRedstoneOutput(new BlockPos(x, y, z), (i32)level);
+        }
+    }
+
+    /// The service owns refresh-before-emit and the persisted channel mapping.
+    /// The host supplies only the snapshot and whether it is first observed.
+    public static void TickPortInput(string dimension, i32 x, i32 y, i32 z, bool output, i32 storedChannel, bool firstSeen, string analogBlock, string digitalBlock, string analog, string digital, i32 capacity, i32 sideChannel) {
+        if (firstSeen) {
+            CableRefresh.RefreshAround(dimension, x, y, z, analogBlock, digitalBlock);
+        }
+        let link = new RedstonePortLink(storedChannel);
+        let channel = (u8)link.Index(capacity, sideChannel);
+        if (link.Digital) {
+            UpdateInput(dimension, x, y, z, output, digital, channel);
+        } else {
+            UpdateInput(dimension, x, y, z, output, analog, channel);
+        }
+    }
+
+    /// Keep vanilla output lazy and derive the bus address in YS.
+    public static void TickPortOutput(string dimension, i32 x, i32 y, i32 z, bool output, i32 storedChannel, string analog, string digital, i32 capacity, i32 sideChannel) {
+        if (!output) { return; }
+        let link = new RedstonePortLink(storedChannel);
+        let channel = (u8)link.Index(capacity, sideChannel);
+        if (link.Digital) {
+            WriteOutput(dimension, x, y, z, output, digital, channel);
+        } else {
+            WriteOutput(dimension, x, y, z, output, analog, channel);
+        }
+    }
+
+    /// The host callback atomically replaces the stored configuration and
+    /// returns the previous channel, or -1 when no port was registered.
+    /// The order is observable: clear world output, replace, clear old link.
+    public static void ConfigurePort(string dimension, i32 x, i32 y, i32 z, bool output, Func<i32> replace, string analog, string digital, i32 capacity, i32 sideChannel) {
+        ClearInput(dimension, x, y, z, output);
+        let oldChannel = replace();
+        if (oldChannel < 0) { return; }
+        let link = new RedstonePortLink(oldChannel);
+        let channel = (u8)link.Index(capacity, sideChannel);
+        if (link.Digital) {
+            ClearChannel(dimension, x, y, z, digital, channel);
+        } else {
+            ClearChannel(dimension, x, y, z, analog, channel);
         }
     }
 }
