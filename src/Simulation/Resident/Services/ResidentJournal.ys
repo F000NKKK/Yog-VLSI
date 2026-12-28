@@ -29,7 +29,7 @@ public sealed class ResidentJournal {
     /// the old entries just like draining the native journal, but retains the
     /// accounting until a successful replay clears it.
     public ResidentReplay Replay(Action begin, Action<i32, i32> input, Func<u32, i32[]> settle) {
-        let entries = Memory.Replace(ref _entries, new List<ConfirmedBatch>());
+        let mut entries = Memory.Replace(ref _entries, new List<ConfirmedBatch>());
         let mut matched = true;
         let mut hasLastSteps = false;
         let mut lastSteps = 0;
@@ -38,6 +38,12 @@ public sealed class ResidentJournal {
             matched = matched && frame.Matched;
             hasLastSteps = frame.HasLastSteps;
             lastSteps = frame.LastSteps;
+        }
+        entries.Clear();
+        // Keep the allocation after successful replay. A reentrant JVM
+        // callback may have recorded new entries; never discard those.
+        if (_entries.Count == 0) {
+            Memory.Replace(ref _entries, move entries);
         }
         _budget.Clear();
         return new ResidentReplay(matched, hasLastSteps, lastSteps);

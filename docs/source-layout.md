@@ -41,7 +41,7 @@
 типизированных Rust-экспортов из `[dependencies.exports]`, nullable scalar returns
 собственными слотами `Cell?[]`, явными преобразованиями unsigned → signed
 и передачей истории через `Memory.Replace`.
-Исходный Loader: `2994b04fb9fc16cf479e90d251e106b9f4f0d18c`.
+Исходный Loader: `286e7f8d7055bf6f30314ec44cec969b14935cf1`.
 Выпущенный beta.16 содержит автоматические импорты; новые операции владения
 и преобразования требуют этого source SDK.
 

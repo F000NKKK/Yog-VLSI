@@ -40,7 +40,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: F000NKKK/Yog-Mod-Loader
-          ref: 2994b04fb9fc16cf479e90d251e106b9f4f0d18c
+          ref: 286e7f8d7055bf6f30314ec44cec969b14935cf1
           path: toolchain/Yog-Mod-Loader
       - name: Validate source layout
         run: python3 tests/check-source-layout.py

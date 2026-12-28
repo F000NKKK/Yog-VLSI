@@ -9,8 +9,19 @@ public final class ResidentJournalParity {
         if (!valid) throw new AssertionError(context);
     }
 
+    private static Object storage(ResidentJournalScript.ResidentJournal journal) {
+        try {
+            var field = journal.getClass().getDeclaredField("_entries");
+            field.setAccessible(true);
+            return field.get(journal);
+        } catch (ReflectiveOperationException error) {
+            throw new AssertionError(error);
+        }
+    }
+
     private static void ordered() {
         var journal = new ResidentJournalScript.ResidentJournal(-1L, 0xffff_ffffL);
+        var retained = storage(journal);
         long random = 0x594f475343617374L;
         for (int group = 0; group < 1024; group++) {
             var events = new ArrayList<String>();
@@ -52,6 +63,7 @@ public final class ResidentJournalParity {
             require(replay.Matched()==matched && replay.HasLastSteps()==(last.length>0)
                 && replay.LastSteps()==(last.length==0?0:last[0]),"report");
             require(journal.Count()==0 && journal.Words()==0 && journal.Steps()==0,"clear");
+            require(storage(journal)==retained,"retained list identity");
         }
     }
 
@@ -60,6 +72,7 @@ public final class ResidentJournalParity {
         journal.Record(new int[]{4,9},7,true,new int[]{7,0});
         journal.Record(new int[]{6,12},8,false,new int[]{8,0});
         journal.Record(new int[]{8,15},9,true,new int[]{9,0});
+        var prior=storage(journal);
         long words=journal.Words(), steps=journal.Steps();
         var applied=new ArrayList<Long>();
         try {
@@ -71,6 +84,7 @@ public final class ResidentJournalParity {
             throw new AssertionError("fault not propagated");
         } catch(IllegalStateException expected) {}
         require(applied.equals(List.of(7L,8L)),"fault order");
+        require(storage(journal)!=prior,"fault leaves detached list");
         require(journal.Count()==0 && journal.Words()==words && journal.Steps()==steps && journal.Due(),"fault state");
         journal.ResetLimit(-1L);
         require(!journal.Due(),"reset limit");
@@ -83,9 +97,23 @@ public final class ResidentJournalParity {
         require(reused.Matched() && reused.LastSteps()==Integer.MIN_VALUE,"reuse");
     }
 
+    private static void reentrant() {
+        var journal = new ResidentJournalScript.ResidentJournal(-1L, 0xffff_ffffL);
+        journal.Record(new int[0],1,false,new int[]{1});
+        var old = storage(journal);
+        journal.Replay(()->{},(id,level)->{},budget->{
+            journal.Record(new int[0],2,false,new int[]{2});
+            return new int[]{1};
+        });
+        require(journal.Count()==1 && storage(journal)!=old,"preserve reentrant entry");
+        var next = journal.Replay(()->{},(id,level)->{},budget->new int[]{budget.intValue()});
+        require(next.Matched() && next.LastSteps()==2,"reentrant replay");
+    }
+
     public static void main(String[] args) {
         ordered();
         fault();
-        System.out.println("PASS: 7168 confirmed frames, ordered callbacks, last steps, mismatch, panic, reset, reuse");
+        reentrant();
+        System.out.println("PASS: 7168 confirmed frames, ordered callbacks, last steps, mismatch, panic, reset, retained list identity, reentrant reuse");
     }
 }
