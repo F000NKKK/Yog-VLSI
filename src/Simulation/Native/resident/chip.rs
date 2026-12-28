@@ -2,13 +2,13 @@ use std::collections::BTreeMap;
 use std::time::Instant;
 
 use super::super::{MAX_POWER, RedstoneVM};
-use super::batch::SimulationBatch;
+use super::batch_host;
 use super::checkpoint::{inventory_checkpoint, output_ports, pending_inputs};
 use super::journal::Journal;
 use super::nested_definition::NestedDefinition;
 use super::nested_proof::NestedProof;
 use super::transport::{InventoryOpenRequest, ResidentTransport, Session};
-use yog_script_native::YsPendingInputs;
+use yog_script_native::{YsPendingInputs, YsSimulationBatch as SimulationBatch};
 
 enum ResidentMode {
     Inventory,
@@ -211,8 +211,10 @@ impl<T: ResidentTransport> ResidentChip<T> {
     fn advance(&mut self, updates: Vec<i32>, budget: u32) -> u32 {
         let new_tick = self.take_tick();
         let Some(lease) = &self.lease else {
-            return SimulationBatch::new(updates, budget, new_tick).apply(&mut self.native)[0]
-                as u32;
+            return batch_host::apply(
+                &SimulationBatch::new(updates, budget, new_tick),
+                &mut self.native,
+            )[0] as u32;
         };
         let (updates, reply) = match &self.mode {
             ResidentMode::Inventory => {
@@ -243,7 +245,7 @@ impl<T: ResidentTransport> ResidentChip<T> {
         // Never retry an uncertain remote request. The confirmed journal and
         // this one native batch (including any tick reset) recover exactly once.
         self.recover();
-        batch.apply(&mut self.native)[0] as u32
+        batch_host::apply(&batch, &mut self.native)[0] as u32
     }
 
     fn reconcile(&mut self) -> Option<u32> {
@@ -301,8 +303,14 @@ impl<T: ResidentTransport> ResidentChip<T> {
         let (transient, final_values) = self.drain_inputs();
         self.recover();
         let new_tick = self.take_tick();
-        SimulationBatch::new(transient, 0, new_tick).apply(&mut self.native);
-        SimulationBatch::new(final_values, 0, false).apply(&mut self.native);
+        batch_host::apply(
+            &SimulationBatch::new(transient, 0, new_tick),
+            &mut self.native,
+        );
+        batch_host::apply(
+            &SimulationBatch::new(final_values, 0, false),
+            &mut self.native,
+        );
         self.native.clone()
     }
 }

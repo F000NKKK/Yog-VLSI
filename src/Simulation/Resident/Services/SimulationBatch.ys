@@ -1,0 +1,27 @@
+/// Owns the simulation frame, independent of the remote lease and message ID.
+/// The host VM remains authoritative; this service orders its native actions.
+public sealed class SimulationBatch {
+    private readonly i32[] _updates;
+    private readonly u32 _budget;
+    private readonly bool _newTick;
+
+    public SimulationBatch(i32[] updates, u32 budget, bool newTick) {
+        _updates = move updates;
+        _budget = budget;
+        _newTick = newTick;
+    }
+
+    public i32 WordCount => _updates.Length;
+    public u32 Budget => _budget;
+    public bool NewTick => _newTick;
+
+    /// A trailing incomplete pair is ignored, as in the wire decoder.
+    /// The native settle result is returned without copying its owned frame.
+    public readonly i32[] Apply(Action begin, Action<i32, i32> input, Func<u32, i32[]> settle) {
+        if (_newTick) { begin(); }
+        for (let mut at = 0; at < _updates.Length - 1; at += 2) {
+            input(_updates[at], _updates[at + 1]);
+        }
+        return settle(_budget);
+    }
+}

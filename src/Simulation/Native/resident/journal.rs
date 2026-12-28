@@ -1,5 +1,6 @@
 use super::super::RedstoneVM;
-use super::batch::SimulationBatch;
+use super::batch_host;
+use yog_script_native::YsSimulationBatch as SimulationBatch;
 
 struct Confirmed {
     batch: SimulationBatch,
@@ -34,10 +35,10 @@ impl Journal {
     }
 
     pub(in crate::vm) fn record(&mut self, batch: SimulationBatch, reply: Vec<i32>) {
-        self.words = self
-            .words
-            .saturating_add(batch.updates.len() + reply.len() + 1 + usize::from(batch.new_tick));
-        self.steps = self.steps.saturating_add(batch.budget);
+        self.words = self.words.saturating_add(
+            batch.ys_WordCount() as usize + reply.len() + 1 + usize::from(batch.ys_NewTick()),
+        );
+        self.steps = self.steps.saturating_add(batch.ys_Budget());
         self.entries.push(Confirmed { batch, reply });
     }
 
@@ -55,7 +56,7 @@ impl Journal {
             last_steps: None,
         };
         for entry in self.entries.drain(..) {
-            let result = entry.batch.apply(native);
+            let result = batch_host::apply(&entry.batch, native);
             report.matched &= result == entry.reply;
             report.last_steps = result.first().map(|&steps| steps as u32);
         }
