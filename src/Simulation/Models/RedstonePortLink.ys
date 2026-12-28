@@ -4,5 +4,5 @@ public record RedstonePortLink(i32 StoredChannel) {
     public readonly bool Digital => StoredChannel != 0;
 
     public readonly i32 Index(i32 capacity, i32 analogChannel) =>
-        StoredChannel == 0 ? analogChannel : (StoredChannel > capacity ? capacity : StoredChannel) - 1;
+    StoredChannel == 0 ? analogChannel : (StoredChannel > capacity ? capacity : StoredChannel) - 1;
 }

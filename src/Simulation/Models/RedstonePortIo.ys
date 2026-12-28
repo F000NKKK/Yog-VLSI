@@ -3,11 +3,21 @@
 mod RedstonePortIo {
     // Unknown face names have always been handled as the downward face.
     public static i32 SideIndex(string side) {
-        if (side == "N") { return 0; }
-        if (side == "S") { return 1; }
-        if (side == "E") { return 2; }
-        if (side == "W") { return 3; }
-        if (side == "U") { return 4; }
+        if (side == "N") {
+            return 0;
+        }
+        if (side == "S") {
+            return 1;
+        }
+        if (side == "E") {
+            return 2;
+        }
+        if (side == "W") {
+            return 3;
+        }
+        if (side == "U") {
+            return 4;
+        }
         return 5;
     }
 

@@ -8,7 +8,9 @@ mod EditorEntityData {
     // native caller when a later write needs the same identity.
     public static string? ReadEditorPlayerUuid(string player) {
         let info = new Player(player).Info();
-        if (info == null) { return null; }
+        if (info == null) {
+            return null;
+        }
         return info.Uuid;
     }
 
@@ -16,7 +18,9 @@ mod EditorEntityData {
     // boundary copies only the selected Atom text, not the entire record.
     public static string? ReadEditorPlayerGamemode(string player) {
         let info = new Player(player).Info();
-        if (info == null) { return null; }
+        if (info == null) {
+            return null;
+        }
         return info.Gamemode;
     }
 
@@ -24,7 +28,9 @@ mod EditorEntityData {
     // A disconnected player never triggers an entity NBT query.
     public static string? ReadEditorPlayerData(string player) {
         let info = new Player(player).Info();
-        if (info == null) { return null; }
+        if (info == null) {
+            return null;
+        }
         return new Entity(info.Uuid).Nbt();
     }
 
