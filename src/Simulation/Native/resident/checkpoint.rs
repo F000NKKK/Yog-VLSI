@@ -76,15 +76,18 @@ pub(crate) fn inventory_checkpoint(vm: &RedstoneVM) -> Option<Vec<i32>> {
     (written == slots).then_some(frame)
 }
 
-pub(super) fn input_ports(vm: &RedstoneVM) -> impl Iterator<Item = (u32, u8)> + '_ {
-    vm.active.iter().filter_map(|&index| {
+pub(super) fn pending_inputs(vm: &RedstoneVM) -> yog_script_native::YsPendingInputs {
+    let mut inputs = yog_script_native::YsPendingInputs::new();
+    for &index in &vm.active {
         let c = vm.get(index);
-        matches!(
+        if matches!(
             c.block,
             BlockType::Port(PortMode::Input | PortMode::Bidirectional)
-        )
-        .then_some((index, c.port_in))
-    })
+        ) {
+            inputs.ys_Register(index, c.port_in);
+        }
+    }
+    inputs
 }
 
 pub(super) fn output_ports(vm: &RedstoneVM) -> impl Iterator<Item = (u32, u8)> + '_ {

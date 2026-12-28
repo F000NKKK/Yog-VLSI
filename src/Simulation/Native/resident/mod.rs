@@ -2,7 +2,9 @@
 mod batch;
 mod checkpoint;
 mod chip;
-mod inputs;
+#[cfg(test)]
+#[path = "../../../Cables/Tests/port_input_tests.rs"]
+mod port_input_tests;
 mod journal;
 mod nested_definition;
 mod nested_proof;

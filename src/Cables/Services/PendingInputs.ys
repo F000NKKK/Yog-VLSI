@@ -1,0 +1,76 @@
+/// Owns the sorted resident input topology and coalesces updates into the
+/// two transport frames. No work is needed when no input changed.
+public sealed class PendingInputs {
+    private List<PortInputState> _ports = new List<PortInputState>();
+    private bool _pending = false;
+    private i32 _recent = 0;
+
+    public bool Pending => _pending;
+
+    /// Registration takes place before a resident lease starts.
+    /// The last registration of an ID wins, as in the previous map.
+    public void Register(u32 index, u8 level) {
+        _recent = 0;
+        if (_ports.Count == 0 || _ports[_ports.Count - 1].Index < index) {
+            _ports.Add(new PortInputState(index, level));
+            return;
+        }
+        let at = LowerBound(index);
+        if (at < _ports.Count && _ports[at].Index == index) {
+            _ports.RemoveAt(at);
+        }
+        _ports.Insert(at, new PortInputState(index, level));
+    }
+
+    private readonly i32 LowerBound(u32 index) {
+        let mut first = 0;
+        let mut last = _ports.Count;
+        while (first < last) {
+            let middle = first + (last - first) / 2;
+            if (_ports[middle].Index < index) {
+                first = middle + 1;
+            } else {
+                last = middle;
+            }
+        }
+        return first;
+    }
+
+    public void Set(u32 index, u8 level) {
+        let count = _ports.Count;
+        if (_recent < count && _ports[_recent].Index == index) {
+            SetAt(_recent, level);
+            return;
+        }
+        let next = _recent + 1;
+        if (next < count && _ports[next].Index == index) {
+            SetAt(next, level);
+            return;
+        }
+        let at = LowerBound(index);
+        if (at < count && _ports[at].Index == index) {
+            SetAt(at, level);
+        }
+    }
+
+    private void SetAt(i32 at, u8 level) {
+        _recent = at;
+        if (_ports[at].Set(level)) { _pending = true; }
+    }
+
+    /// The caller accumulates each frame independently. Within a frame,
+    /// IDs remain in unsigned numeric order; the transport encodes wire words.
+    public void Take(Action<u32, u8> transient, Action<u32, u8> finalValues) {
+        if (!_pending) { return; }
+        _pending = false;
+        for (let mut at = 0; at < _ports.Count; at += 1) {
+            if (!_ports[at].Pending) { continue; }
+            let index = _ports[at].Index;
+            if (_ports[at].HasTransient) {
+                transient(index, _ports[at].FirstChange);
+            }
+            finalValues(index, _ports[at].Desired);
+            _ports[at].Commit();
+        }
+    }
+}

@@ -3,12 +3,12 @@ use std::time::Instant;
 
 use super::super::{MAX_POWER, RedstoneVM};
 use super::batch::SimulationBatch;
-use super::checkpoint::{input_ports, inventory_checkpoint, output_ports};
-use super::inputs::PendingInputs;
+use super::checkpoint::{inventory_checkpoint, output_ports, pending_inputs};
 use super::journal::Journal;
 use super::nested_definition::NestedDefinition;
 use super::nested_proof::NestedProof;
 use super::transport::{InventoryOpenRequest, ResidentTransport, Session};
+use yog_script_native::YsPendingInputs;
 
 enum ResidentMode {
     Inventory,
@@ -21,7 +21,7 @@ pub(crate) struct ResidentChip<T: ResidentTransport> {
     native: RedstoneVM,
     transport: T,
     lease: Option<Session>,
-    input: PendingInputs,
+    input: YsPendingInputs,
     outputs: BTreeMap<u32, u8>,
     journal: Journal,
     mode: ResidentMode,
@@ -32,7 +32,7 @@ impl<T: ResidentTransport> ResidentChip<T> {
         let checkpoint = inventory_checkpoint(&native);
         let frame_words = checkpoint.as_ref().map_or(0, Vec::len);
         let lease = checkpoint.and_then(|frame| Self::open(&mut transport, frame));
-        let input = PendingInputs::new(input_ports(&native));
+        let input = pending_inputs(&native);
         let outputs = output_ports(&native).collect();
         Self {
             native,
@@ -65,7 +65,7 @@ impl<T: ResidentTransport> ResidentChip<T> {
                 None
             }
         };
-        let input = PendingInputs::new(input_ports(&native));
+        let input = pending_inputs(&native);
         let outputs = output_ports(&native).collect();
         let mut chip = Self {
             native,
@@ -111,7 +111,7 @@ impl<T: ResidentTransport> ResidentChip<T> {
             self.native.set_port_input(x, y, z, level);
         } else if self.native.in_bounds(x as i32, y as i32, z as i32) {
             self.input
-                .set(self.native.idx(x, y, z), level.min(MAX_POWER));
+                .ys_Set(self.native.idx(x, y, z), level.min(MAX_POWER));
         }
     }
 
@@ -147,6 +147,16 @@ impl<T: ResidentTransport> ResidentChip<T> {
         matches!(self.mode, ResidentMode::Nested { new_tick: true, .. })
     }
 
+    fn drain_inputs(&mut self) -> (Vec<i32>, Vec<i32>) {
+        let mut transient = Vec::new();
+        let mut final_values = Vec::new();
+        self.input.ys_Take(
+            |index, level| transient.extend([index as i32, i32::from(level)]),
+            |index, level| final_values.extend([index as i32, i32::from(level)]),
+        );
+        (transient, final_values)
+    }
+
     pub(crate) fn settle_until(&mut self, budget: u32, deadline: Instant) -> u32 {
         if self.lease.is_none() {
             if self.take_tick() {
@@ -154,13 +164,13 @@ impl<T: ResidentTransport> ResidentChip<T> {
             }
             return self.native.settle_until(budget, deadline);
         }
-        let frames = self.input.take();
-        if !frames.transient.is_empty() {
-            self.advance(frames.transient, 0);
+        let (transient, final_values) = self.drain_inputs();
+        if !transient.is_empty() {
+            self.advance(transient, 0);
         }
         if budget == 0 {
-            if !frames.final_values.is_empty() || self.has_pending_tick() {
-                self.advance(frames.final_values, 0);
+            if !final_values.is_empty() || self.has_pending_tick() {
+                self.advance(final_values, 0);
             }
             return 0;
         }
@@ -168,7 +178,7 @@ impl<T: ResidentTransport> ResidentChip<T> {
         // is observed between chunks. An individual synchronous JNI call
         // cannot be preempted; this experimental route is not default.
         let mut done = 0;
-        let mut updates = frames.final_values;
+        let mut updates = final_values;
         while done < budget {
             let chunk = (budget - done).min(32);
             let steps = self.advance(std::mem::take(&mut updates), chunk);
@@ -288,11 +298,11 @@ impl<T: ResidentTransport> ResidentChip<T> {
     pub(crate) fn into_native(mut self) -> RedstoneVM {
         // Test inspection materializes the complete native state without
         // ever reading projected fields back into the authoritative VM.
-        let frames = self.input.take();
+        let (transient, final_values) = self.drain_inputs();
         self.recover();
         let new_tick = self.take_tick();
-        SimulationBatch::new(frames.transient, 0, new_tick).apply(&mut self.native);
-        SimulationBatch::new(frames.final_values, 0, false).apply(&mut self.native);
+        SimulationBatch::new(transient, 0, new_tick).apply(&mut self.native);
+        SimulationBatch::new(final_values, 0, false).apply(&mut self.native);
         self.native.clone()
     }
 }

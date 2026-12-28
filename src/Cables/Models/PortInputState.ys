@@ -1,18 +1,21 @@
 // One native resident port coalesces changes while preserving a dirtying
-// round trip to the last transmitted level. The transport owns frame order.
+// round trip to the last transmitted level. The stable ID owns frame order.
 public sealed class PortInputState {
+    private u32 _index;
     private u8 _sent;
     private u8 _desired;
     private u8 _firstChange;
     private bool _pending;
 
-    public PortInputState(u8 level) {
+    public PortInputState(u32 index, u8 level) {
+        _index = index;
         _sent = level;
         _desired = level;
         _firstChange = level;
         _pending = false;
     }
 
+    public u32 Index => _index;
     public bool Pending => _pending;
     public bool HasTransient => _pending && _sent == _desired;
     public u8 FirstChange => _firstChange;
