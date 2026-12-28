@@ -188,10 +188,6 @@ pub fn cable_at(dim: &str, pos: BlockPos) -> Option<&'static str> {
     [ANALOG, DIGITAL].get(usize::try_from(index).ok()?).copied()
 }
 
-fn is_cable(block: &str) -> bool {
-    block == Blocks::ANALOG_CABLE || block == Blocks::DIGITAL_CABLE
-}
-
 /// Tells Yog Pipes about the cables and the Redstone Port — once every mod
 /// has loaded.
 fn register_networks() {
@@ -378,30 +374,35 @@ pub fn register(registry: &mut Registry) {
     // A placed port starts as an unnamed input; right-click opens its
     // screen (`port.rs`).
     registry.on::<yog_api::event::block::Place, _>(|e, cx| {
-        let phase = cx.phase();
-        if phase == EventPhase::Pre && e.block_id == Blocks::REDSTONE_PORT {
-            PORTS_SEEN
-                .lock()
-                .remove(&(e.dimension.clone(), e.pos.x, e.pos.y, e.pos.z));
-            PORTS.lock().insert(
-                (e.dimension.clone(), e.pos.x, e.pos.y, e.pos.z),
-                RedstonePort::new(),
-            );
-        }
-        if phase == EventPhase::Post && is_cable(&e.block_id) {
-            CABLES_CHANGED.store(true, Ordering::Relaxed);
-        }
+        yog_script_native::ys_PlaceCableBlock(
+            cx.phase() == EventPhase::Pre,
+            &e.block_id,
+            Blocks::ANALOG_CABLE,
+            Blocks::DIGITAL_CABLE,
+            Blocks::REDSTONE_PORT,
+            || {
+                PORTS_SEEN
+                    .lock()
+                    .remove(&(e.dimension.clone(), e.pos.x, e.pos.y, e.pos.z));
+                PORTS.lock().insert(
+                    (e.dimension.clone(), e.pos.x, e.pos.y, e.pos.z),
+                    RedstonePort::new(),
+                );
+            },
+            || CABLES_CHANGED.store(true, Ordering::Relaxed),
+        );
         true
     });
     registry.on::<yog_api::event::block::Break, _>(|e, cx| {
-        let phase = cx.phase();
-        if phase == EventPhase::Post {
-            if e.block_id == Blocks::REDSTONE_PORT {
-                forget_port(&e.dimension, e.pos);
-            } else if is_cable(&e.block_id) {
-                CABLES_CHANGED.store(true, Ordering::Relaxed);
-            }
-        }
+        yog_script_native::ys_BreakCableBlock(
+            cx.phase() == EventPhase::Pre,
+            &e.block_id,
+            Blocks::ANALOG_CABLE,
+            Blocks::DIGITAL_CABLE,
+            Blocks::REDSTONE_PORT,
+            || forget_port(&e.dimension, e.pos),
+            || CABLES_CHANGED.store(true, Ordering::Relaxed),
+        );
         true
     });
 }

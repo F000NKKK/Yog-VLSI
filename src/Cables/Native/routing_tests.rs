@@ -76,3 +76,68 @@ fn forgotten_port_invalidates_first_seen_state() {
     assert!(PORTS_SEEN.lock().insert(key.clone()));
     PORTS_SEEN.lock().remove(&key);
 }
+
+#[test]
+fn cable_block_lifecycle_preserves_world_event_policy() {
+    use std::cell::RefCell;
+
+    let analog = Blocks::ANALOG_CABLE;
+    let digital = Blocks::DIGITAL_CABLE;
+    let port = Blocks::REDSTONE_PORT;
+    for block in [
+        analog,
+        digital,
+        port,
+        Blocks::DISPLAY,
+        "minecraft:air",
+        "",
+        "🚧",
+    ] {
+        for before in [true, false] {
+            let calls = RefCell::new(Vec::new());
+            yog_script_native::ys_PlaceCableBlock(
+                before,
+                block,
+                analog,
+                digital,
+                port,
+                || calls.borrow_mut().push("create"),
+                || calls.borrow_mut().push("changed"),
+            );
+            let expected: &[_] = if before && block == port {
+                &["create"]
+            } else if !before && (block == analog || block == digital) {
+                &["changed"]
+            } else {
+                &[]
+            };
+            assert_eq!(
+                calls.borrow().as_slice(),
+                expected,
+                "place {before} {block}"
+            );
+            calls.borrow_mut().clear();
+            yog_script_native::ys_BreakCableBlock(
+                before,
+                block,
+                analog,
+                digital,
+                port,
+                || calls.borrow_mut().push("forget"),
+                || calls.borrow_mut().push("changed"),
+            );
+            let expected: &[_] = if !before && block == port {
+                &["forget"]
+            } else if !before && (block == analog || block == digital) {
+                &["changed"]
+            } else {
+                &[]
+            };
+            assert_eq!(
+                calls.borrow().as_slice(),
+                expected,
+                "break {before} {block}"
+            );
+        }
+    }
+}

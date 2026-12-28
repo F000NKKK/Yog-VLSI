@@ -63,7 +63,7 @@ impl Mod for YogVlsi {
 }
 
 /// Native host event registration. The sequence itself is authored in
-/// Infrastructure/Lifecycle/Infrastructure/Lifecycle/Lifecycle.ys, with direct Rust callbacks until the components migrate.
+/// Infrastructure/Lifecycle/Lifecycle.ys, with direct Rust callbacks until the components migrate.
 fn lifecycle(registry: &mut Registry) {
     registry.on::<yog_api::event::server::game::Tick, _>(|_, _| {
         yog_script_native::ys_ServerTick(
