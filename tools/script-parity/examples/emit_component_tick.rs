@@ -56,6 +56,14 @@ fn main() {
             include_str!("../../../src/Simulation/Nested/Models/NestedChipFrame.ys"),
         ),
         (
+            "NestedChildOutcome.ys",
+            include_str!("../../../src/Simulation/Nested/Models/NestedChildOutcome.ys"),
+        ),
+        (
+            "NestedChildStepPolicy.ys",
+            include_str!("../../../src/Simulation/Nested/Services/NestedChildStepPolicy.ys"),
+        ),
+        (
             "NestedChipInstance.ys",
             include_str!("../../../src/Simulation/Nested/Models/NestedChipInstance.ys"),
         ),

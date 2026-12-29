@@ -1,0 +1,24 @@
+/// Shared execution decisions for one child circuit. The host samples its
+/// authoritative inputs and clears pending in prepare, writes physical ports
+/// in apply, and advances at most the supplied independent step budget.
+public sealed class NestedChildStepPolicy {
+    public readonly NestedChildOutcome Run(bool pending, i64 left,
+        Func<bool> prepareSettledOn, Func<bool> apply, Func<i64, i64> advance) {
+        if (!pending || prepareSettledOn()) {
+            return new NestedChildOutcome(true, false, false, false, left);
+        }
+        // Even a child with no remaining steps must receive new inputs.
+        if (!apply()) {
+            return new NestedChildOutcome(false, false, false, false, left);
+        }
+        if (left == 0i64) {
+            return new NestedChildOutcome(true, false, true, false, left);
+        }
+        let used = advance(left);
+        if (used < 0i64 || used > left) {
+            return new NestedChildOutcome(false, false, false, false, left);
+        }
+        let settled = used < left;
+        return new NestedChildOutcome(true, true, !settled, settled, left - used);
+    }
+}

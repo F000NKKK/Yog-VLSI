@@ -15,6 +15,18 @@ public sealed class NestedChipInstance {
     private i32[] _sample = new i32[0];
     private i32[] _settledOn = new i32[0];
 
+    private readonly NestedChildStepPolicy _stepPolicy = new NestedChildStepPolicy();
+    private readonly Func<bool> _prepareStep;
+    private readonly Func<bool> _applyStep;
+    private readonly Func<i64, i64> _advanceStep;
+
+    public NestedChipInstance() {
+        _prepareStep = PrepareSample;
+        _applyStep = ApplySample;
+        _advanceStep = Advance;
+    }
+
+
     // A validated initialization tree replaces the isolated child only
     // after its complete workspace has been constructed successfully.
     public i32 Import(in i32[] frame, i32 offset) {
@@ -89,10 +101,24 @@ public sealed class NestedChipInstance {
     }
 
     public bool Run() {
+        // The JVM visits every child; do not construct a result for an
+        // inactive child. The shared policy also accepts inactive callers.
         if (!_pending) { return true; }
+        let outcome = _stepPolicy.Run(_pending, (i64)_left, _prepareStep, _applyStep, _advanceStep);
+        if (!outcome.Success) { return false; }
+        _pending = outcome.Pending;
+        if (outcome.Stepped) {
+            _publish = true;
+            _left = (i32)outcome.Left;
+            _settled = outcome.Settled;
+            if (_settled) { RememberSample(); }
+        }
+        return true;
+    }
+
+    private bool PrepareSample() {
         _pending = false;
-        if (SettledOnSample()) { return true; }
-        return ApplySample() && Advance();
+        return SettledOnSample();
     }
 
     private bool ApplySample() {
@@ -102,22 +128,7 @@ public sealed class NestedChipInstance {
         return true;
     }
 
-    private bool Advance() {
-        // Inputs are written even when no steps remain this server tick.
-        if (_left == 0) { _pending = true; return true; }
-        let used = _workspace.SettleFixedSteps(_left);
-        if (used < 0 || used > _left) { return false; }
-        CommitProgress(used);
-        return true;
-    }
-
-    private void CommitProgress(i32 used) {
-        _publish = true;
-        _settled = used < _left;
-        _left -= used;
-        if (_settled) { RememberSample(); }
-        else { _pending = true; }
-    }
+    private i64 Advance(i64 budget) => (i64)_workspace.SettleFixedSteps((i32)budget);
 
     private void RememberSample() {
         for (let mut port = 0; port < _sample.Length; port += 1) {

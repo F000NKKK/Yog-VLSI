@@ -2,8 +2,10 @@
 //! circuit around it.
 
 use super::{CellMap, FACES, FastMap, FastSet, PortMode, RedstoneVM};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use yog_api::Schema;
+use yog_script_native::YsNestedChildStepPolicy;
 
 /// A pin of a nested ALU's board: a side as a source (`In`) or a sink
 /// (`Out`), by its index in N S E W U D, a chip's port by its slot and
@@ -232,7 +234,7 @@ impl NestedAlu {
 
     /// Step only the chips whose inputs changed or that haven't settled —
     /// reading what the others put out as it was. The chips that stepped.
-    fn step_chips(&mut self) -> Vec<usize> {
+    pub(super) fn step_chips(&mut self) -> Vec<usize> {
         let Self {
             chips,
             board,
@@ -242,32 +244,45 @@ impl NestedAlu {
             ..
         } = self;
         let mut stepped = Vec::new();
+        let policy = YsNestedChildStepPolicy::new();
         for (ci, (c, srcs)) in chips.iter_mut().zip(&board.chip_ins).enumerate() {
-            if !pending[ci] {
-                continue;
+            let was_pending = pending[ci];
+            let left = c.left;
+            // Each synchronous callback borrows the same child and sample
+            // only for its operation, without retaining a reference.
+            let state = RefCell::new((c, &mut *ins, &mut pending[ci]));
+            let outcome = policy.ys_Run(
+                was_pending,
+                i64::from(left),
+                || {
+                    let (c, ins, pending) = &mut *state.borrow_mut();
+                    **pending = false;
+                    ins.clear();
+                    ins.extend(srcs.iter().map(|&s| level_of(levels, s)));
+                    c.settled_on.as_deref() == Some(&ins[..])
+                },
+                || {
+                    let (c, ins, _) = &mut *state.borrow_mut();
+                    for (k, &level) in ins.iter().enumerate() {
+                        c.sim.set_input_at(k, level);
+                    }
+                    true
+                },
+                |budget| i64::from(state.borrow_mut().0.sim.settle(budget as u32)),
+            );
+            // Native ChipSim::settle is bounded by the budget (JVM can report
+            // a rejected operation). No state is committed for a failure.
+            assert!(
+                outcome.ys_Success(),
+                "native child exceeded its step budget"
+            );
+            let (c, ins, pending) = state.into_inner();
+            *pending = outcome.ys_Pending();
+            if outcome.ys_Stepped() {
+                c.left = outcome.ys_Left() as u32;
+                c.settled_on = outcome.ys_Settled().then(|| ins.clone());
+                stepped.push(ci);
             }
-            pending[ci] = false;
-            ins.clear();
-            ins.extend(srcs.iter().map(|&s| level_of(levels, s)));
-            if c.settled_on.as_deref() == Some(&ins[..]) {
-                continue;
-            }
-            for (k, &level) in ins.iter().enumerate() {
-                c.sim.set_input_at(k, level);
-            }
-            // Out of steps this tick: it waits for the next, as it would in the world.
-            if c.left == 0 {
-                pending[ci] = true;
-                continue;
-            }
-            let used = c.sim.settle(c.left);
-            let settled = used < c.left;
-            c.left -= used;
-            c.settled_on = settled.then(|| ins.clone());
-            if !settled {
-                pending[ci] = true;
-            }
-            stepped.push(ci);
         }
         stepped
     }

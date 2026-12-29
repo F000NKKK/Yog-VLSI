@@ -388,3 +388,6 @@ mod countdown_host_tests;
 
 #[path = "../../Tests/nested_run_host_tests.rs"]
 mod nested_run_host_tests;
+
+#[path = "../../Tests/nested_child_policy_host_tests.rs"]
+mod nested_child_policy_host_tests;
