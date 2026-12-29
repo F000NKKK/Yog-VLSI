@@ -8,7 +8,7 @@ work=$(realpath "${1:?Existing settle-batch evidence directory}")
 test -s "$work/native-settle-batches.bin"
 test -d "$work/classes"
 cargo test --locked --release --manifest-path obj/Cargo.toml --lib \
-    vm::tests::tick_snapshots::benchmark_native_settle_batches -- --ignored --exact --nocapture \
+    native::vm::tests::tick_snapshots::benchmark_native_settle_batches -- --ignored --exact --nocapture \
     | tee "$work/native-settle-timing.log"
 "$JAVA_HOME/bin/javac" -encoding UTF-8 -cp "$work/classes:$SLF4J_JAR" \
     -d "$work/classes" tools/script-parity/jvm/SettleBatchTransportBench.java

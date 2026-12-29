@@ -290,4 +290,4 @@ fn three_nested_boards_settle_and_resume_after_a_changed_input() {
     }
 }
 
-pub(in crate::vm) mod resident;
+pub(in super::super) mod resident;

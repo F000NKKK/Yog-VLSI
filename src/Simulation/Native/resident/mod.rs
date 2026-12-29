@@ -40,9 +40,9 @@ pub(crate) use transport::GameBus;
 pub(crate) use super::tests::inventory_batch_snapshots::initial as inventory_fixture;
 
 #[cfg(test)]
-pub(in crate::vm) use batch_host::replay as replay_journal;
+pub(super) use batch_host::replay as replay_journal;
 #[cfg(test)]
-pub(in crate::vm) use yog_script_native::YsResidentJournal as Journal;
+pub(super) use yog_script_native::YsResidentJournal as Journal;
 
 #[cfg(test)]
 pub(crate) use super::tests::nested_recursive_snapshots::resident::assert_native_anchor as assert_nested_native;

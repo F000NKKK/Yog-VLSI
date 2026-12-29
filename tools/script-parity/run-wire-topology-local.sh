@@ -12,7 +12,7 @@ new="$work/topology"
 mkdir "$new"
 mkdir -p "$new/generated/vlsi/parity" "$new/classes"
 VLSI_TOPOLOGY_FIXTURES="$new/native-topology.bin" cargo test --locked --manifest-path obj/Cargo.toml \
-    --lib vm::tests::wire_snapshots::export_native_wire_topology -- --ignored --exact | tee "$new/native.log"
+    --lib native::vm::tests::wire_snapshots::export_native_wire_topology -- --ignored --exact | tee "$new/native.log"
 cargo run --locked --release --manifest-path tools/script-parity/Cargo.toml \
     --example emit_topology > "$new/generated/vlsi/parity/WireTopologyScript.java"
 "$JAVA_HOME/bin/javac" -encoding UTF-8 -cp "$work/classes:$SLF4J_JAR" \

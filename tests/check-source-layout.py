@@ -19,8 +19,11 @@ def require(condition, detail):
         errors.append(detail)
 
 
-# The only loose source is the temporary Rust entry point.
-require(all(p.name == "lib.rs" for p in src.iterdir() if p.is_file()), "loose root source file")
+# The SDK owns the crate root. Native code is only the module graph and
+# typed host adapter; domain code stays in the corresponding feature.
+require(not any(p.is_file() for p in src.iterdir()), "loose root source file")
+require((src / "native/mod.rs").is_file(), "missing native module graph")
+require((src / "native/entrypoint.rs").is_file(), "missing native lifecycle adapter")
 for generic in ("Models", "Systems", "Services", "Views", "ViewModels", "Tests", "Tooltips"):
     require(not (src / generic).exists(), f"generic root directory: {generic}")
 
@@ -62,6 +65,16 @@ for p in src.rglob("*.rs"):
             require((root / "obj/generated" / f"{name}.g.rs").is_file(), f"missing generated YUI {name}")
 
 if args.generated:
+    graph = tomllib.loads((root / "obj/Cargo.toml").read_text())
+    require(graph["lib"]["path"] == "generated/mod.g.rs", "crate root not generated")
+    generated_root = (root / "obj/generated/mod.g.rs").read_text()
+    require("native_entrypoint::register" in generated_root, "missing host lifecycle callback")
+    require("pub use native::*;" in generated_root, "missing native API reexports")
+    require("yog_api::resources!();" in generated_root, "missing resource bindings")
+    require("yog_api::content!();" in generated_root, "missing content bindings")
+    require("yog_api::export_mod!(ScriptMod);" in generated_root, "missing generated ABI export")
+    require("Views/Script/Port.g.rs" not in generated_root and
+            "Views/Script/Display.g.rs" not in generated_root, "duplicate script view ownership")
     pipes = root / "obj/script-generated/imports/YogPipes.g.ys"
     require(pipes.is_file(), "missing automatically generated Yog Pipes declarations")
     if pipes.is_file():

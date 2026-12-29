@@ -9,9 +9,9 @@ mkdir "$work"
 mkdir -p "$work/generated/vlsi/parity" "$work/classes"
 yog check > "$work/yog-check.log" 2>&1
 VLSI_PISTON_FIXTURES="$work/native.bin" cargo test --locked --manifest-path obj/Cargo.toml \
-    --lib vm::tests::piston_snapshots::export_native_piston_plans -- --ignored --exact | tee "$work/native.log"
+    --lib native::vm::tests::piston_snapshots::export_native_piston_plans -- --ignored --exact | tee "$work/native.log"
 VLSI_PISTON_MOTION_FIXTURES="$work/native-motion.bin" cargo test --locked --manifest-path obj/Cargo.toml \
-    --lib vm::tests::piston_motion_snapshots::export_native_piston_motion -- --ignored --exact | tee "$work/native-motion.log"
+    --lib native::vm::tests::piston_motion_snapshots::export_native_piston_motion -- --ignored --exact | tee "$work/native-motion.log"
 cargo run --locked --manifest-path tools/script-parity/Cargo.toml --example emit_pistons -- \
     "$work/generated/vlsi/parity"
 "$JAVA_HOME/bin/javac" -encoding UTF-8 -cp "$YOG_JAVA_API_JAR" \

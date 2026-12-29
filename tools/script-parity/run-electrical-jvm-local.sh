@@ -18,7 +18,7 @@ mkdir -p "$work/generated/vlsi/parity" "$work/classes"
 } | tee "$work/environment.txt"
 yog check > "$work/yog-check.log" 2>&1
 VLSI_ELECTRICAL_FIXTURES="$work/native-cells.bin" VLSI_PHASE_FIXTURES="$work/native-phases.bin" \
-    cargo test --locked --manifest-path obj/Cargo.toml --lib vm::tests::electrical_snapshots::export_native_electrical_ \
+    cargo test --locked --manifest-path obj/Cargo.toml --lib native::vm::tests::electrical_snapshots::export_native_electrical_ \
     -- --ignored | tee "$work/native.log"
 for pair in 'emit_electrical CellElectrical' 'emit_wire WirePropagation'; do
     read -r example script <<< "$pair"

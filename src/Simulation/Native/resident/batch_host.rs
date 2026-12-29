@@ -47,7 +47,7 @@ pub(super) fn apply(batch: &YsSimulationBatch, native: &mut RedstoneVM) -> Vec<i
     )
 }
 
-pub(in crate::vm) fn replay(
+pub(in super::super) fn replay(
     journal: &mut YsResidentJournal,
     native: &mut RedstoneVM,
 ) -> YsResidentReplay {

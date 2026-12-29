@@ -9,11 +9,11 @@ mkdir "$work"
 mkdir -p "$work/generated/vlsi/parity" "$work/classes"
 yog check > "$work/yog-check.log" 2>&1
 VLSI_INVENTORY_FIXTURES="$work/native.bin" cargo test --locked --manifest-path obj/Cargo.toml \
-    --lib vm::tests::inventory_snapshots::export_native_inventory -- --ignored --exact | tee "$work/native.log"
+    --lib native::vm::tests::inventory_snapshots::export_native_inventory -- --ignored --exact | tee "$work/native.log"
 VLSI_INVENTORY_TICKS="$work/ticks.bin" cargo test --locked --manifest-path obj/Cargo.toml \
-    --lib vm::tests::inventory_snapshots::export_native_inventory_ticks -- --ignored --exact | tee "$work/native-ticks.log"
+    --lib native::vm::tests::inventory_snapshots::export_native_inventory_ticks -- --ignored --exact | tee "$work/native-ticks.log"
 VLSI_INVENTORY_BATCHES="$work/batches.bin" cargo test --locked --manifest-path obj/Cargo.toml \
-    --lib vm::tests::inventory_batch_snapshots::export_native_inventory_batches -- --ignored --exact | tee "$work/native-batches.log"
+    --lib native::vm::tests::inventory_batch_snapshots::export_native_inventory_batches -- --ignored --exact | tee "$work/native-batches.log"
 cargo run --locked --manifest-path tools/script-parity/Cargo.toml --example emit_component_tick -- \
     "$work/generated/vlsi/parity"
 "$JAVA_HOME/bin/javac" -encoding UTF-8 -cp "$YOG_JAVA_API_JAR" \

@@ -242,7 +242,7 @@ scenario deliberately changes), run from the VLSI root:
 ```sh
 VLSI_INVENTORY_PROBE_SOURCE="$(realpath tests/fabric-resident-probe/src/inventory_fixture.rs)" \
   cargo test --locked --manifest-path obj/Cargo.toml --lib \
-  vm::tests::script_batch::resident::inventory::export_inventory_probe -- --ignored --exact
+  native::vm::tests::script_batch::resident::inventory::export_inventory_probe -- --ignored --exact
 rustfmt --edition 2024 tests/fabric-resident-probe/src/inventory_fixture.rs
 ```
 

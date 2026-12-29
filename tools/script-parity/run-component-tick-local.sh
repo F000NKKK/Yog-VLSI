@@ -18,7 +18,7 @@ mkdir -p "$work/generated/vlsi/parity" "$work/classes"
 } | tee "$work/environment.txt"
 yog check > "$work/yog-check.log" 2>&1
 VLSI_TICK_FIXTURES="$work/native-ticks.bin" cargo test --locked --manifest-path obj/Cargo.toml \
-    --lib vm::tests::tick_snapshots::export_native_ticks -- --ignored --exact | tee "$work/native.log"
+    --lib native::vm::tests::tick_snapshots::export_native_ticks -- --ignored --exact | tee "$work/native.log"
 cargo run --locked --release --manifest-path tools/script-parity/Cargo.toml --example emit_component_tick -- \
     "$work/generated/vlsi/parity"
 "$JAVA_HOME/bin/javac" -encoding UTF-8 -cp "$SLF4J_JAR" \

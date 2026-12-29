@@ -10,7 +10,7 @@ cd "$(dirname "$0")/../.."
 work=$(realpath -m "${1:?New evidence directory}")
 bash tools/script-parity/run-component-tick-local.sh "$work"
 VLSI_RESIDENT_FIXTURES="$work/native-resident-batches.bin" cargo test --locked --manifest-path obj/Cargo.toml \
-    --lib vm::tests::tick_snapshots::resident::export_native_resident_batches -- --ignored --exact | tee "$work/resident-native.log"
+    --lib native::vm::tests::tick_snapshots::resident::export_native_resident_batches -- --ignored --exact | tee "$work/resident-native.log"
 "$JAVA_HOME/bin/javac" -encoding UTF-8 -cp "$work/classes:$SLF4J_JAR" \
     -d "$work/classes" tools/script-parity/jvm/ResidentSettleParity.java
 "$JAVA_HOME/bin/java" -cp "$work/classes:$SLF4J_JAR" vlsi.parity.ResidentSettleParity \

@@ -9,7 +9,7 @@ mkdir "$work"
 mkdir -p "$work/generated/vlsi/parity" "$work/classes"
 yog check > "$work/yog-check.log" 2>&1
 VLSI_NESTED_WIRES="$work/native.bin" cargo test --locked --manifest-path obj/Cargo.toml \
-    --lib vm::tests::nested_wire_snapshots::export_native_nested_wires -- --ignored --exact | tee "$work/native.log"
+    --lib native::vm::tests::nested_wire_snapshots::export_native_nested_wires -- --ignored --exact | tee "$work/native.log"
 cargo run --locked --manifest-path tools/script-parity/Cargo.toml --example emit_component_tick -- \
     "$work/generated/vlsi/parity"
 "$JAVA_HOME/bin/javac" --release 17 -encoding UTF-8 -cp "$YOG_JAVA_API_JAR" \

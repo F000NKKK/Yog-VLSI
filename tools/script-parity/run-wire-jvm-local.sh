@@ -19,7 +19,7 @@ mkdir -p "$work/generated/vlsi/parity" "$work/classes"
 } | tee "$work/environment.txt"
 yog check > "$work/yog-check.log" 2>&1
 VLSI_WIRE_FIXTURES="$work/native.bin" cargo test --locked --manifest-path obj/Cargo.toml \
-    --lib vm::tests::wire_snapshots::export_native_wire_snapshots -- --ignored --exact \
+    --lib native::vm::tests::wire_snapshots::export_native_wire_snapshots -- --ignored --exact \
     | tee "$work/native.log"
 cargo run --locked --release --manifest-path tools/script-parity/Cargo.toml \
     --example emit_wire > "$work/generated/vlsi/parity/WirePropagationScript.java"

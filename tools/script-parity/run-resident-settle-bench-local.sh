@@ -8,7 +8,7 @@ work=$(realpath "${1:?Existing resident settle evidence directory}")
 test -s "$work/native-resident-batches.bin"
 test -d "$work/classes"
 cargo test --locked --release --manifest-path obj/Cargo.toml --lib \
-    vm::tests::tick_snapshots::resident::bench::benchmark_native_resident_requests -- --ignored --exact --nocapture \
+    native::vm::tests::tick_snapshots::resident::bench::benchmark_native_resident_requests -- --ignored --exact --nocapture \
     | tee "$work/native-resident-timing.log"
 "$JAVA_HOME/bin/javac" -encoding UTF-8 -cp "$work/classes:$SLF4J_JAR" \
     -d "$work/classes" tools/script-parity/jvm/ResidentSettleBench.java

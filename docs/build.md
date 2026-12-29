@@ -12,7 +12,7 @@ The Java loader must match your Minecraft version and loader family.
 
 This repository also uses Yog Script with a per-file Rust target and JVM
 as the default. Use the exact source compiler/SDK documented in
-[the mixed-target migration guide](script-migration.md#native-fabrication-quote)
+[the source layout and exact SDK reference](source-layout.md)
 until a compatible SDK is published. Configure the corresponding JDK and Java
 API through that SDK. Do not generate the mixed project using an older CLI.
 In the commands below, `yog-script-compiler build` means the matching

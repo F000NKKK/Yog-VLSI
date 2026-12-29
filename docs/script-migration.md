@@ -3314,3 +3314,54 @@ snapshots; строгий Clippy и форматирование.
 сохранить единственного владельца условно регистрируемых Script
 экранов, пути native-модулей и публичный `vm` API. Перемещение файла
 без этой проверки не считается завершением миграции.
+
+### Корень VLSI теперь генерируется
+
+Авторский `src/lib.rs` удалён. Loader source SDK
+`a3279065f51e2a0ebfb7b69b615ef9615c26ce67` автоматически генерирует
+`obj/generated/mod.g.rs` с ресурсами, контентом и единственным
+`export_mod!`. `src/native/mod.rs` содержит только native module graph
+(предметные Native-модули остаются на своих местах); reexports
+сохраняют `crate::vm` и crate-private aliases, прежний публичный тип
+`YogVlsi` — alias `ScriptMod`. `src/native/entrypoint.rs` связывает
+13 операций с авторским `Lifecycle.Initialize` и принимает typed
+Script registration callback от генератора. Native Tick/Started/Saving
+adapter расположен в `Infrastructure/Lifecycle/Native/`.
+Сгенерированный callback не позволяет пропустить или повторить
+Script регистрацию; условные Port/Display screens имеют прежнего
+единственного владельца и настройки, второй adapter не включается.
+Rust реализация остальных native подсистем ещё не удалена.
+
+Две реальные Linux-библиотеки из исходного baseline
+`6e987b2c7d4b3a68009c7dd5aec20bcd7650edb4` и нового checkout без
+lib.rs, с точным SDK выше, загружены независимо через реальный
+`yog_mod_register`. Все 4 комбинации флагов Port/Display:
+195/197/197/199 записей (788), 69–73 подписки, 14 providers
+и descriptors, 38 content, 3 команды и 2 лога. Строгое сравнение
+обнаружило только перестановку независимых post-content
+`#[yog_export]` provider triples (6 записей providers, каждая с
+неизменным descriptor и raw frame), обусловленную linker constructor
+order после изменения Rust module path. Это не порядок
+`Mod::register` или событий. Нельзя сделать такую перестановку
+контрактом линкера. С опцией
+`tests/check-registration.py --allow-constructor-export-order`
+нормализуется исключительно непрерывная группа уникальных
+post-content exports; все остальные записи, включая порядок
+инициализации, события, контент, команды и storage, совпали
+побайтно. Дублированные адреса, несовпадение descriptor, изменение
+payload и изменение последовательности событий не нормализуются;
+3 отдельные Python regression tests прошли. Сравнение по умолчанию
+остаётся строго упорядоченным. Ни один экран не зарегистрирован
+дважды; обе библиотеки сохраняют все исходные ABI-адреса.
+
+Из 194 generated Rust файлов и карт — 194 совпали с baseline.
+26 общих generated resource/content/UI файлов также совпали, добавлен
+только generated mod.g.rs. Полный `yog check` OK, source layout:
+340 исходников (97 targets, 6 экранов, 0 import snapshots).
+Host 254 прошли, 75 отдельно ignored. Реальный JVM 2592 inventory,
+3600 nested, 540 reconciliation, 3 восстановления после сбоя.
+10 проверок benchmark harness без замеров (публичный vm API),
+строгий Clippy и форматирование. Все 29 селекторов тестовых
+скриптов сопоставлены с реальным `--list` (включая два намеренных
+prefix selectors). Подготовка отдельной установленной smoke-копии
+проверена без запуска. Minecraft не запускался.

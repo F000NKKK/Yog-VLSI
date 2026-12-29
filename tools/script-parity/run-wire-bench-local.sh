@@ -11,7 +11,7 @@ test -s "$work/jvm.log"
     -d "$work/classes" tools/script-parity/jvm/WireBench.java
 # Build optimized test before measuring; no build time included in CSV.
 cargo test --locked --release --manifest-path obj/Cargo.toml --lib \
-    vm::tests::wire_snapshots::benchmark_native_wire_passes -- --ignored --exact --nocapture \
+    native::vm::tests::wire_snapshots::benchmark_native_wire_passes -- --ignored --exact --nocapture \
     | tee "$work/rust-bench.log"
 grep '^native-spatial,' "$work/rust-bench.log" > "$work/rust-wire.csv"
 "$JAVA_HOME/bin/java" -Xms256m -Xmx512m -cp "$work/classes:$SLF4J_JAR" \

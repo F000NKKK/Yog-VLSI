@@ -1,7 +1,7 @@
 # Installed chip backend smoke
 
 The ordinary production selector is exercised in
-`board::chip_simulation::tests::installed_script_backend` over the real
+`native::board::chip_simulation::tests::installed_script_backend` over the real
 generated Java provider records, using the existing local resident
 runner. The user-facing default remains native.
 

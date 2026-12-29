@@ -9,7 +9,7 @@ mkdir "$work"
 mkdir -p "$work/generated/vlsi/parity" "$work/classes"
 yog check > "$work/yog-check.log" 2>&1
 VLSI_PISTON_TICK_FIXTURES="$work/native.bin" cargo test --locked --manifest-path obj/Cargo.toml \
-    --lib vm::tests::piston_tick_snapshots::export_native_piston_ticks -- --ignored --exact | tee "$work/native.log"
+    --lib native::vm::tests::piston_tick_snapshots::export_native_piston_ticks -- --ignored --exact | tee "$work/native.log"
 cargo run --locked --manifest-path tools/script-parity/Cargo.toml --example emit_component_tick -- "$work/generated/vlsi/parity"
 # The mutation may borrow the board at command entry, but must not allocate
 # a reference adapter for each changed cell inside ApplyMoves.

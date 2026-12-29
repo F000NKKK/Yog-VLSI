@@ -9,7 +9,7 @@ mkdir "$work"
 mkdir -p "$work/generated/vlsi/parity" "$work/classes"
 yog check > "$work/yog-check.log" 2>&1
 VLSI_NESTED_RECURSIVE="$work/native.bin" cargo test --locked --manifest-path obj/Cargo.toml \
-    --lib vm::tests::nested_recursive_snapshots::export_native_recursive_settle -- --ignored --exact | tee "$work/native.log"
+    --lib native::vm::tests::nested_recursive_snapshots::export_native_recursive_settle -- --ignored --exact | tee "$work/native.log"
 cargo run --locked --manifest-path tools/script-parity/Cargo.toml --example emit_component_tick -- \
     "$work/generated/vlsi/parity"
 "$JAVA_HOME/bin/javac" --release 17 -encoding UTF-8 -cp "$YOG_JAVA_API_JAR" \
@@ -20,9 +20,9 @@ cargo run --locked --manifest-path tools/script-parity/Cargo.toml --example emit
 "$JAVA_HOME/bin/java" -cp "$work/classes:$YOG_JAVA_API_JAR" vlsi.parity.FixedSettleContract | tee "$work/scalar-contract.log"
 VLSI_RESIDENT_JAVA="$JAVA_HOME/bin/java" VLSI_RESIDENT_CLASSPATH="$work/classes:$YOG_JAVA_API_JAR" \
     cargo test --locked --manifest-path obj/Cargo.toml --lib \
-    vm::tests::nested_recursive_snapshots::resident::fixed_nested_leases_restore_and_isolate \
+    native::vm::tests::nested_recursive_snapshots::resident::fixed_nested_leases_restore_and_isolate \
     -- --ignored --exact --nocapture 2>&1 | tee "$work/resident.log"
 VLSI_RESIDENT_JAVA="$JAVA_HOME/bin/java" VLSI_RESIDENT_CLASSPATH="$work/classes:$YOG_JAVA_API_JAR" \
     cargo test --locked --manifest-path obj/Cargo.toml --lib \
-    board::chip_simulation::tests::installed_nested_backend \
+    native::board::chip_simulation::tests::installed_nested_backend \
     -- --ignored --exact --nocapture 2>&1 | tee "$work/installed.log"
