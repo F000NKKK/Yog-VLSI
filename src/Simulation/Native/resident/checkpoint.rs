@@ -1,4 +1,4 @@
-use super::super::{BlockType, Cell, PortMode, RedstoneVM, max_stack};
+use super::super::{BlockType, Cell, MAX_POWER, PortMode, RedstoneVM, max_stack};
 
 fn cell_words(cell: &Cell) -> Option<[i32; 8]> {
     let code = i32::try_from(cell.block.code()).ok()?;
@@ -95,4 +95,15 @@ pub(super) fn output_ports(vm: &RedstoneVM) -> impl Iterator<Item = (u32, u8)> +
         let c = vm.get(index);
         c.is_output_port().then_some((index, c.power))
     })
+}
+
+/// The active grid is already maintained in strictly ascending u32 order.
+/// Pass the original signed wire words and initial levels without sorting.
+pub(super) fn resident_outputs(vm: &RedstoneVM) -> yog_script_native::YsResidentOutputs {
+    yog_script_native::YsResidentOutputs::new(
+        output_ports(vm)
+            .flat_map(|(index, level)| [index as i32, i32::from(level)])
+            .collect(),
+        MAX_POWER,
+    )
 }

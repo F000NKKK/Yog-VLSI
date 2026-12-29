@@ -17,6 +17,9 @@ mod nested_proof;
 #[path = "../../../Cables/Tests/port_input_tests.rs"]
 mod port_input_tests;
 #[cfg(test)]
+#[path = "../../Resident/Tests/resident_outputs_tests.rs"]
+mod resident_outputs_tests;
+#[cfg(test)]
 #[path = "../../Resident/Tests/simulation_batch_tests.rs"]
 mod simulation_batch_tests;
 pub(crate) mod transport;

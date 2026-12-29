@@ -1,13 +1,14 @@
-use std::collections::BTreeMap;
 use std::time::Instant;
 
 use super::super::{MAX_POWER, RedstoneVM};
 use super::batch_host;
-use super::checkpoint::{inventory_checkpoint, output_ports, pending_inputs};
+use super::checkpoint::{inventory_checkpoint, pending_inputs, resident_outputs};
 use super::nested_definition::NestedDefinition;
 use super::nested_proof::NestedProof;
 use super::transport::{InventoryOpenRequest, ResidentTransport, Session};
-use yog_script_native::{YsPendingInputs, YsResidentJournal, YsSimulationBatch as SimulationBatch};
+use yog_script_native::{
+    YsPendingInputs, YsResidentJournal, YsResidentOutputs, YsSimulationBatch as SimulationBatch,
+};
 
 enum ResidentMode {
     Inventory,
@@ -21,7 +22,7 @@ pub(crate) struct ResidentChip<T: ResidentTransport> {
     transport: T,
     lease: Option<Session>,
     input: YsPendingInputs,
-    outputs: BTreeMap<u32, u8>,
+    outputs: YsResidentOutputs,
     journal: YsResidentJournal,
     mode: ResidentMode,
 }
@@ -32,7 +33,7 @@ impl<T: ResidentTransport> ResidentChip<T> {
         let frame_words = checkpoint.as_ref().map_or(0, Vec::len);
         let lease = checkpoint.and_then(|frame| Self::open(&mut transport, frame));
         let input = pending_inputs(&native);
-        let outputs = output_ports(&native).collect();
+        let outputs = resident_outputs(&native);
         Self {
             native,
             transport,
@@ -65,7 +66,7 @@ impl<T: ResidentTransport> ResidentChip<T> {
             }
         };
         let input = pending_inputs(&native);
-        let outputs = output_ports(&native).collect();
+        let outputs = resident_outputs(&native);
         let mut chip = Self {
             native,
             transport,
@@ -121,10 +122,7 @@ impl<T: ResidentTransport> ResidentChip<T> {
         if !self.native.in_bounds(x as i32, y as i32, z as i32) {
             return 0;
         }
-        self.outputs
-            .get(&self.native.idx(x, y, z))
-            .copied()
-            .unwrap_or(0)
+        self.outputs.ys_Get(self.native.idx(x, y, z))
     }
 
     pub(crate) fn new_tick(&mut self) {
@@ -189,24 +187,6 @@ impl<T: ResidentTransport> ResidentChip<T> {
         done
     }
 
-    fn valid(&self, budget: u32, reply: &[i32]) -> bool {
-        let [steps, quiet, rows @ ..] = reply else {
-            return false;
-        };
-        let (rows, rest) = rows.as_chunks::<2>();
-        *steps >= 0
-            && *steps <= budget as i32
-            && (*quiet == 1 || (*quiet == 0 && *steps == budget as i32))
-            && rest.is_empty()
-            && rows.len() == self.outputs.len()
-            && rows
-                .iter()
-                .zip(self.outputs.keys())
-                .all(|(&[index, value], &expected)| {
-                    index == expected as i32 && (0..=i32::from(MAX_POWER)).contains(&value)
-                })
-    }
-
     fn advance(&mut self, updates: Vec<i32>, budget: u32) -> u32 {
         let new_tick = self.take_tick();
         let Some(lease) = &self.lease else {
@@ -227,13 +207,8 @@ impl<T: ResidentTransport> ResidentChip<T> {
                 (request.updates, reply)
             }
         };
-        if let Some(reply) = reply.filter(|reply| self.valid(budget, reply)) {
+        if let Some(reply) = reply.filter(|reply| self.outputs.ys_TryApply(budget, reply)) {
             let steps = reply[0] as u32;
-            for &[id, level] in reply[2..].as_chunks::<2>().0 {
-                if let Some(output) = self.outputs.get_mut(&(id as u32)) {
-                    *output = level as u8;
-                }
-            }
             self.journal.ys_Record(updates, budget, new_tick, reply);
             if self.journal.ys_Due() {
                 return self.reconcile().unwrap_or(steps);

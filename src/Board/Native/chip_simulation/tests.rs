@@ -250,6 +250,31 @@ fn lost_reply(shared: &Shared) {
     assert_native(sim, &native);
 }
 
+fn malformed_reply(shared: &Shared) {
+    let mut native = inventory_fixture(25);
+    let mut sim = select(native.clone(), BackendPreference::Script, shared.clone());
+    let (inputs, outputs) = ports(&native);
+    assert!(!outputs.is_empty());
+    for &pos in &inputs {
+        set(&mut sim, &mut native, pos, 15);
+    }
+    compare(&mut sim, &mut native, 2, deadline());
+    assert!(matches!(&sim, BoardChipSimulation::Resident(r) if r.live()));
+    let before = shared.0.borrow().calls[10];
+    shared.0.borrow_mut().corrupt_next_inventory_reply = true;
+    for &pos in &inputs {
+        set(&mut sim, &mut native, pos, 0);
+    }
+    // A real JVM reply with a bad last level must close the lease, replay
+    // confirmed frames, and execute this frame natively exactly once.
+    compare(&mut sim, &mut native, 8, deadline());
+    assert_eq!(shared.0.borrow().calls[10], before + 1);
+    assert!(matches!(&sim, BoardChipSimulation::Resident(r) if !r.live()));
+    compare(&mut sim, &mut native, 32, deadline());
+    assert_eq!(shared.0.borrow().calls[10], before + 1);
+    assert_native(sim, &native);
+}
+
 fn corrupted_checkpoint(shared: &Shared) {
     let mut native = inventory_fixture(26);
     let (inputs, outputs) = ports(&native);
@@ -316,6 +341,7 @@ fn installed_script_backend() {
     let shared = Shared(Rc::new(RefCell::new(Process::start())));
     mixed_cases(&shared);
     lost_reply(&shared);
+    malformed_reply(&shared);
     corrupted_checkpoint(&shared);
     lost_open(&shared);
     dirty_round_trip_and_reload(&shared);

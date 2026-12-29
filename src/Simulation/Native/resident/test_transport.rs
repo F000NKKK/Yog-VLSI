@@ -16,6 +16,7 @@ pub(crate) struct Process {
     pub discard_next: bool,
     pub corrupt_next_motion_snapshot: bool,
     pub corrupt_next_inventory_snapshot: bool,
+    pub corrupt_next_inventory_reply: bool,
     pub corrupt_next_nested_inspect: bool,
     pub calls: [usize; 16],
 }
@@ -39,6 +40,7 @@ impl Process {
             discard_next: false,
             corrupt_next_motion_snapshot: false,
             corrupt_next_inventory_snapshot: false,
+            corrupt_next_inventory_reply: false,
             corrupt_next_nested_inspect: false,
             calls: [0; 16],
         }
@@ -79,7 +81,13 @@ impl ResidentTransport for Process {
         self.call(9, request)
     }
     fn advance_inventory(&mut self, request: &AdvanceRequest) -> Option<Vec<i32>> {
-        self.call(10, request)
+        let mut reply: Vec<i32> = self.call(10, request)?;
+        if std::mem::take(&mut self.corrupt_next_inventory_reply) {
+            // Real remote call executed; corrupt the final level on the
+            // transport boundary, not the native authority.
+            *reply.last_mut()? = 16;
+        }
+        Some(reply)
     }
     fn snapshot_inventory(&mut self, request: &Request) -> Option<Vec<i32>> {
         let mut reply: Vec<i32> = self.call(11, request)?;

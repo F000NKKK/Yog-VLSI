@@ -1,0 +1,58 @@
+/// The resident projection owns sorted wire-id/level pairs. The VM supplies
+/// its existing unsigned-sorted port order once; subsequent replies borrow
+/// their wire storage and only replace levels after complete validation.
+public sealed class ResidentOutputs {
+    private i32[] _rows;
+    private readonly u8 _maxPower;
+
+    public ResidentOutputs(i32[] rows, u8 maxPower) {
+        _rows = move rows;
+        _maxPower = maxPower;
+    }
+
+    /// The sign-bit transform compares wire words in unsigned id order.
+    public readonly u8 Get(u32 index) {
+        let wire = (i32)index;
+        let signBit = -2147483647 - 1;
+        let key = wire ^ signBit;
+        let mut low = 0;
+        let length = _rows.Length;
+        let mut high = length / 2;
+        while (low < high) {
+            let middle = low + (high - low) / 2;
+            let candidate = _rows[middle * 2] ^ signBit;
+            if (candidate < key) {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
+        }
+        let at = low * 2;
+        return at + 1 < length && _rows[at] == wire ? (u8)_rows[at + 1] : 0u8;
+    }
+
+    public bool TryApply(u32 budget, in i32[] reply) {
+        if (!Valid(budget, in reply)) { return false; }
+        let length = _rows.Length;
+        for (let mut at = 1; at < length; at += 2) {
+            _rows[at] = reply[at + 2];
+        }
+        return true;
+    }
+
+    private readonly bool Valid(u32 budget, in i32[] reply) {
+        let length = _rows.Length;
+        if (reply.Length < 2 || reply.Length - 2 != length || length % 2 != 0) { return false; }
+        let steps = reply[0];
+        let quiet = reply[1];
+        let limit = (i32)budget;
+        if (steps < 0 || steps > limit || (quiet != 1 && (quiet != 0 || steps != limit))) {
+            return false;
+        }
+        for (let mut at = 0; at < length; at += 2) {
+            let level = reply[at + 3];
+            if (reply[at + 2] != _rows[at] || level < 0 || level > (i32)_maxPower) { return false; }
+        }
+        return true;
+    }
+}
