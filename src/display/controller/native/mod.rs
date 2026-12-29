@@ -255,9 +255,7 @@ pub fn tick() {
             if let Some(error) = yog_script_native::ys_TickDisplayBus(
                 cables::DIGITAL,
                 dim,
-                pos.x,
-                pos.y,
-                pos.z,
+                pos,
                 i32::from(d.channel),
                 i32::from(cables::BUS_CHANNELS),
                 i32::from(CHANNELS),

@@ -397,9 +397,7 @@ impl Board {
                 let level = yog_script_native::ys_ReadAnalogSide(
                     cables::ANALOG,
                     &alu.dimension,
-                    alu.x,
-                    alu.y,
-                    alu.z,
+                    BlockPos::new(alu.x, alu.y, alu.z),
                     side,
                     self.cables[i] == Some(cables::ANALOG),
                     cables::SIDE_CHANNEL,
@@ -424,9 +422,7 @@ impl Board {
                     yog_script_native::ys_ReadBusLevel(
                         cables::DIGITAL,
                         &alu.dimension,
-                        at.x,
-                        at.y,
-                        at.z,
+                        at,
                         channel,
                     ),
                 );
@@ -479,9 +475,7 @@ impl Board {
                 if let Some(error) = yog_script_native::ys_WriteAnalogSide(
                     cables::ANALOG,
                     &alu.dimension,
-                    alu.x,
-                    alu.y,
-                    alu.z,
+                    BlockPos::new(alu.x, alu.y, alu.z),
                     side,
                     self.cables[i] == Some(cables::ANALOG),
                     cables::SIDE_CHANNEL,
@@ -498,9 +492,7 @@ impl Board {
             if let Some(error) = yog_script_native::ys_WriteBusLevel(
                 cables::DIGITAL,
                 &alu.dimension,
-                at.x,
-                at.y,
-                at.z,
+                at,
                 channel,
                 level,
             ) {

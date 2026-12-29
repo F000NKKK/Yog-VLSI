@@ -8,7 +8,7 @@ mod NamedPortDiscovery {
             let atY = y + offset.Y;
             let atZ = z + offset.Z;
             if (RedstonePortService.CableIndex(dimension, atX, atY, atZ, analogBlock, digitalBlock) == 0) {
-                let network = CableNetworkService.NetworkId(capability, dimension, atX, atY, atZ);
+                let network = CableNetworkService.NetworkId(capability, dimension, new BlockPos(atX, atY, atZ));
                 if (network != null) { visit(network); }
             }
         }

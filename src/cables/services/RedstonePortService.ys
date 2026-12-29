@@ -83,7 +83,7 @@ mod RedstonePortService {
 
     public static void WriteOutput(string dimension, i32 x, i32 y, i32 z, bool output, string capability, u8 channel) {
         if (output) {
-            let level = BusReader.ReadBusLevel(capability, dimension, x, y, z, channel);
+            let level = CableNetworkService.ReadBusLevel(capability, dimension, new BlockPos(x, y, z), channel);
             new World(dimension).SetRedstoneOutput(new BlockPos(x, y, z), (i32)level);
         }
     }

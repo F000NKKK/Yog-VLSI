@@ -1,11 +1,44 @@
+/// Physical cable networks: discovery, channel I/O and adjacent analog faces.
 mod CableNetworkService {
     /// Missing provider, operation error and absent network are distinct from
     /// a present network ID, including zero and the full unsigned range.
-    public static u64? NetworkId(string capability, string dimension, i32 x, i32 y, i32 z) {
-        let reply = YogPipes.NetworkInfo(capability, new PipePos(dimension, x, y, z));
+    public static u64? NetworkId(string capability, string dimension, BlockPos position) {
+        let reply = YogPipes.NetworkInfo(capability, new PipePos(dimension, position.X, position.Y, position.Z));
         if (reply == null || reply.IsErr()) { return null; }
         let info = reply.Unwrap();
         if (info == null) { return null; }
         return info.Network;
+    }
+
+    public static u8 ReadBusLevel(string capability, string dimension, BlockPos position, u8 channel) {
+        let reply = YogPipes.Level(capability, new PipePos(dimension, position.X, position.Y, position.Z), channel);
+        if (reply == null) {
+            return 0;
+        }
+        return reply.UnwrapOr((u8)0);
+    }
+
+    public static string? WriteBusLevel(string capability, string dimension, BlockPos position, u8 channel, u8 level) {
+        let reply = YogPipes.Emit(capability, new PipePos(dimension, position.X, position.Y, position.Z), channel, RedstonePortService.SignalLevel(level));
+        if (reply == null) {
+            return "Yog Pipes isn't loaded";
+        }
+        return reply.ErrorOrNull();
+    }
+
+    public static u8 ReadAnalogSide(string capability, string dimension, BlockPos position, string side, bool analog, u8 channel) {
+        if (!analog) {
+            return 0;
+        }
+        let offset = new CableFaceOffset(RedstonePortService.SideIndex(side));
+        return ReadBusLevel(capability, dimension, new BlockPos(position.X + offset.X, position.Y + offset.Y, position.Z + offset.Z), channel);
+    }
+
+    public static string? WriteAnalogSide(string capability, string dimension, BlockPos position, string side, bool analog, u8 channel, u8 level) {
+        let offset = new CableFaceOffset(RedstonePortService.SideIndex(side));
+        if (!analog) {
+            return null;
+        }
+        return WriteBusLevel(capability, dimension, new BlockPos(position.X + offset.X, position.Y + offset.Y, position.Z + offset.Z), channel, level);
     }
 }

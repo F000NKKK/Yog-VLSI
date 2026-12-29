@@ -40,11 +40,11 @@ jobs:
       # It also uses the generated host-owned mod root (no authored lib.rs)
       # and shared integer math and native Vector3 for journal and lighting.
       # Dependency contracts are generated against this exact source SDK until
-      # an equivalent released Loader SDK is available.
+      # an equivalent released Loader SDK is available (native BlockPos values).
       - uses: actions/checkout@v7
         with:
           repository: F000NKKK/Yog-Mod-Loader
-          ref: 5981da74bfcc22432684726b0646e4e92c3e7628
+          ref: a9e494f159e9f8591af179bc3f153db949359cf6
           path: toolchain/Yog-Mod-Loader
       - name: Validate source layout and registration comparison
         run: |

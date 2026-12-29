@@ -69,9 +69,7 @@ fn compare(dimension: &str, position: BlockPos, stored: u16, old: bool) {
     let actual_error = yog_script_native::ys_TickDisplayBus(
         CAPABILITY,
         dimension,
-        position.x,
-        position.y,
-        position.z,
+        position,
         i32::from(stored),
         i32::from(CAPACITY),
         i32::from(WIDTH),

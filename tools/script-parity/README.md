@@ -743,7 +743,7 @@ checks exact call counts/order and disconnected or unavailable branches.
 
 ## Native digital bus read (local SDK candidate)
 
-The authored BusReader calls YogPipes.Level using the automatically
+The authored CableNetworkService.ReadBusLevel calls YogPipes.Level using the automatically
 generated PipePos from the resolved dependency. The duplicate authored wire
 record and import declarations are no longer required. Both board simulation and display call the
 actual generated native ReadBusLevel with the existing DIGITAL capability.
@@ -765,7 +765,7 @@ in-game validation with a compatible released Loader.
 
 ## Native digital bus write (local SDK candidate)
 
-`BusWriter.ys` calls the original `RedstonePortIo.SignalLevel` directly
+`CableNetworkService.WriteBusLevel` calls `RedstonePortService.SignalLevel` directly
 across selected stateless Yog Script files, preserving the public generated
 `ys_SignalLevel` symbol. Loader source c6f62f4 or later resolves this native
 cross-module call without a handwritten wrapper. The generated optional YogPipes.Emit import uses the original Rust Pipes API; a terminal ErrorOrNull return
@@ -788,8 +788,8 @@ displays the returned warning; original published Pipes export remains intact.
 The native pipe-import probe covers eligible, unrelated, lookalike block IDs and
 provider failure cases against the published Rust client.
 
-Board analog side reads and writes now use authored `AnalogSideIo.ys` with
-the existing `CableFaceOffset`, `BusReader` and `BusWriter`. The two former
+Board analog side reads and writes live in `CableNetworkService.ys`, using
+the existing `CableFaceOffset` and the same network read/write operations. The two former
 Rust side methods are removed. A missing or digital cached connection
 performs no provider call; the board still sees zero for unavailable analog
 input. Rust retains only the original warning boundary.

@@ -53,6 +53,9 @@ for name in script.get("files", {}):
     require(p.is_file() and p.is_relative_to(src), f"stale script target: {name}")
 require(not script.get("imports"), "VLSI must use automatic exports, not manual import snapshots")
 require(not (src / "cables/services/PipeExports.ys").exists(), "obsolete manually declared Pipes exports")
+for filename in ("BusReader.ys", "BusWriter.ys", "AnalogSideIo.ys"):
+    require(not (src / "cables/services" / filename).exists(),
+            f"fragmented cable network service: {filename}")
 require(not (src / "cables/models/PipePosition.ys").exists(), "obsolete duplicate Pipes wire record")
 require(not any('TryImport("yog-pipes:' in p.read_text() for p in src.rglob("*.ys")),
         "Pipes must use the generated dependency contract")

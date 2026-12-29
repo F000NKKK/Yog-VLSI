@@ -3,7 +3,7 @@ use yog_abi::{
     status, YogApi, YogBus, YogBytes, YogGfxApi, YogHandlerFn, YogReply, YogStatus, YogStr,
     ABI_VERSION,
 };
-use yog_api::{Message, Registry, Schema, Service};
+use yog_api::{BlockPos, Message, Registry, Schema, Service};
 use yog_pipes::PipePos;
 use yog_script_native::{
     ys_ReadAnalogSide, ys_ReadBusLevel, ys_RefreshCable, ys_RemoveEditorBlock, ys_WriteAnalogSide,
@@ -180,9 +180,7 @@ fn main() {
         ys_ReadBusLevel(
             "yog-vlsi:digital",
             "test:missing",
-            -30_000_000,
-            -64,
-            30_000_000,
+            BlockPos::new(-30_000_000, -64, 30_000_000),
             255
         ),
         0
@@ -191,9 +189,7 @@ fn main() {
         ys_WriteBusLevel(
             "yog-vlsi:digital",
             "test:missing",
-            -30_000_000,
-            -64,
-            30_000_000,
+            BlockPos::new(-30_000_000, -64, 30_000_000),
             255,
             255
         )
@@ -227,9 +223,7 @@ fn main() {
             let new = ys_ReadBusLevel(
                 "yog-vlsi:digital",
                 dim,
-                -30_000_000,
-                -64,
-                30_000_000,
+                BlockPos::new(-30_000_000, -64, 30_000_000),
                 channel,
             );
             assert_eq!(new, old, "{dim}:{channel}");
@@ -273,9 +267,7 @@ fn main() {
                 let actual = ys_WriteBusLevel(
                     "yog-vlsi:digital",
                     dim,
-                    -30_000_000,
-                    -64,
-                    30_000_000,
+                    BlockPos::new(-30_000_000, -64, 30_000_000),
                     channel,
                     level,
                 );
@@ -458,9 +450,7 @@ fn main() {
                 let actual = ys_ReadAnalogSide(
                     "yog-vlsi:analog",
                     dim,
-                    -30_000_000,
-                    -64,
-                    30_000_000,
+                    BlockPos::new(-30_000_000, -64, 30_000_000),
                     side,
                     active,
                     0,
@@ -498,9 +488,7 @@ fn main() {
                     let actual = ys_WriteAnalogSide(
                         "yog-vlsi:analog",
                         dim,
-                        -30_000_000,
-                        -64,
-                        30_000_000,
+                        BlockPos::new(-30_000_000, -64, 30_000_000),
                         side,
                         active,
                         0,

@@ -160,7 +160,7 @@ pub fn side_port_name(
 ) -> Option<String> {
     let at = beside((alu.x, alu.y, alu.z), side);
     (cable_at(&alu.dimension, at)? == ANALOG).then_some(())?;
-    let network = yog_script_native::ys_NetworkId(ANALOG, &alu.dimension, at.x, at.y, at.z)?;
+    let network = yog_script_native::ys_NetworkId(ANALOG, &alu.dimension, at)?;
     names.get(&(alu.dimension.clone(), network)).cloned()
 }
 

@@ -43,6 +43,7 @@ yog-script-native = {{ path = {quoted(native)} }}
 
 [patch.crates-io]
 yog-api = {{ path = {quoted(crates / "yog-api")} }}
+yog-di = {{ path = {quoted(crates / "yog-di")} }}
 """, encoding="utf-8")
 shutil.copyfile(args.sdk.resolve() / "rust" / "Cargo.lock", work / "Cargo.lock")
 profiles = ("debug", "release") if args.profile == "both" else (args.profile,)
