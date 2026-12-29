@@ -2,9 +2,14 @@ import vlsi.parity.GraphWireIndexScript.GraphWireIndex;
 
 public final class GraphWireIndexProbe {
     private static int verify(GraphWireIndex model, int[] slots) {
-        model.Rebuild(slots);
+        return verify(model, slots, 256);
+    }
+
+    private static int verify(GraphWireIndex model, int[] slots, int groupCount) {
+        if (groupCount == 256) model.Rebuild(slots);
+        else model.RebuildGroups(slots, groupCount);
         int offset = 0;
-        for (int slot = 0; slot < 256; slot++) {
+        for (int slot = 0; slot < groupCount; slot++) {
             if (model.Start(slot) != offset) throw new AssertionError("start " + slot);
             for (int rank = 0; rank < slots.length; rank++) {
                 if (slots[rank] == slot && model.get_Item(offset++) != rank)
@@ -33,6 +38,20 @@ public final class GraphWireIndexProbe {
         ranks += verify(model, new int[]{255, -1, 0, 255, 256, -2, 0});
         ranks += verify(model, new int[]{-1, 17, -1});
         ranks += verify(model, new int[0]);
-        System.out.println("PASS: " + (cases + 3) + " indexes, " + ranks + " ordered ranks, " + ((cases+3)*512) + " range boundaries");
+        cases += 3;
+        int boundaries = cases * 512;
+        for (int pass = 0; pass < 64; pass++) {
+            for (int groups : new int[]{1024, 0, 7, 7, 1, 256}) {
+                int[] slots = new int[pass * 5];
+                for (int rank = 0; rank < slots.length; rank++) {
+                    random = random * 1664525 + 1013904223;
+                    slots[rank] = Integer.remainderUnsigned(random, groups + 4) - 2;
+                }
+                ranks += verify(model, slots, groups);
+                cases++;
+                boundaries += groups * 2;
+            }
+        }
+        System.out.println("PASS: " + cases + " indexes, " + ranks + " ordered ranks, " + boundaries + " range boundaries");
     }
 }

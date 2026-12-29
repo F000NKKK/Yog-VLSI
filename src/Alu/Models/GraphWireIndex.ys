@@ -32,9 +32,7 @@ public sealed class GraphWireIndex {
     }
 
     private void Count(in i32[] slots) {
-        for (let mut slot = 0; slot < _ends.Length; slot += 1) {
-            _ends[slot] = 0;
-        }
+        Array.Clear(ref _ends);
         foreach (let slot in slots) {
             if (slot >= 0 && slot < _ends.Length - 1) {
                 _ends[slot + 1] += 1;

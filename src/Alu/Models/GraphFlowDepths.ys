@@ -22,9 +22,7 @@ public sealed class GraphFlowDepths {
 
     private void Reset(in i32[] slots) {
         _maximum = 0;
-        for (let mut slot = 0; slot < _depths.Length; slot += 1) {
-            _depths[slot] = 0;
-        }
+        Array.Clear(ref _depths);
         foreach (let slot in slots) {
             _depths[slot] = 1;
         }

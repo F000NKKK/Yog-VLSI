@@ -14,10 +14,7 @@ public sealed class WireScratch {
     // All topology and source validation happens before this mutation.
     public void Propagate(in i32[] sources, in WireTopology topology) {
         let count = sources.Length;
-        let bucketCount = _head.Length;
-        for (let mut level = 0; level < bucketCount; level += 1) {
-            _head[level] = -1;
-        }
+        Array.Fill(ref _head, -1);
         for (let mut index = 0; index < count; index += 1) {
             let level = sources[index];
             _power[index] = level;
@@ -69,7 +66,7 @@ public sealed class WireScratch {
     public readonly i32 Level(i32 index) => _power[index];
     public readonly i32[] Snapshot() {
         let mut result = new i32[_power.Length];
-        for (let mut i = 0; i < result.Length; i += 1) { result[i] = _power[i]; }
+        Array.Copy(in _power, ref result, result.Length);
         return result;
     }
 }
