@@ -26,7 +26,7 @@ public final class GraphicsColorParity {
         float[] special = {0.0f, -0.0f, 1.0f, -1.0f, Float.POSITIVE_INFINITY,
                 Float.NEGATIVE_INFINITY, Float.NaN, Float.MAX_VALUE, -Float.MAX_VALUE};
         for (int color = 0; color <= 255; color++) {
-            var decoded = DisplayColorCodecScript.DisplayColorCodec.Decode(color);
+            var decoded = DecodedRgb332Script.DecodedRgb332.Decode(color);
             for (float light : special) {
                 compare(decoded, color, light);
                 comparisons++;

@@ -17,7 +17,7 @@
 
 use yog_api::Schema;
 use yog_script_native::{
-    YsDisplayColorCodec, YsMeshBufferCursor, YsPerspectiveProjection, YsProjectedVertex,
+    YsDecodedRgb332, YsMeshBufferCursor, YsPerspectiveProjection, YsProjectedVertex,
     YsRasterTriangle, YsRgbaPixel, YsScreenVertex, YsViewTransform,
 };
 
@@ -300,7 +300,7 @@ fn rgba_bytes(pixel: YsRgbaPixel) -> [u8; 4] {
 }
 
 fn rgba(c: u8, light: f32) -> [u8; 4] {
-    rgba_bytes(YsDisplayColorCodec::ys_Decode(c).ys_Shade(light))
+    rgba_bytes(YsDecodedRgb332::ys_Decode(c).ys_Shade(light))
 }
 
 /// A screen being drawn: colors and depths.
@@ -473,7 +473,7 @@ impl Raster {
     /// A draw's triangles that face the eye, lit by how they face the light.
     fn faces(&mut self, d: &Draw, vertices: &[YsProjectedVertex]) {
         let lighting = yog_script_native::YsFaceLighting::new();
-        let color = YsDisplayColorCodec::ys_Decode(d.color);
+        let color = YsDecodedRgb332::ys_Decode(d.color);
         let at = |i: u16| vertices.get(i as usize).copied();
         for &[i, j, k] in d.indices.as_chunks::<3>().0 {
             let (Some(a), Some(b), Some(c)) = (at(i), at(j), at(k)) else {

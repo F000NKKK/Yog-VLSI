@@ -1,5 +1,10 @@
+using Yog.Graphics;
+
 // Unquantized binary32 channels, reusable across all faces of a draw.
 public record DecodedRgb332(f32 Red, f32 Green, f32 Blue) {
+    public static DecodedRgb332 Decode(u8 packed) => new DecodedRgb332(
+        Rgb332.Red(packed), Rgb332.Green(packed), Rgb332.Blue(packed));
+
     public readonly RgbaPixel Shade(f32 light) => new RgbaPixel(
         Red * light, Green * light, Blue * light, 255.0f32);
 }

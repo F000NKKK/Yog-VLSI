@@ -1,4 +1,4 @@
-use super::{YsDisplayColorCodec, rgba, rgba_bytes};
+use super::{YsDecodedRgb332, rgba, rgba_bytes};
 use std::hint::black_box;
 
 fn original(color: u8, light: f32) -> [u8; 4] {
@@ -15,7 +15,7 @@ fn original(color: u8, light: f32) -> [u8; 4] {
 fn decoded_colors_preserve_every_channel_and_nonfinite_shades() {
     let mut random = 0x9E3779B9u32;
     for color in 0..=u8::MAX {
-        let decoded = YsDisplayColorCodec::ys_Decode(color);
+        let decoded = YsDecodedRgb332::ys_Decode(color);
         for light in [
             0.0,
             -0.0,
@@ -61,7 +61,7 @@ fn compare_draw_colors() {
             let mut checksum = 0u64;
             for draw in 0..repeat {
                 let color = black_box(draw as u8);
-                let decoded = YsDisplayColorCodec::ys_Decode(color);
+                let decoded = YsDecodedRgb332::ys_Decode(color);
                 for &light in black_box(&shades[..count]) {
                     let bytes = if before {
                         original(color, light)
