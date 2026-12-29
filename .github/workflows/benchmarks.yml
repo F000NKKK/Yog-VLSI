@@ -39,11 +39,12 @@ jobs:
       # checked immutable fingerprint record from synchronous callbacks.
       # It also uses the generated host-owned mod root (no authored lib.rs)
       # and shared integer math and native Vector3 for journal and lighting.
-      # Use the exact source SDK until an equivalent Loader SDK is released.
+      # Dependency contracts are generated against this exact source SDK until
+      # an equivalent released Loader SDK is available.
       - uses: actions/checkout@v7
         with:
           repository: F000NKKK/Yog-Mod-Loader
-          ref: 1251d2e3cdac641c6baf3c4ffaf44f8698048c2e
+          ref: 5981da74bfcc22432684726b0646e4e92c3e7628
           path: toolchain/Yog-Mod-Loader
       - name: Validate source layout and registration comparison
         run: |

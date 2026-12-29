@@ -73,12 +73,12 @@ mod RedstonePortService {
     /// The provider owns its signal semantics; do not apply the ALU clamp.
     public static void UpdateInput(string dimension, i32 x, i32 y, i32 z, bool output, string capability, u8 channel) {
         let power = ReadInput(dimension, x, y, z, output);
-        PipeExports.Emit(capability, new PipePosition(dimension, x, y, z), channel, power);
+        YogPipes.Emit(capability, new PipePos(dimension, x, y, z), channel, power);
     }
 
     /// Release the old channel when the port configuration changes.
     public static void ClearChannel(string dimension, i32 x, i32 y, i32 z, string capability, u8 channel) {
-        PipeExports.Emit(capability, new PipePosition(dimension, x, y, z), channel, (u8)0);
+        YogPipes.Emit(capability, new PipePos(dimension, x, y, z), channel, (u8)0);
     }
 
     public static void WriteOutput(string dimension, i32 x, i32 y, i32 z, bool output, string capability, u8 channel) {

@@ -743,8 +743,9 @@ checks exact call counts/order and disconnected or unavailable branches.
 
 ## Native digital bus read (local SDK candidate)
 
-The authored PipePosition, PipeExports and BusReader units replace the old
-Rust digital bus read wrappers. Both board simulation and display call the
+The authored BusReader calls YogPipes.Level using the automatically
+generated PipePos from the resolved dependency. The duplicate authored wire
+record and import declarations are no longer required. Both board simulation and display call the
 actual generated native ReadBusLevel with the existing DIGITAL capability.
 The optional import keeps unavailable or failed providers distinct from a
 business Result.Err until the caller applies the original zero fallback.
@@ -767,8 +768,7 @@ in-game validation with a compatible released Loader.
 `BusWriter.ys` calls the original `RedstonePortIo.SignalLevel` directly
 across selected stateless Yog Script files, preserving the public generated
 `ys_SignalLevel` symbol. Loader source c6f62f4 or later resolves this native
-cross-module call without a handwritten wrapper. The optional PipeExports
-Emit import uses the original Rust Pipes API; a terminal ErrorOrNull return
+cross-module call without a handwritten wrapper. The generated optional YogPipes.Emit import uses the original Rust Pipes API; a terminal ErrorOrNull return
 moves the owned native error rather than copying it. The original missing
 provider text and caller's native warning are preserved. Both legacy Rust
 bus-drive wrappers are removed; the board still computes the same adjacent
