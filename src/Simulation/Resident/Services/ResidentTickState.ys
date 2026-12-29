@@ -1,0 +1,23 @@
+/// Inventory leases have no pending tick; nested leases coalesce repeated
+/// tick notifications into the next advance. Taking it consumes it once.
+public sealed class ResidentTickState {
+    private readonly bool _nested;
+    private bool _pending = false;
+
+    public ResidentTickState(bool nested) {
+        _nested = nested;
+    }
+
+    public bool Nested => _nested;
+    public bool Pending => _pending;
+
+    public void Request() {
+        if (_nested) { _pending = true; }
+    }
+
+    public bool Take() {
+        let pending = _pending;
+        _pending = false;
+        return pending;
+    }
+}

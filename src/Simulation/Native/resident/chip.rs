@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::time::Instant;
 
 use super::super::{MAX_POWER, RedstoneVM};
@@ -7,13 +8,9 @@ use super::nested_definition::NestedDefinition;
 use super::nested_proof::NestedProof;
 use super::transport::{InventoryOpenRequest, ResidentTransport, Session};
 use yog_script_native::{
-    YsPendingInputs, YsResidentJournal, YsResidentOutputs, YsSimulationBatch as SimulationBatch,
+    YsPendingInputs, YsResidentJournal, YsResidentOutputs, YsResidentStepSchedule,
+    YsResidentTickState, YsSimulationBatch as SimulationBatch,
 };
-
-enum ResidentMode {
-    Inventory,
-    Nested { new_tick: bool },
-}
 
 /// A root installed chip: resident outputs, full native recovery anchor and
 /// a bounded journal. Never Clone: duplicating a remote lease is not ownership.
@@ -24,7 +21,7 @@ pub(crate) struct ResidentChip<T: ResidentTransport> {
     input: YsPendingInputs,
     outputs: YsResidentOutputs,
     journal: YsResidentJournal,
-    mode: ResidentMode,
+    tick: YsResidentTickState,
 }
 
 impl<T: ResidentTransport> ResidentChip<T> {
@@ -41,7 +38,7 @@ impl<T: ResidentTransport> ResidentChip<T> {
             input,
             outputs,
             journal: YsResidentJournal::new(frame_words as u64, tier_steps),
-            mode: ResidentMode::Inventory,
+            tick: YsResidentTickState::new(false),
         }
     }
 
@@ -74,7 +71,7 @@ impl<T: ResidentTransport> ResidentChip<T> {
             input,
             outputs,
             journal: YsResidentJournal::new(frame_words as u64, tier_steps),
-            mode: ResidentMode::Nested { new_tick: false },
+            tick: YsResidentTickState::new(true),
         };
         // Prove the freshly opened lease before exposing resident outputs.
         chip.reconcile();
@@ -128,20 +125,9 @@ impl<T: ResidentTransport> ResidentChip<T> {
     pub(crate) fn new_tick(&mut self) {
         if self.lease.is_none() {
             self.native.new_tick();
-        } else if let ResidentMode::Nested { new_tick, .. } = &mut self.mode {
-            *new_tick = true;
+        } else {
+            self.tick.ys_Request();
         }
-    }
-
-    fn take_tick(&mut self) -> bool {
-        match &mut self.mode {
-            ResidentMode::Inventory => false,
-            ResidentMode::Nested { new_tick, .. } => std::mem::take(new_tick),
-        }
-    }
-
-    fn has_pending_tick(&self) -> bool {
-        matches!(self.mode, ResidentMode::Nested { new_tick: true, .. })
     }
 
     fn drain_inputs(&mut self) -> (Vec<i32>, Vec<i32>) {
@@ -156,56 +142,46 @@ impl<T: ResidentTransport> ResidentChip<T> {
 
     pub(crate) fn settle_until(&mut self, budget: u32, deadline: Instant) -> u32 {
         if self.lease.is_none() {
-            if self.take_tick() {
+            if self.tick.ys_Take() {
                 self.native.new_tick();
             }
             return self.native.settle_until(budget, deadline);
         }
-        let (transient, final_values) = self.drain_inputs();
-        if !transient.is_empty() {
-            self.advance(transient, 0);
-        }
-        if budget == 0 {
-            if !final_values.is_empty() || self.has_pending_tick() {
-                self.advance(final_values, 0);
-            }
-            return 0;
-        }
-        // Match native settle_until: the first chunk runs, then the deadline
-        // is observed between chunks. An individual synchronous JNI call
-        // cannot be preempted; this experimental route is not default.
-        let mut done = 0;
-        let mut updates = final_values;
-        while done < budget {
-            let chunk = (budget - done).min(32);
-            let steps = self.advance(std::mem::take(&mut updates), chunk);
-            done += steps;
-            if steps < chunk || Instant::now() >= deadline {
-                break;
-            }
-        }
-        done
+        let (transient, mut final_values) = self.drain_inputs();
+        let mut first = (!transient.is_empty()).then_some(transient);
+        let schedule =
+            YsResidentStepSchedule::new(budget, first.is_some(), !final_values.is_empty());
+        // The schedule controls ordering. The host moves the first pending
+        // frame into its real transport, then the final frame exactly once.
+        let chip = RefCell::new(self);
+        schedule.ys_Run(
+            |chunk| {
+                let updates = first
+                    .take()
+                    .unwrap_or_else(|| std::mem::take(&mut final_values));
+                chip.borrow_mut().advance(updates, chunk as u32) as i32
+            },
+            || chip.borrow().tick.ys_Pending(),
+            || Instant::now() >= deadline,
+        ) as u32
     }
 
     fn advance(&mut self, updates: Vec<i32>, budget: u32) -> u32 {
-        let new_tick = self.take_tick();
+        let new_tick = self.tick.ys_Take();
         let Some(lease) = &self.lease else {
             return batch_host::apply(
                 &SimulationBatch::new(updates, budget, new_tick),
                 &mut self.native,
             )[0] as u32;
         };
-        let (updates, reply) = match &self.mode {
-            ResidentMode::Inventory => {
-                let request = lease.advance(updates, budget as i32);
-                let reply = self.transport.advance_inventory(&request);
-                (request.updates, reply)
-            }
-            ResidentMode::Nested { .. } => {
-                let request = lease.advance_nested(updates, budget as i32, new_tick);
-                let reply = self.transport.advance_nested(&request);
-                (request.updates, reply)
-            }
+        let (updates, reply) = if self.tick.ys_Nested() {
+            let request = lease.advance_nested(updates, budget as i32, new_tick);
+            let reply = self.transport.advance_nested(&request);
+            (request.updates, reply)
+        } else {
+            let request = lease.advance(updates, budget as i32);
+            let reply = self.transport.advance_inventory(&request);
+            (request.updates, reply)
         };
         if let Some(reply) = reply.filter(|reply| self.outputs.ys_TryApply(budget, reply)) {
             let steps = reply[0] as u32;
@@ -226,22 +202,24 @@ impl<T: ResidentTransport> ResidentChip<T> {
 
     fn reconcile(&mut self) -> Option<u32> {
         let lease = self.lease.as_ref()?;
-        let remote = match &self.mode {
-            ResidentMode::Inventory => self.transport.snapshot_inventory(&lease.request()),
-            ResidentMode::Nested { .. } => self.transport.inspect_nested(&lease.request()),
+        let remote = if self.tick.ys_Nested() {
+            self.transport.inspect_nested(&lease.request())
+        } else {
+            self.transport.snapshot_inventory(&lease.request())
         };
         let replay = batch_host::replay(&mut self.journal, &mut self.native);
-        let verified_size = match &self.mode {
-            ResidentMode::Inventory => inventory_checkpoint(&self.native)
-                .filter(|expected| remote.as_ref() == Some(expected))
-                .map(|expected| expected.len()),
-            ResidentMode::Nested { .. } => remote
+        let verified_size = if self.tick.ys_Nested() {
+            remote
                 .as_ref()
                 .filter(|proof_frame| {
                     NestedProof::capture(&self.native)
                         .is_some_and(|proof| proof.matches(proof_frame))
                 })
-                .map(Vec::len),
+                .map(Vec::len)
+        } else {
+            inventory_checkpoint(&self.native)
+                .filter(|expected| remote.as_ref() == Some(expected))
+                .map(|expected| expected.len())
         };
         match verified_size {
             Some(words) if replay.ys_Matched() => self.journal.ys_ResetLimit(words as u64),
@@ -280,7 +258,7 @@ impl<T: ResidentTransport> ResidentChip<T> {
         // ever reading projected fields back into the authoritative VM.
         let (transient, final_values) = self.drain_inputs();
         self.recover();
-        let new_tick = self.take_tick();
+        let new_tick = self.tick.ys_Take();
         batch_host::apply(
             &SimulationBatch::new(transient, 0, new_tick),
             &mut self.native,
