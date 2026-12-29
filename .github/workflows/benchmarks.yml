@@ -37,12 +37,13 @@ jobs:
       # The project imports typed Rust contracts, owns nullable class slots
       # uses an owned history exchange during recovery, and returns a
       # checked immutable fingerprint record from synchronous callbacks.
-      # It also uses the generated host-owned mod root (no authored lib.rs).
+      # It also uses the generated host-owned mod root (no authored lib.rs)
+      # and shared saturating integer math for resident journal accounting.
       # Use the exact source SDK until an equivalent Loader SDK is released.
       - uses: actions/checkout@v7
         with:
           repository: F000NKKK/Yog-Mod-Loader
-          ref: a3279065f51e2a0ebfb7b69b615ef9615c26ce67
+          ref: 541fe73935ef18cfd2f43f81ffb29cd0026e76d0
           path: toolchain/Yog-Mod-Loader
       - name: Validate source layout and registration comparison
         run: |

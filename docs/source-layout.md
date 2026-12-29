@@ -47,8 +47,9 @@
 типизированных Rust-экспортов из `[dependencies.exports]`, nullable scalar returns
 собственными слотами `Cell?[]`, явными преобразованиями unsigned → signed
 передачей истории через `Memory.Replace` и возвратом точных неизменяемых
-record из нативных callback.
-Исходный Loader: `a3279065f51e2a0ebfb7b69b615ef9615c26ce67`.
+record из нативных callback, а также общей целочисленной арифметикой
+`System.Math.SaturatingAdd`.
+Исходный Loader: `541fe73935ef18cfd2f43f81ffb29cd0026e76d0`.
 Выпущенный beta.16 содержит автоматические импорты, но не умеет
 генерировать управляемый смешанный корень. Для этой редакции нужен
 указанный source SDK; его typed Script callback передаётся в

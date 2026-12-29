@@ -2,33 +2,26 @@
 /// limit. Clearing follows successful replay of the authoritative VM.
 public sealed class JournalBudget {
     private u64 _words = 0;
-    private u64 _steps = 0;
+    private u32 _steps = 0;
     private u64 _wordLimit = 0;
-    private u64 _stepLimit = 0;
+    private u32 _stepLimit = 0;
 
     public JournalBudget(u64 frameWords, u32 tierSteps) {
         _wordLimit = frameWords;
-        _stepLimit = (u64)(tierSteps < 32u32 ? 32u32 : tierSteps);
+        _stepLimit = tierSteps < 32u32 ? 32u32 : tierSteps;
     }
 
     public u64 Words => _words;
-    public u64 Steps => _steps;
+    public u64 Steps => (u64)_steps;
     public bool Due => _words >= _wordLimit || _steps >= _stepLimit;
 
     /// Count all the input/reply words, the budget and an optional tick word.
     /// The word count saturates at u64, the original step count at u32.
     public void Record(i32 updateWords, u64 replyWords, u32 budget, bool newTick) {
-        AddWords((u64)updateWords);
-        AddWords(replyWords);
-        AddWords(newTick ? 2u64 : 1u64);
-        let sum = _steps + (u64)budget;
-        let maximum = 4294967295u64;
-        _steps = sum > maximum ? maximum : sum;
-    }
-
-    private void AddWords(u64 count) {
-        let maximum = 18446744073709551615u64;
-        _words = count > maximum - _words ? maximum : _words + count;
+        _words = Math.SaturatingAdd(_words, (u64)updateWords);
+        _words = Math.SaturatingAdd(_words, replyWords);
+        _words = Math.SaturatingAdd(_words, newTick ? 2u64 : 1u64);
+        _steps = Math.SaturatingAdd(_steps, budget);
     }
 
     public void ResetLimit(u64 frameWords) {
@@ -37,6 +30,6 @@ public sealed class JournalBudget {
 
     public void Clear() {
         _words = 0u64;
-        _steps = 0u64;
+        _steps = 0u32;
     }
 }
