@@ -1,0 +1,23 @@
+/// One native nested-board evaluation. The host owns the physical slots,
+/// reusable publication buffer and cache storage; this service owns when
+/// each phase runs and when a settled board may reuse its output.
+public sealed class NestedAluRun {
+    public readonly void Run(bool stable, bool primed, Func<bool> sameFacesAndBuses,
+        Func<bool> sameReadChannels, Action primeOutputs, Action markPrimed,
+        Action sampleInputs, Action stepAndPublish, Action driveBuses,
+        Func<bool> anyPending, Action<bool> commit) {
+        if (stable && sameFacesAndBuses() && sameReadChannels()) {
+            return;
+        }
+        if (!primed) {
+            primeOutputs();
+            markPrimed();
+        }
+        sampleInputs();
+        // Sibling outputs must not become visible until all children
+        // have made their decisions from the frozen input slots.
+        stepAndPublish();
+        driveBuses();
+        commit(!anyPending());
+    }
+}

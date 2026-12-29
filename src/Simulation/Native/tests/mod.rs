@@ -391,3 +391,6 @@ mod nested_run_host_tests;
 
 #[path = "../../Tests/nested_child_policy_host_tests.rs"]
 mod nested_child_policy_host_tests;
+
+#[path = "../../Tests/nested_alu_run_host_tests.rs"]
+mod nested_alu_run_host_tests;

@@ -6,7 +6,7 @@ use super::{CellMap, FACES, FastMap, FastSet, PortMode, RedstoneVM};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use yog_api::Schema;
-use yog_script_native::YsNestedChildStepPolicy;
+use yog_script_native::{YsNestedAluRun, YsNestedChildStepPolicy};
 
 /// A pin of a nested ALU's board: a side as a source (`In`) or a sink
 /// (`Out`), by its index in N S E W U D, a chip's port by its slot and
@@ -193,24 +193,48 @@ impl NestedAlu {
     /// One run: the faces' power and buses in, the chips settle, the
     /// faces' levels out (and what it drives onto the buses, in `drives`).
     pub(super) fn run(&mut self, inputs: [u8; FACES], buses: [bool; FACES]) -> [u8; FACES] {
-        if self.stable && self.last == Some((inputs, buses)) && self.last_reads == self.read_now {
-            return self.out;
-        }
-        if !self.primed {
-            for (c, outs) in self.chips.iter().zip(&self.board.chip_outs) {
-                for (k, &i) in outs.iter().enumerate() {
-                    self.levels[i] = c.sim.output_at(k);
-                }
+        let stable = self.stable;
+        let primed = self.primed;
+        let host = RefCell::new(self);
+        YsNestedAluRun::new().ys_Run(
+            stable,
+            primed,
+            || host.borrow().last == Some((inputs, buses)),
+            || {
+                let board = host.borrow();
+                board.last_reads == board.read_now
+            },
+            || host.borrow_mut().prime_outputs(),
+            || host.borrow_mut().primed = true,
+            || host.borrow_mut().sample_inputs(inputs),
+            || host.borrow_mut().step_and_publish(),
+            || host.borrow_mut().drive_buses(buses),
+            || host.borrow().pending.iter().any(|&p| p),
+            |settled| host.borrow_mut().commit_run(inputs, buses, settled),
+        );
+        host.into_inner().out
+    }
+
+    /// Initialize output slots without flagging their readers; all child
+    /// inputs are already pending before the initial run.
+    fn prime_outputs(&mut self) {
+        for (c, outs) in self.chips.iter().zip(&self.board.chip_outs) {
+            for (k, &i) in outs.iter().enumerate() {
+                self.levels[i] = c.sim.output_at(k);
             }
-            self.primed = true;
         }
+    }
+
+    fn sample_inputs(&mut self, inputs: [u8; FACES]) {
         for (f, &l) in inputs.iter().enumerate() {
             self.set_level(f, l);
         }
         for k in 0..self.read_now.len() {
             self.set_level(FACES + k, self.read_now[k]);
         }
-        // What the chips that stepped put out now.
+    }
+
+    fn step_and_publish(&mut self) {
         let stepped = self.step_chips();
         for &ci in &stepped {
             for k in 0..self.board.chip_outs[ci].len() {
@@ -219,13 +243,13 @@ impl NestedAlu {
             }
         }
         self.recycle_steps(stepped);
-        self.drive_buses(buses);
-        // Settled: no chip left to look at.
-        self.stable = !self.pending.iter().any(|&p| p);
+    }
+
+    fn commit_run(&mut self, inputs: [u8; FACES], buses: [bool; FACES], settled: bool) {
+        self.stable = settled;
         self.out = std::array::from_fn(|f| level_of(&self.levels, self.board.faces_out[f]));
         self.last = Some((inputs, buses));
         self.last_reads.clone_from(&self.read_now);
-        self.out
     }
 
     /// A slot's new level: the chips reading it look again.

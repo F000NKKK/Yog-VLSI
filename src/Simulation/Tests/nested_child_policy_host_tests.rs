@@ -138,7 +138,7 @@ fn child_policy_preserves_failure_order_and_early_pending_clear() {
 /// A real quiet leaf with a nonempty input sample. Repeating the same inputs
 /// causes ChipSim's actual stepped backend to return zero, isolating the
 /// child-loop publication list and settled-sample ownership costs.
-fn warmed_leaf() -> NestedAlu {
+pub(super) fn warmed_leaf() -> NestedAlu {
     use crate::compile::ChipSim;
     use crate::vm::{BlockType, FACES, NestedChip, NestedPin, NestedPort, PortMode, RedstoneVM};
 
