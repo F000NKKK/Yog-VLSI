@@ -1,0 +1,53 @@
+/// Ordered publication of nested-board slots. The native host provides
+/// physical topology and storage; this service owns traversal and invalidation.
+public sealed class NestedSlotPropagation {
+    public readonly void Prime(i64 children, i64 outputGroups,
+        Func<i64, i64> outputCount, Func<i64, i64, i64> slotAt,
+        Func<i64, i64, u8> outputAt, Action<i64, u8> write) {
+        for (let mut child = 0i64; child < children && child < outputGroups; child += 1i64) {
+            let count = outputCount(child);
+            for (let mut output = 0i64; output < count; output += 1i64) {
+                let slot = slotAt(child, output);
+                write(slot, outputAt(child, output));
+            }
+        }
+    }
+
+    public readonly void Sample(i64 faces, i64 channels,
+        Func<i64, u8> faceAt, Func<i64, u8> channelAt,
+        Action<i64, u8> setLevel) {
+        for (let mut face = 0i64; face < faces; face += 1i64) {
+            setLevel(face, faceAt(face));
+        }
+        for (let mut channel = 0i64; channel < channels; channel += 1i64) {
+            setLevel(faces + channel, channelAt(channel));
+        }
+    }
+
+    /// The caller has completed all child decisions before publishing.
+    public readonly void Publish(i64 stepped, Func<i64, i64> childAt,
+        Func<i64, i64> outputCount, Func<i64, i64, u8> outputAt,
+        Func<i64, i64, i64> slotAt, Action<i64, u8> setLevel) {
+        for (let mut index = 0i64; index < stepped; index += 1i64) {
+            let child = childAt(index);
+            let count = outputCount(child);
+            for (let mut output = 0i64; output < count; output += 1i64) {
+                let level = outputAt(child, output);
+                setLevel(slotAt(child, output), level);
+            }
+        }
+    }
+
+    /// A changed slot invalidates all its readers in topology order.
+    public readonly void SetLevel(i64 slot, u8 level, Func<i64, u8> previous,
+        Action<i64, u8> write, Func<i64, i64> readerCount,
+        Func<i64, i64, i64> readerAt, Action<i64> invalidate) {
+        if (previous(slot) != level) {
+            write(slot, level);
+            let count = readerCount(slot);
+            for (let mut reader = 0i64; reader < count; reader += 1i64) {
+                invalidate(readerAt(slot, reader));
+            }
+        }
+    }
+}

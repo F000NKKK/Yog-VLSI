@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use yog_api::Schema;
 use yog_script_native::{
     YsNestedAluRun, YsNestedBusDrive, YsNestedBusDriveRoute, YsNestedChildStepPolicy,
+    YsNestedSlotPropagation,
 };
 
 /// A pin of a nested ALU's board: a side as a source (`In`) or a sink
@@ -219,32 +220,48 @@ impl NestedAlu {
 
     /// Initialize output slots without flagging their readers; all child
     /// inputs are already pending before the initial run.
-    fn prime_outputs(&mut self) {
-        for (c, outs) in self.chips.iter().zip(&self.board.chip_outs) {
-            for (k, &i) in outs.iter().enumerate() {
-                self.levels[i] = c.sim.output_at(k);
-            }
-        }
+    pub(super) fn prime_outputs(&mut self) {
+        let chips = &self.chips;
+        let outputs = &self.board.chip_outs;
+        let levels = &mut self.levels;
+        YsNestedSlotPropagation::new().ys_Prime(
+            chips.len() as i64,
+            outputs.len() as i64,
+            |child| outputs[child as usize].len() as i64,
+            |child, output| outputs[child as usize][output as usize] as i64,
+            |child, output| chips[child as usize].sim.output_at(output as usize),
+            |slot, level| levels[slot as usize] = level,
+        );
     }
 
-    fn sample_inputs(&mut self, inputs: [u8; FACES]) {
-        for (f, &l) in inputs.iter().enumerate() {
-            self.set_level(f, l);
-        }
-        for k in 0..self.read_now.len() {
-            self.set_level(FACES + k, self.read_now[k]);
-        }
+    pub(super) fn sample_inputs(&mut self, inputs: [u8; FACES]) {
+        let channels = self.read_now.len();
+        let host = RefCell::new(self);
+        YsNestedSlotPropagation::new().ys_Sample(
+            FACES as i64,
+            channels as i64,
+            |face| inputs[face as usize],
+            |channel| host.borrow().read_now[channel as usize],
+            |slot, level| host.borrow_mut().set_level(slot as usize, level),
+        );
     }
 
     fn step_and_publish(&mut self) {
         let stepped = self.step_chips();
-        for &ci in &stepped {
-            for k in 0..self.board.chip_outs[ci].len() {
-                let level = self.chips[ci].sim.output_at(k);
-                self.set_level(self.board.chip_outs[ci][k], level);
-            }
-        }
-        self.recycle_steps(stepped);
+        let host = RefCell::new(self);
+        YsNestedSlotPropagation::new().ys_Publish(
+            stepped.len() as i64,
+            |index| stepped[index as usize] as i64,
+            |child| host.borrow().board.chip_outs[child as usize].len() as i64,
+            |child, output| {
+                host.borrow().chips[child as usize]
+                    .sim
+                    .output_at(output as usize)
+            },
+            |child, output| host.borrow().board.chip_outs[child as usize][output as usize] as i64,
+            |slot, level| host.borrow_mut().set_level(slot as usize, level),
+        );
+        host.into_inner().recycle_steps(stepped);
     }
 
     fn commit_run(&mut self, inputs: [u8; FACES], buses: [bool; FACES], settled: bool) {
@@ -255,13 +272,19 @@ impl NestedAlu {
     }
 
     /// A slot's new level: the chips reading it look again.
-    fn set_level(&mut self, slot: usize, level: u8) {
-        if self.levels[slot] != level {
-            self.levels[slot] = level;
-            for &ci in &self.board.readers[slot] {
-                self.pending[ci] = true;
-            }
-        }
+    pub(super) fn set_level(&mut self, slot: usize, level: u8) {
+        let levels = RefCell::new(&mut self.levels);
+        let readers = &self.board.readers;
+        let pending = &mut self.pending;
+        YsNestedSlotPropagation::new().ys_SetLevel(
+            slot as i64,
+            level,
+            |slot| levels.borrow()[slot as usize],
+            |slot, level| levels.borrow_mut()[slot as usize] = level,
+            |slot| readers[slot as usize].len() as i64,
+            |slot, index| readers[slot as usize][index as usize] as i64,
+            |child| pending[child as usize] = true,
+        );
     }
 
     /// Step only the chips whose inputs changed or that haven't settled —
