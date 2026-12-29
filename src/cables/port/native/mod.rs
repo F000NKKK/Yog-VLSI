@@ -231,6 +231,7 @@ pub fn save() {
     crate::saved::save(STORE_KEY, &labels);
 }
 
+#[yog_api::script_export(PortHost)]
 pub fn setup(registry: &mut Registry) {
     let screen = register(registry);
     script::setup(registry);

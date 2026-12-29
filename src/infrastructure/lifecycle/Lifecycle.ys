@@ -1,52 +1,17 @@
-/// Native lifecycle ordering. The Rust host supplies the existing component
-/// operations directly, until each component is migrated to Yog Script.
-mod Lifecycle {
-    public static void Initialize(Action setupWorkbench, Action setupAlu,
-        Action setupBoard, Action setupPort, Action setupDisplayUi,
-        Action registerDisplay, Action registerEditor, Action registerCommands,
-        Action registerCables) {
-        setupWorkbench();
-        setupAlu();
-        setupBoard();
-        setupPort();
-        setupDisplayUi();
-        registerDisplay();
-        registerEditor();
-        registerCommands();
-        registerCables();
+using Yog;
+
+/// Component registration for the authored mod.
+public sealed class Lifecycle {
+    public static void Initialize(ref Registry registry) {
+        WorkbenchHost.Setup(ref registry);
+        AluHost.Setup(ref registry);
+        BoardHost.Setup(ref registry);
+        PortHost.Setup(ref registry);
+        DisplayViewHost.Setup(ref registry);
+        DisplayHost.Register(ref registry);
+        EditorHost.Register(ref registry);
+        CommandsHost.Register(ref registry);
+        CablesHost.Register(ref registry);
     }
 
-    public static void ServerTick(Action readInputs, Action stepBoards,
-        Action redrawDisplays, Action writeOutputs,
-        Action tickWorkbench) {
-        readInputs();
-        stepBoards();
-        redrawDisplays();
-        writeOutputs();
-        tickWorkbench();
-    }
-
-    public static void ServerStarted(Action loadResources, Action loadBoards,
-        Action loadCables, Action loadEditor,
-        Action loadPorts, Action loadDisplays,
-        Action clearPendingDisplays) {
-        loadResources();
-        loadBoards();
-        loadCables();
-        loadEditor();
-        loadPorts();
-        loadDisplays();
-        clearPendingDisplays();
-    }
-
-    public static void ServerSaving(Action saveEditor, Action saveResources,
-        Action saveBoards, Action saveCables,
-        Action savePorts, Action saveDisplays) {
-        saveEditor();
-        saveResources();
-        saveBoards();
-        saveCables();
-        savePorts();
-        saveDisplays();
-    }
 }

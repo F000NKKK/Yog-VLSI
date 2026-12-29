@@ -12,6 +12,7 @@ use crate::res::Strings;
 
 // ── Registration ────────────────────────────────────────────────────────────
 
+#[yog_api::script_export(CommandsHost)]
 pub fn register(registry: &mut Registry) {
     // ── /vlsi ──────────────────────────────────────────────────────────────
     registry.on_command("vlsi", |_ctx| Some(Strings::command_help()));

@@ -370,6 +370,7 @@ pub fn save() {
     crate::saved::save(STORE_KEY, &ports);
 }
 
+#[yog_api::script_export(CablesHost)]
 pub fn register(registry: &mut Registry) {
     // A placed port starts as an unnamed input; right-click opens its
     // screen (`port.rs`).

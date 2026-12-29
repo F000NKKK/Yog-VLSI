@@ -5,6 +5,7 @@
         height="96"
         anchor="center"
         theme="minecraft:vanilla"
+        x:Registration="Manual"
         x:Class="Display"
         x:ViewModel="DisplayViewModel">
     <Column w="100%" h="100%" padding="6 8 8 8" gap="4">

@@ -118,6 +118,7 @@ impl DisplayVm {
     }
 }
 
+#[yog_api::script_export(DisplayViewHost)]
 pub fn setup(registry: &mut Registry) {
     let screen = register(registry);
     script::setup(registry);

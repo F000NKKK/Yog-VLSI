@@ -13,7 +13,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
-from registration_trace import constructor_export_order
+from registration_trace import constructor_export_order, initialization_log_order
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--sdk", type=Path, required=True)
@@ -22,6 +22,8 @@ parser.add_argument("--candidate", type=Path, required=True)
 parser.add_argument("--offline", action="store_true")
 parser.add_argument("--allow-constructor-export-order", action="store_true",
                     help="allow only unordered, unique post-content export declarations")
+parser.add_argument("--allow-initialization-log-order", action="store_true",
+                    help="allow only the exact initialization log to follow SDK providers")
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 sdk = args.sdk.resolve()
@@ -71,6 +73,9 @@ for port in (0, 1):
         previous = trace(args.baseline, port, display)
         candidate = trace(args.candidate, port, display)
         raw_order_equal = previous == candidate
+        if args.allow_initialization_log_order:
+            previous = initialization_log_order(previous)
+            candidate = initialization_log_order(candidate)
         if args.allow_constructor_export_order:
             previous = constructor_export_order(previous)
             candidate = constructor_export_order(candidate)
@@ -98,5 +103,10 @@ for port in (0, 1):
         assert b"[yog-vlsi] initializing" in logs[0]
         assert b"[yog-vlsi] ready." in logs[1]
         digest = hashlib.sha256("\n".join(candidate).encode()).hexdigest()
-        order = "exact" if raw_order_equal else "unique constructor-export order only"
+        allowed = []
+        if args.allow_initialization_log_order:
+            allowed.append("initialization log")
+        if args.allow_constructor_export_order:
+            allowed.append("unique constructor-export order")
+        order = "exact" if raw_order_equal else " / ".join(allowed) + " only"
         print(f"PASS port={port}, display={display}: {dict(counts)}, {order}, SHA256 {digest}")

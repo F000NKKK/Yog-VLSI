@@ -17,6 +17,7 @@ target = "jvm"
 [script.files]
 "src/Mod.ys" = "rust"
 "src/infrastructure/lifecycle/Lifecycle.ys" = "rust"
+"src/infrastructure/lifecycle/ServerLifecycle.ys" = "rust"
 "src/editor/models/EditorEntityData.ys" = "rust"
 "src/infrastructure/nbt/models/SnbtTopValue.ys" = "rust"
 "src/editor/models/EditorGridAxis.ys" = "rust"

@@ -328,6 +328,7 @@ impl Surface for GraphSurface {
 static SURFACE: Once = Once::new();
 
 /// The ALU blocks' screen (recipes: content/recipes/alu_*.yrecipe).
+#[yog_api::script_export(AluHost)]
 pub fn setup(registry: &mut Registry) {
     // The screen's markup lays out the block's inventory
     // (content/alu/*.yblock open it).

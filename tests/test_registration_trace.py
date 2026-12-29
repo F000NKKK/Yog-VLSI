@@ -1,6 +1,6 @@
 import unittest
 
-from registration_trace import constructor_export_order
+from registration_trace import constructor_export_order, initialization_log_order
 
 
 def export(name, frame):
@@ -29,6 +29,20 @@ class RegistrationTraceTest(unittest.TestCase):
         changed_frame = PREFIX + export("a", "ff") + export("b", "11") + SUFFIX
         self.assertNotEqual(constructor_export_order(original), constructor_export_order(changed))
         self.assertNotEqual(constructor_export_order(original), constructor_export_order(changed_frame))
+
+    def test_initialization_log_moves_without_hiding_other_changes(self):
+        prefix = "emit\tyog:event/log/record\t"
+        init = prefix + b"[yog-vlsi] initializing VLSI microchip system...".hex()
+        ready = prefix + b"[yog-vlsi] ready.".hex()
+        old = [init, *PREFIX, ready, *SUFFIX]
+        new = [*PREFIX[:2], init, PREFIX[2], ready, *SUFFIX]
+        self.assertEqual(initialization_log_order(old), initialization_log_order(new))
+        changed = [*PREFIX[:2], init, PREFIX[2], *SUFFIX, ready]
+        self.assertNotEqual(initialization_log_order(old), initialization_log_order(changed))
+        with self.assertRaises(AssertionError):
+            initialization_log_order([init, init, ready])
+        with self.assertRaises(AssertionError):
+            initialization_log_order([*PREFIX, init, ready])
 
     def test_duplicate_provider_and_mismatched_descriptor_are_rejected(self):
         duplicate = PREFIX + export("a", "00") + export("a", "11") + SUFFIX

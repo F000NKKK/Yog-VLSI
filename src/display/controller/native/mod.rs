@@ -368,6 +368,7 @@ pub fn save() {
     crate::saved::save(STORE_KEY, &saved);
 }
 
+#[yog_api::script_export(DisplayHost)]
 pub fn register(registry: &mut Registry) {
     registry.on::<yog_api::event::block::Place, _>(|e, cx| {
         if e.block_id == Blocks::DISPLAY && cx.phase() == EventPhase::Post {

@@ -1,10 +1,11 @@
-//! Native event registration. Ordering is authored in Lifecycle.ys.
+//! Native event registration. Ordering is authored in ServerLifecycle.ys.
 use crate::{
     board, cables, display, editor,
     ui::{self, port, workbench},
 };
 use yog_api::Registry;
 
+#[yog_api::script_export(ServerLifecycleHost)]
 pub(crate) fn register(registry: &mut Registry) {
     registry.on::<yog_api::event::server::game::Tick, _>(|_, _| {
         yog_script_native::ys_ServerTick(

@@ -147,13 +147,33 @@ fn main() {
         let version = library
             .get::<unsafe extern "C" fn() -> u32>(b"yog_abi_version")
             .unwrap();
-        assert_eq!(version(), ABI_VERSION, "actual SDK ABI");
-        let register = library
-            .get::<unsafe extern "C" fn(*const YogApi, *const std::ffi::c_char)>(
-                b"yog_mod_register",
-            )
-            .unwrap();
-        register(&API, c"yog-vlsi".as_ptr());
+        let version = version();
+        assert!(yog_abi::compatible(version), "compatible SDK ABI");
+        if version >= 60_002 {
+            // The production runtime admits only a successfully registered
+            // generation. This host does not retain callback pointers.
+            let register = library
+                .get::<yog_abi::ModRegisterFn>(yog_abi::MOD_REGISTER_SYMBOL)
+                .unwrap();
+            let teardown = library
+                .get::<yog_abi::ModTeardownFn>(yog_abi::MOD_TEARDOWN_SYMBOL)
+                .unwrap();
+            assert!(register(&API, c"yog-vlsi".as_ptr()), "checked registration");
+            let count = TRACE.lock().unwrap().len();
+            assert!(!register(&API, c"yog-vlsi".as_ptr()), "duplicate admission");
+            assert_eq!(TRACE.lock().unwrap().len(), count);
+            // The host never retained or invoked callback pointers, so
+            // dispatch is already quiescent and its references are purged.
+            assert!(teardown(), "checked generation retirement");
+            assert_eq!(TRACE.lock().unwrap().len(), count);
+        } else {
+            let register = library
+                .get::<unsafe extern "C" fn(*const YogApi, *const std::ffi::c_char)>(
+                    b"yog_mod_register",
+                )
+                .unwrap();
+            register(&API, c"yog-vlsi".as_ptr());
+        }
     }
     for line in TRACE.lock().unwrap().iter() {
         println!("TRACE\t{line}");

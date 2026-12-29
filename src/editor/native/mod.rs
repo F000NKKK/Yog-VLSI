@@ -594,6 +594,7 @@ fn is_structure(block_id: &str) -> bool {
     block_id == WALL
 }
 
+#[yog_api::script_export(EditorHost)]
 pub fn register(registry: &mut Registry) {
     // `/vlsi save` — save the active editor session and return.
     registry.on_typed_command("vlsi", "word", |ctx| {

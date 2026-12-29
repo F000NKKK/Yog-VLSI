@@ -23,9 +23,10 @@ def require(condition, detail):
 # typed host adapter; domain code stays in the corresponding feature.
 require({p.name for p in src.iterdir() if p.is_file()} == {"Mod.ys"}, "expected only authored Mod.ys at source root")
 require("Lifecycle.Initialize(" in (src / "Mod.ys").read_text(), "root must delegate component registration")
-require("yog_script_native::ys_Register(" in (src / "native/entrypoint.rs").read_text(), "native adapter must invoke authored root")
+require("Register(ref Registry registry, in Scope services)" in (src / "Mod.ys").read_text(), "expected the universal authored Mod contract")
 require((src / "native/mod.rs").is_file(), "missing native module graph")
-require((src / "native/entrypoint.rs").is_file(), "missing native lifecycle adapter")
+require(not (src / "native/entrypoint.rs").exists(), "obsolete host-owned entrypoint")
+require(not (src / "native/exports.rs").exists(), "obsolete monolithic native exports")
 for generic in ("models", "systems", "services", "views", "view_models", "tests", "tooltips"):
     require(not (src / generic).exists(), f"generic root directory: {generic}")
 
@@ -79,7 +80,18 @@ if args.generated:
     graph = tomllib.loads((root / "obj/Cargo.toml").read_text())
     require(graph["lib"]["path"] == "generated/mod.g.rs", "crate root not generated")
     generated_root = (root / "obj/generated/mod.g.rs").read_text()
-    require("native_entrypoint::register" in generated_root, "missing host lifecycle callback")
+    require("YsMod::ys_ConfigureServices(builder)" in generated_root and
+            "YsMod::ys_Register(registry, services)" in generated_root, "missing standard entrypoint")
+    require("bind_WorkbenchHost" in generated_root and "native_entrypoint::" not in generated_root,
+            "missing typed native imports or obsolete host callback")
+    imports = root / "obj/script-generated/imports"
+    for component in ("WorkbenchHost", "AluHost", "BoardHost", "PortHost",
+                      "DisplayViewHost", "DisplayHost", "EditorHost", "CommandsHost",
+                      "CablesHost", "ServerLifecycleHost"):
+        require((imports / f"{component}.g.ys").is_file(), f"missing generated {component}")
+        require(f"bind_{component}" in generated_root, f"missing direct binding {component}")
+    require(not (imports / "NativeExports.g.ys").exists(), "obsolete monolithic declaration")
+    require("native::board::server::setup" in generated_root, "missing direct board implementation")
     require("pub use native::*;" in generated_root, "missing native API reexports")
     require("yog_api::resources!();" in generated_root, "missing resource bindings")
     require("yog_api::content!();" in generated_root, "missing content bindings")

@@ -254,6 +254,7 @@ pub fn save() {
     crate::saved::save(STORE_KEY, &saved);
 }
 
+#[yog_api::script_export(BoardHost)]
 pub fn setup(registry: &mut Registry) {
     // Opening an ALU: it gets a board (if new) and the player watches it.
     registry.on::<yog_api::event::block::Use, _>(|e, cx| -> bool {

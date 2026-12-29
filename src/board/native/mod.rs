@@ -41,14 +41,14 @@ mod chip_tick;
 mod chip_tick_tests;
 mod face_roles;
 mod protocol;
-mod server;
+pub(crate) mod server;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod wire_routing_tests;
 
 pub use protocol::{BoardFrame, BoardView, BusView, ChipView, Request, SideView, send};
-pub use server::{forget_in, load, nested_wires, restore, save, setup, tick};
+pub use server::{forget_in, load, nested_wires, restore, save, tick};
 
 /// The six sides, in the order the graph lists them.
 pub const SIDES: [&str; 6] = ["N", "S", "E", "W", "U", "D"];

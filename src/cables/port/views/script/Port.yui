@@ -5,6 +5,7 @@
         height="114"
         anchor="center"
         theme="minecraft:vanilla"
+        x:Registration="Manual"
         x:Class="Port"
         x:ViewModel="PortViewModel">
     <Screen.Resources>

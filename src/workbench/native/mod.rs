@@ -565,6 +565,7 @@ fn fabricate(player: &str, bench: &BenchId) -> String {
 }
 
 /// The block, its screen, and the server side.
+#[yog_api::script_export(WorkbenchHost)]
 pub fn setup(registry: &mut Registry) {
     // The screen's markup lays out the block's inventory
     // (content/vlsi_workbench.yblock opens it).
