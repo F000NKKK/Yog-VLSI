@@ -1,0 +1,37 @@
+/// Explore every binary input mask of every state, including newly discovered
+/// states. The simulation owns snapshots and the clock; the service determines
+/// when a full row is complete and when exploration must stop.
+public sealed class TableAnalysis {
+    public const i32 MaximumTransitions = 4096;
+    public const i32 MaximumSteps = 1024;
+    public const i32 Complete = 0;
+    public const i32 Unsettled = 1;
+    public const i32 TooManyTransitions = 2;
+    public const i32 TooSlow = 3;
+
+    public readonly TableAnalysisOutcome Explore(i32 combinations,
+        Func<i32, i32, TableAnalysisStep> transition, Func<i64, i64, bool> withinTime) {
+        let layout = new TableTransitionLayout((i64)combinations);
+        let mut known = 1;
+        let mut state = 0;
+        while (state < known) {
+            for (let mut mask = 0; mask < combinations; mask += 1) {
+                let step = transition(state, mask);
+                if (!step.Settled) {
+                    return new TableAnalysisOutcome(Unsettled, known);
+                }
+                known = step.KnownStates;
+            }
+            state += 1;
+            let total = layout.TransitionCount((i64)known);
+            if (total > (i64)MaximumTransitions) {
+                return new TableAnalysisOutcome(TooManyTransitions, known);
+            }
+            let done = layout.TransitionCount((i64)state);
+            if (!withinTime(total, done)) {
+                return new TableAnalysisOutcome(TooSlow, known);
+            }
+        }
+        return new TableAnalysisOutcome(Complete, known);
+    }
+}

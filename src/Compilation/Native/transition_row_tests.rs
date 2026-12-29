@@ -25,8 +25,11 @@ fn transition_rows_preserve_all_state_mask_pairs_and_wide_offsets() {
                 offset += steps as usize * 7;
             }
         }
-        assert_eq!(rows.len(), MAX_TRANSITIONS);
-        assert_eq!(rows.transition_count(states), MAX_TRANSITIONS);
+        assert_eq!(rows.entries().len(), MAX_TRANSITIONS);
+        assert_eq!(
+            YsTableTransitionLayout::new(width as i64).ys_TransitionCount(states as i64),
+            MAX_TRANSITIONS as i64
+        );
         assert_eq!(rows.rows().count(), states);
         let mut offset = 1usize << 32;
         for state in 0..states {

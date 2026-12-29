@@ -1,0 +1,2 @@
+/// A complete or rejected exploration and its last known state count.
+public record TableAnalysisOutcome(i32 Reason, i32 KnownStates);

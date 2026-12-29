@@ -1,9 +1,9 @@
 //! A compiled circuit table owns snapshots and dense output frames.
 
 use std::collections::HashMap;
-use yog_script_native::{YsTableMove, YsTableOutputLayout};
+use yog_script_native::{YsTableAnalysisStep, YsTableMove, YsTableOutputLayout};
 
-use super::transition_rows::TransitionRows;
+use super::{MAX_STEPS, ON, append_outputs, transition_rows::TransitionRows};
 use crate::vm::RedstoneVM;
 
 /// A circuit's table.
@@ -23,6 +23,45 @@ pub struct Table {
 }
 
 impl Table {
+    /// Attempt exactly one transition in state-major, mask-minor order.
+    /// The analysis service decides which transition is next.
+    pub(super) fn explore_transition(
+        &mut self,
+        state: usize,
+        mask: u32,
+        ins: &[(u32, u32, u32)],
+        outs: &[(u32, u32, u32)],
+    ) -> YsTableAnalysisStep {
+        if mask == 0 {
+            self.moves.reserve_row();
+        }
+        let mut vm = self.snapshots[state].clone();
+        for (i, &(x, y, z)) in ins.iter().enumerate() {
+            vm.set_port_input(x, y, z, if mask >> i & 1 == 1 { ON } else { 0 });
+        }
+        let output_start = self.trail.len();
+        let steps = vm.settle_traced(MAX_STEPS, &mut |vm| {
+            append_outputs(&mut self.trail, vm, outs)
+        });
+        if steps == MAX_STEPS {
+            return YsTableAnalysisStep::new(false, self.snapshots.len() as i32);
+        }
+        let fingerprint = vm.fingerprint(ins);
+        let next = match self.fingerprints.get(&fingerprint) {
+            Some(&known) => known,
+            None => {
+                let next = self.snapshots.len();
+                self.fingerprints.insert(fingerprint, next);
+                append_outputs(&mut self.outputs, &vm, outs);
+                self.inputs.push(mask);
+                self.snapshots.push(vm);
+                next
+            }
+        };
+        self.moves.push(next, steps, output_start);
+        YsTableAnalysisStep::new(true, self.snapshots.len() as i32)
+    }
+
     /// A frame must have been appended in full before the table is shared.
     /// The generated layout retains the per-frame port bound of the old rows.
     #[inline]

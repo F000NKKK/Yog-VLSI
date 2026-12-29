@@ -29,14 +29,6 @@ impl TransitionRows {
         ));
     }
 
-    pub(super) fn len(&self) -> usize {
-        self.entries.len()
-    }
-
-    pub(super) fn transition_count(&self, states: usize) -> usize {
-        self.layout.ys_TransitionCount(states as i64) as usize
-    }
-
     #[inline]
     pub(super) fn get(&self, state: usize, mask: usize) -> &YsTableMove {
         assert!(

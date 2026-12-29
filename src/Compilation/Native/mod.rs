@@ -24,7 +24,9 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 use yog_api::sync::{Arc, LazyLock, Mutex};
-use yog_script_native::{YsTableInputMask, YsTableOutputLayout, YsTableTransition};
+use yog_script_native::{
+    YsTableAnalysis, YsTableInputMask, YsTableOutputLayout, YsTableTransition,
+};
 
 use crate::vm::RedstoneVM;
 
@@ -34,6 +36,8 @@ pub use table::Table;
 use transition_rows::TransitionRows;
 
 #[cfg(test)]
+mod analysis_tests;
+#[cfg(test)]
 mod output_tests;
 #[cfg(test)]
 mod transition_row_tests;
@@ -41,11 +45,11 @@ mod transition_row_tests;
 mod transition_tests;
 
 /// The most transitions a table may have.
-pub const MAX_TRANSITIONS: usize = 4096;
+pub const MAX_TRANSITIONS: usize = YsTableAnalysis::k_MaximumTransitions as usize;
 /// The most time working one out may take.
 pub const MAX_TIME: Duration = Duration::from_millis(200);
 /// Steps a transition may take: more, and it's a clock.
-const MAX_STEPS: u32 = 1024;
+const MAX_STEPS: u32 = YsTableAnalysis::k_MaximumSteps as u32;
 const ON: u8 = crate::vm::MAX_POWER;
 
 enum Slot {
@@ -94,50 +98,25 @@ pub fn analyse(
     };
     append_outputs(&mut t.outputs, vm, outs);
     t.fingerprints.insert(vm.fingerprint(ins), 0);
-    let mut s = 0;
-    while s < t.snapshots.len() {
-        t.moves.reserve_row();
-        for m in 0..combos as u32 {
-            let mut v = t.snapshots[s].clone();
-            for (i, &(x, y, z)) in ins.iter().enumerate() {
-                v.set_port_input(x, y, z, if m >> i & 1 == 1 { ON } else { 0 });
-            }
-            let output_start = t.trail.len();
-            let steps =
-                v.settle_traced(MAX_STEPS, &mut |vm| append_outputs(&mut t.trail, vm, outs));
-            if steps == MAX_STEPS {
-                return Err("never settles (a clock?)".into());
-            }
-            let fp = v.fingerprint(ins);
-            let next = match t.fingerprints.get(&fp) {
-                Some(&n) => n,
-                None => {
-                    let n = t.snapshots.len();
-                    t.fingerprints.insert(fp, n);
-                    append_outputs(&mut t.outputs, &v, outs);
-                    t.inputs.push(m);
-                    t.snapshots.push(v);
-                    n
-                }
-            };
-            t.moves.push(next, steps, output_start);
-        }
-        s += 1;
-        // The forecast: the states known so far, each a row of `combos`.
-        let done = t.moves.len();
-        let total = t.moves.transition_count(t.snapshots.len());
-        if total > MAX_TRANSITIONS {
-            return Err(format!(
-                "over {MAX_TRANSITIONS} transitions ({} states so far × {combos})",
-                t.snapshots.len()
-            ));
-        }
-        let forecast = started.elapsed().mul_f64(total as f64 / done as f64);
-        if forecast > MAX_TIME {
-            return Err(format!("would take about {forecast:?}"));
-        }
+    let mut forecast = Duration::ZERO;
+    let outcome = YsTableAnalysis::new().ys_Explore(
+        combos as i32,
+        |state, mask| t.explore_transition(state as usize, mask as u32, ins, outs),
+        |total, done| {
+            forecast = started.elapsed().mul_f64(total as f64 / done as f64);
+            forecast <= MAX_TIME
+        },
+    );
+    match outcome.ys_Reason() {
+        YsTableAnalysis::k_Complete => Ok(t),
+        YsTableAnalysis::k_Unsettled => Err("never settles (a clock?)".into()),
+        YsTableAnalysis::k_TooManyTransitions => Err(format!(
+            "over {MAX_TRANSITIONS} transitions ({} states so far × {combos})",
+            outcome.ys_KnownStates()
+        )),
+        YsTableAnalysis::k_TooSlow => Err(format!("would take about {forecast:?}")),
+        _ => unreachable!("checked table analysis outcome"),
     }
-    Ok(t)
 }
 
 /// The table of circuit `key` if it's ready; starts working it out (on a

@@ -1,0 +1,2 @@
+/// One attempted transition; a settled step reports the number of discovered states.
+public record TableAnalysisStep(bool Settled, i32 KnownStates);
