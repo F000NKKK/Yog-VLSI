@@ -1,0 +1,28 @@
+/// Distribute the server tick's simulation time fairly among the loaded ALUs.
+/// The host supplies the elapsed monotonic time and visits the actual boards.
+public sealed class BoardTickSchedule {
+    public const i32 SyncEvery = 10;
+    public const i32 SendEvery = 4;
+    public const i32 BudgetNanos = 10000000;
+
+    public readonly bool SyncDue(u64 tick) => tick % (u64)SyncEvery == 0u64;
+    public readonly bool SendDue(u64 tick) => tick % (u64)SendEvery == 0u64;
+
+    public readonly void Run(u64 tick, i64 count, Func<i64> elapsed, Action<i64, i64> visit) {
+        if (count <= 0i64) {
+            return;
+        }
+        let mut index = (i64)(tick % (u64)count);
+        let mut left = count;
+        while (left > 0i64) {
+            let spent = elapsed();
+            let remaining = spent >= (i64)BudgetNanos ? 0i64 : (i64)BudgetNanos - spent;
+            visit(index, remaining / left);
+            left -= 1i64;
+            index += 1i64;
+            if (index == count) {
+                index = 0i64;
+            }
+        }
+    }
+}

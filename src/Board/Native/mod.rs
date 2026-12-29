@@ -54,11 +54,6 @@ pub const VIEW_CHANNEL: &str = "yog-vlsi:board";
 /// Client → server: a change to it.
 pub const REQUEST_CHANNEL: &str = "yog-vlsi:board_request";
 
-/// How often the chip slots are looked at, in server ticks.
-pub(super) const SYNC_EVERY: u64 = 10;
-/// How often watchers are sent what changed, in server ticks.
-pub(super) const SEND_EVERY: u64 = 4;
-
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Schema)]
 pub struct AluId {
     pub dimension: String,
@@ -188,10 +183,6 @@ impl Installed {
     }
 }
 
-/// The time all ALUs may take in one server tick: past it their chips go
-/// on next tick, slower — the server isn't.
-pub(super) const TICK_BUDGET: std::time::Duration = std::time::Duration::from_millis(10);
-
 pub(super) struct Board {
     saved: Saved,
     chips: Vec<Option<Installed>>,
@@ -200,7 +191,7 @@ pub(super) struct Board {
     /// The name of the Redstone Port on each side's cable.
     side_names: HashMap<String, String>,
     /// The cable on each side (`cables::ANALOG`, `DIGITAL`), looked at when
-    /// cables change and every [`SYNC_EVERY`] ticks — not every tick.
+    /// cables change and at the scheduled sync interval — not every tick.
     cables: [Option<&'static str>; 6],
     /// `cables` has been looked at.
     cables_known: bool,

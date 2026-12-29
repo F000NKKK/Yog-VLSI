@@ -2,8 +2,8 @@
 //! whoever has its screen open.
 
 use super::{
-    AluId, Board, BoardFrame, BoardView, Node, Pin, REQUEST_CHANNEL, Request, SEND_EVERY, SIDES,
-    SYNC_EVERY, Saved, TICK_BUDGET, VIEW_CHANNEL, Wire,
+    AluId, Board, BoardFrame, BoardView, Node, Pin, REQUEST_CHANNEL, Request, SIDES, Saved,
+    VIEW_CHANNEL, Wire,
 };
 use crate::cables;
 use crate::content::Tier;
@@ -11,6 +11,7 @@ use crate::vm::NestedPin;
 use std::collections::HashMap;
 use yog_api::sync::{LazyLock, Mutex};
 use yog_api::{BlockPos, EventPhase, Registry};
+use yog_script_native::YsBoardTickSchedule;
 
 pub(super) static BOARDS: LazyLock<Mutex<HashMap<AluId, Board>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -122,7 +123,8 @@ pub fn tick() {
         *t += 1;
         *t
     };
-    let names = if n % SYNC_EVERY == 0 {
+    let schedule = YsBoardTickSchedule::new();
+    let names = if schedule.ys_SyncDue(n) {
         Some(cables::port_names())
     } else {
         None
@@ -133,32 +135,33 @@ pub fn tick() {
         // Each a share of what's left of the tick's budget, starting each
         // tick one further along: no ALU always last.
         let started = std::time::Instant::now();
-        let count = boards.len().max(1);
-        let first = (n as usize) % count;
         let mut order: Vec<_> = boards.iter_mut().collect();
-        let len = order.len();
-        order.rotate_left(first.min(len));
-        let mut left = count;
-        for (alu, board) in order {
-            let spent = started.elapsed();
-            let share = TICK_BUDGET.saturating_sub(spent) / left as u32;
-            left -= 1;
-            if names.is_some() || cables_changed || !board.cables_known {
-                board.sync_cables(alu);
-            }
-            if let Some(names) = &names {
-                board.sync_chips(alu);
-                board.side_names = SIDES
-                    .iter()
-                    .filter_map(|&side| {
-                        Some((side.to_string(), cables::side_port_name(alu, side, names)?))
-                    })
-                    .collect();
-            }
-            board.tick(alu, std::time::Instant::now() + share);
-        }
+        schedule.ys_Run(
+            n,
+            order.len() as i64,
+            || started.elapsed().as_nanos().min(i64::MAX as u128) as i64,
+            |index, share| {
+                let (alu, board) = &mut order[index as usize];
+                if names.is_some() || cables_changed || !board.cables_known {
+                    board.sync_cables(alu);
+                }
+                if let Some(names) = &names {
+                    board.sync_chips(alu);
+                    board.side_names = SIDES
+                        .iter()
+                        .filter_map(|&side| {
+                            Some((side.to_string(), cables::side_port_name(alu, side, names)?))
+                        })
+                        .collect();
+                }
+                board.tick(
+                    alu,
+                    std::time::Instant::now() + std::time::Duration::from_nanos(share as u64),
+                );
+            },
+        );
     }
-    if n % SEND_EVERY == 0 {
+    if schedule.ys_SendDue(n) {
         send_views();
     }
 }
