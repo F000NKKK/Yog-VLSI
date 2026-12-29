@@ -1,0 +1,27 @@
+/// Ordered input sampling and application for one nested child. The host
+/// supplies physical slots, reusable scratch storage and actual port writes.
+public sealed class NestedChildPorts {
+    /// Clear pending before gathering; unwired inputs read zero without
+    /// accessing storage. Only compare the cache after the complete sample.
+    public readonly bool Prepare(i64 count, Action clearPending,
+        Action<i64> resetSample, Func<i64, bool> wired,
+        Func<i64, u8> read, Action<u8> append, Func<bool> matches) {
+        clearPending();
+        resetSample(count);
+        for (let mut input = 0i64; input < count; input += 1i64) {
+            let level = wired(input) ? read(input) : 0u8;
+            append(level);
+        }
+        return matches();
+    }
+
+    /// The complete frozen sample must reach every input in port order,
+    /// even if the child has no budget left to advance its circuit.
+    public readonly bool Apply(i64 count, Func<i64, u8> sampleAt,
+        Action<i64, u8> write) {
+        for (let mut input = 0i64; input < count; input += 1i64) {
+            write(input, sampleAt(input));
+        }
+        return true;
+    }
+}

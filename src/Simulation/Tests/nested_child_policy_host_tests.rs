@@ -6,7 +6,7 @@ use yog_script_native::YsNestedChildStepPolicy;
 
 /// The previous native child loop, including the pre-step sample and the
 /// deferred publication of every child's output.
-fn previous(alu: &mut NestedAlu) -> Vec<usize> {
+pub(super) fn previous(alu: &mut NestedAlu) -> Vec<usize> {
     let mut stepped = Vec::new();
     for (ci, (c, srcs)) in alu.chips.iter_mut().zip(&alu.board.chip_ins).enumerate() {
         if !alu.pending[ci] {

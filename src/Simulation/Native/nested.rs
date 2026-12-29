@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use yog_api::Schema;
 use yog_script_native::{
     YsNestedAluRun, YsNestedBusDrive, YsNestedBusDriveRoute, YsNestedChildBatch,
-    YsNestedChildOutcome, YsNestedChildStepPolicy, YsNestedSlotPropagation,
+    YsNestedChildOutcome, YsNestedChildPorts, YsNestedChildStepPolicy, YsNestedSlotPropagation,
 };
 
 /// A pin of a nested ALU's board: a side as a source (`In`) or a sink
@@ -91,17 +91,28 @@ impl NestedChip {
             i64::from(left),
             || {
                 let (c, ins, pending) = &mut *state.borrow_mut();
-                **pending = false;
-                ins.clear();
-                ins.extend(srcs.iter().map(|&s| level_of(levels, s)));
-                c.settled_on.sample() == Some(&ins[..])
+                let sample = RefCell::new(&mut **ins);
+                YsNestedChildPorts::new().ys_Prepare(
+                    srcs.len() as i64,
+                    || **pending = false,
+                    |count| {
+                        let mut sample = sample.borrow_mut();
+                        sample.clear();
+                        sample.reserve(count as usize);
+                    },
+                    |index| srcs[index as usize].is_some(),
+                    |index| levels[srcs[index as usize].expect("wired child input")],
+                    |level| sample.borrow_mut().push(level),
+                    || c.settled_on.sample() == Some(&sample.borrow()[..]),
+                )
             },
             || {
                 let (c, ins, _) = &mut *state.borrow_mut();
-                for (k, &level) in ins.iter().enumerate() {
-                    c.sim.set_input_at(k, level);
-                }
-                true
+                YsNestedChildPorts::new().ys_Apply(
+                    ins.len() as i64,
+                    |index| ins[index as usize],
+                    |index, level| c.sim.set_input_at(index as usize, level),
+                )
             },
             |budget| i64::from(state.borrow_mut().0.sim.settle(budget as u32)),
         )
