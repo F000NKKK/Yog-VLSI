@@ -1,0 +1,31 @@
+/// Publishes a display frame only when the viewer is within its dimension
+/// and reach, the version changed or a periodic resend is due.
+/// The native boundary supplies the existing delivery ledger and transport.
+public sealed class DisplayDeliveryService {
+    private const i32 ViewDistance = 160;
+    private const i32 ResendEvery = 20;
+    private readonly u64 _tick;
+
+    public DisplayDeliveryService(u64 tick) {
+        _tick = tick;
+    }
+
+    public readonly bool Deliver(string dimension, string viewerDimension,
+            i32 x, i32 y, i32 z, i32 size, f64 viewerX, f64 viewerY, f64 viewerZ,
+            u64 shownAt, Func<bool> hasVersion, Action<u64> publish) {
+        let half = (f64)size / 2.0;
+        let dx = viewerX - (f64)x;
+        let dy = viewerY - ((f64)y + half);
+        let dz = viewerZ - (f64)z;
+        let reach = (f64)ViewDistance + (f64)size;
+        if (dimension != viewerDimension || dx * dx + dy * dy + dz * dz > reach * reach) {
+            return false;
+        }
+        // Check the existing ledger even on a periodic refresh.
+        if (hasVersion() && _tick % (u64)ResendEvery != 0u64) {
+            return false;
+        }
+        publish(Math.SaturatingSubtract(_tick, shownAt));
+        return true;
+    }
+}

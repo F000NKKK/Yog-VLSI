@@ -17,7 +17,7 @@
 //! The server keeps every Display's GPU; what one shows goes to the players
 //! near it, who draw it on its front face (`client`).
 
-use std::collections::HashMap;
+use std::{cell::OnceCell, collections::HashMap};
 use yog_api::sync::{LazyLock, Mutex};
 
 use yog_api::Schema;
@@ -36,11 +36,6 @@ const DEFAULT_SIZE: u16 = 8;
 pub const MAX_SIZE: u16 = 1024;
 /// Server → client: what a Display shows.
 const FRAME_CHANNEL: &str = "yog-vlsi:display_frame";
-/// How far past its picture's middle players see a Display from, in blocks.
-const VIEW_DISTANCE: f64 = 160.0;
-/// Every so many ticks a player near a Display is sent it again (one who
-/// came near, or a client that dropped it).
-const RESEND_EVERY: u64 = 20;
 
 /// (dimension, x, y, z).
 pub type Key = cables::Key;
@@ -291,6 +286,7 @@ fn send(n: u64) {
         return;
     }
     let mut sent = SENT.lock();
+    let delivery = yog_script_native::YsDisplayDeliveryService::new(n);
     for player in yog_api::event::player::online() {
         let Some(info) = yog_api::event::player::info(&player)
             .and_then(|p| yog_api::event::entity::info(&p.uuid))
@@ -299,34 +295,42 @@ fn send(n: u64) {
         };
         for (key, d) in displays.iter() {
             let (dim, x, y, z) = key;
-            // From the picture's middle (roughly: it spreads up and to one side).
-            let half = d.size as f64 / 2.0;
-            let (dx, dy, dz) = (
-                info.pos.x - *x as f64,
-                info.pos.y - (*y as f64 + half),
-                info.pos.z - *z as f64,
-            );
-            let reach = VIEW_DISTANCE + d.size as f64;
-            if dim.as_str() != info.dimension.as_str()
-                || dx * dx + dy * dy + dz * dz > reach * reach
-            {
-                continue;
+            // The authored service decides visibility, refresh and frame age.
+            // Build the ledger key lazily so distant players never allocate it.
+            let id = OnceCell::new();
+            if delivery.ys_Deliver(
+                dim,
+                &info.dimension,
+                *x,
+                *y,
+                *z,
+                i32::from(d.size),
+                info.pos.x,
+                info.pos.y,
+                info.pos.z,
+                d.shown_at,
+                || {
+                    sent.get(id.get_or_init(|| (player.clone(), key.clone())))
+                        == Some(&d.gpu.version)
+                },
+                |age| {
+                    let frame = Frame {
+                        pos: (*x, *y, *z),
+                        facing: d.facing,
+                        size: d.size,
+                        version: d.gpu.version,
+                        age,
+                        ops: d.gpu.front.clone(),
+                    };
+                    let bytes = yog_api::yog_data::to_bytes(&frame);
+                    yog_api::event::net::send_to_player(&player, FRAME_CHANNEL, &bytes);
+                },
+            ) {
+                sent.insert(
+                    id.into_inner().expect("delivery checked the ledger"),
+                    d.gpu.version,
+                );
             }
-            let id = (player.clone(), key.clone());
-            if sent.get(&id) == Some(&d.gpu.version) && !n.is_multiple_of(RESEND_EVERY) {
-                continue;
-            }
-            let frame = Frame {
-                pos: (*x, *y, *z),
-                facing: d.facing,
-                size: d.size,
-                version: d.gpu.version,
-                age: n.saturating_sub(d.shown_at),
-                ops: d.gpu.front.clone(),
-            };
-            let bytes = yog_api::yog_data::to_bytes(&frame);
-            yog_api::event::net::send_to_player(&player, FRAME_CHANNEL, &bytes);
-            sent.insert(id, d.gpu.version);
         }
     }
 }
@@ -520,3 +524,7 @@ mod tests {
         assert!(!inside(b(Facing::S), BlockPos { x: 9, y: 65, z: -5 }));
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/delivery.rs"]
+mod delivery_tests;
