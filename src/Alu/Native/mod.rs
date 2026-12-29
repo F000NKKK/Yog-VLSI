@@ -43,7 +43,9 @@ use yog_api::sync::{Arc, LazyLock, Mutex, Once};
 use yog_api::ui::{Pointer, Rect, Surface};
 use yog_api::{GfxContext, Registry};
 use yog_kit::prelude::*;
-use yog_script_native::{YsGraphBusLayout, YsGraphColumnLayout, YsGraphRowLayout};
+use yog_script_native::{
+    YsBoardScreenSession, YsGraphBusLayout, YsGraphColumnLayout, YsGraphRowLayout,
+};
 
 use crate::board::{self, BoardFrame, BoardView, Node, Pin, Request};
 use crate::res::{Colors, Strings};
@@ -219,8 +221,7 @@ struct Graph {
     /// The camera fits this board already (it's the player's from then on).
     fitted: bool,
     /// Only snapshots tagged for the current inventory opening may be shown.
-    session: Option<u64>,
-    generation: u64,
+    session: YsBoardScreenSession,
 }
 
 impl Graph {
@@ -233,29 +234,31 @@ impl Graph {
             edits: Edits::default(),
             camera: Camera::default(),
             fitted: false,
-            session: None,
-            generation: 0,
+            session: YsBoardScreenSession::new(),
         }
     }
 
-    fn open(&mut self) -> u64 {
-        let session = self.generation.wrapping_add(1);
+    /// Recreate the transient graph while keeping the authored generation.
+    fn reset(&mut self) {
+        let session = std::mem::replace(&mut self.session, YsBoardScreenSession::new());
         *self = Self::new(None);
-        self.generation = session;
-        self.session = Some(session);
-        session
+        self.session = session;
+    }
+
+    fn open(&mut self) -> u64 {
+        self.reset();
+        self.session.ys_Open()
     }
 
     fn close(&mut self) -> Option<u64> {
-        let session = self.session;
-        let generation = self.generation;
-        *self = Self::new(None);
-        self.generation = generation;
+        let session = self.session.ys_Close();
+        self.reset();
         session
     }
 
     fn accept(&self, session: u64, alu: &board::AluId) -> bool {
-        self.session == Some(session) && self.view.as_ref().is_none_or(|v| &v.alu == alu)
+        self.session
+            .ys_Accept(session, || self.view.as_ref().is_none_or(|v| &v.alu == alu))
     }
 
     /// The server's view arrived: what it has of the edits sent is dropped.

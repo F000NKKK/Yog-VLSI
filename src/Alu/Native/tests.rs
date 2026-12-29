@@ -399,7 +399,7 @@ fn actual_alu_screen_open_close_never_reuses_previous_view() {
     b.alu.z += 1;
     let mut host = yog_kit::testing::TestHost::<View>::new(AluVm::default());
     host.open();
-    let first = GRAPH.lock().session.unwrap();
+    let first = GRAPH.lock().session.ys_Current().unwrap();
     let frame = BoardFrame {
         session: first,
         view: a,
@@ -412,7 +412,7 @@ fn actual_alu_screen_open_close_never_reuses_previous_view() {
     assert!(host.vm().view.is_none());
     assert!(GRAPH.lock().view.is_none());
     host.open();
-    let second = GRAPH.lock().session.unwrap();
+    let second = GRAPH.lock().session.ys_Current().unwrap();
     assert_ne!(first, second);
     let stale = BoardFrame {
         session: first,
@@ -431,4 +431,41 @@ fn actual_alu_screen_open_close_never_reuses_previous_view() {
     host.frame();
     assert_eq!(host.vm().view.as_ref(), Some(&AluViewState::from(&b)));
     host.close();
+}
+
+#[test]
+fn screen_generation_wrap_accepts_zero_and_rejects_the_previous_frame() {
+    let mut graph = Graph::new(None);
+    let mut vm = AluVm::default();
+    let snapshot = view();
+    graph.session.ys_Watch(u64::MAX);
+    vm.apply(
+        &mut graph,
+        BoardFrame {
+            session: u64::MAX,
+            view: snapshot.clone(),
+        },
+    );
+    assert!(graph.view.is_some());
+    assert_eq!(graph.close(), Some(u64::MAX));
+    assert_eq!(graph.close(), None);
+    assert_eq!(graph.open(), 0);
+    vm.apply(
+        &mut graph,
+        BoardFrame {
+            session: u64::MAX,
+            view: snapshot.clone(),
+        },
+    );
+    assert!(graph.view.is_none());
+    vm.apply(
+        &mut graph,
+        BoardFrame {
+            session: 0,
+            view: snapshot.clone(),
+        },
+    );
+    assert_eq!(graph.view.as_ref(), Some(&snapshot));
+    assert_eq!(graph.close(), Some(0));
+    assert_eq!(graph.open(), 1);
 }

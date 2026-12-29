@@ -11,7 +11,7 @@ use crate::vm::NestedPin;
 use std::collections::HashMap;
 use yog_api::sync::{LazyLock, Mutex};
 use yog_api::{BlockPos, EventPhase, Registry};
-use yog_script_native::{YsBoardBusTopology, YsBoardTickSchedule};
+use yog_script_native::{YsBoardBusTopology, YsBoardScreenSession, YsBoardTickSchedule};
 
 pub(super) static BOARDS: LazyLock<Mutex<HashMap<AluId, Board>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -89,7 +89,7 @@ pub fn forget_in(dimension: &str, lo: BlockPos, hi: BlockPos) {
 /// Who has which ALU open, and what they were last sent.
 pub(super) struct Watching {
     alu: AluId,
-    session: Option<u64>,
+    session: YsBoardScreenSession,
     last: Option<BoardView>,
 }
 
@@ -97,21 +97,20 @@ impl Watching {
     fn new(alu: AluId) -> Self {
         Self {
             alu,
-            session: None,
+            session: YsBoardScreenSession::new(),
             last: None,
         }
     }
 
     fn watch(&mut self, session: u64) {
-        self.session = Some(session);
+        self.session.ys_Watch(session);
         self.last = None;
     }
 
     fn frame(&mut self, view: BoardView) -> Option<BoardFrame> {
-        let session = self.session?;
-        if self.last.as_ref() == Some(&view) {
-            return None;
-        }
+        let session = self
+            .session
+            .ys_Frame(|| self.last.as_ref() == Some(&view))?;
         self.last = Some(view.clone());
         Some(BoardFrame { session, view })
     }
@@ -178,7 +177,7 @@ pub(super) fn send_views() {
 }
 
 fn send_view(player: &str, boards: &HashMap<AluId, Board>, watching: &mut Watching) {
-    if watching.session.is_none() {
+    if !watching.session.ys_IsOpen() {
         return;
     }
     let Some(board) = boards.get(&watching.alu) else {
@@ -203,7 +202,7 @@ fn unwatch(player: &str, session: u64) {
     let mut watchers = WATCHERS.lock();
     if watchers
         .get(player)
-        .is_some_and(|w| w.session == Some(session))
+        .is_some_and(|w| w.session.ys_Matches(session))
     {
         watchers.remove(player);
     }
@@ -217,7 +216,7 @@ fn change_board(player: &str, request: Request) {
     let mut watchers = WATCHERS.lock();
     let Some(watching) = watchers
         .get_mut(player)
-        .filter(|w| w.alu == alu && w.session.is_some())
+        .filter(|w| w.alu == alu && w.session.ys_IsOpen())
     else {
         return;
     };

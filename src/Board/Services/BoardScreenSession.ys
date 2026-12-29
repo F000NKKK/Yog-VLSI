@@ -1,0 +1,42 @@
+/// The identity of one opening of the board screen. The client generates
+/// an ID; the server adopts it. Zero is a valid ID after unsigned wrap.
+/// The host owns the graph and snapshots; stale frames skip identity checks
+/// and duplicate snapshots never replace the current view.
+public sealed class BoardScreenSession {
+    private u64 _generation = 0;
+    private bool _open = false;
+
+    public bool IsOpen => _open;
+
+    public u64 Open() {
+        _generation += 1u64;
+        _open = true;
+        return _generation;
+    }
+
+    public void Watch(u64 session) {
+        _generation = session;
+        _open = true;
+    }
+
+    public readonly u64? Current() {
+        if (_open) { return _generation; }
+        return null;
+    }
+
+    public u64? Close() {
+        let session = Current();
+        _open = false;
+        return session;
+    }
+
+    public readonly bool Matches(u64 session) => _open && _generation == session;
+
+    public readonly bool Accept(u64 session, Func<bool> sameBoard) =>
+        Matches(session) && sameBoard();
+
+    public readonly u64? Frame(Func<bool> unchanged) {
+        if (!_open || unchanged()) { return null; }
+        return _generation;
+    }
+}
