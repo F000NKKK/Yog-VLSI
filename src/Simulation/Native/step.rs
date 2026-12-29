@@ -3,6 +3,7 @@
 
 use std::cell::RefCell;
 
+use super::grid::cell_at_mut;
 use super::{BlockType, FNV_OFFSET, RedstoneVM};
 use yog_script_native::{YsCircuitFingerprint, YsSimulationSettleLoop, YsSimulationStepSchedule};
 
@@ -92,14 +93,10 @@ impl RedstoneVM {
 
     /// `k` steps of timers only: each running timer `k` lower, the clock `k` on.
     pub(super) fn count_down(&mut self, k: u32) {
-        let cells: Vec<u32> = self
-            .components
-            .iter()
-            .chain(&self.movers)
-            .copied()
-            .collect();
-        for i in cells {
-            let c = self.get_mut(i);
+        // A dropper appears in both indexes. Keep both visits in their
+        // original order while borrowing the cell storage independently.
+        for &i in self.components.iter().chain(&self.movers) {
+            let c = cell_at_mut(&mut self.layers, self.shift, i);
             if c.timer > 0 {
                 c.timer -= k as u8;
             }

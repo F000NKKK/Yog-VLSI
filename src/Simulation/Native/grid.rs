@@ -11,6 +11,17 @@ use std::collections::HashMap;
 /// a circuit runs the same every time.
 const RNG_SEED: u64 = 0x9E37_79B9_7F4A_7C15;
 
+/// Borrow the grid storage independently of its cell-index lists, retaining
+/// the same lazy layer allocation as ordinary mutable cell access.
+#[inline]
+pub(super) fn cell_at_mut(layers: &mut [Option<Box<[Cell]>>], shift: u32, i: u32) -> &mut Cell {
+    let len = 1u32 << (2 * shift);
+    let offset = (i & (len - 1)) as usize;
+    let cells = layers[(i >> (2 * shift)) as usize]
+        .get_or_insert_with(|| vec![AIR; len as usize].into_boxed_slice());
+    &mut cells[offset]
+}
+
 impl RedstoneVM {
     /// A world `size` cells on each side (rounded up to a power of two;
     /// every tier's is one).
@@ -100,11 +111,7 @@ impl RedstoneVM {
     /// Mutable access to a cell that holds a block (its layer exists).
     #[inline]
     pub(super) fn get_mut(&mut self, i: u32) -> &mut Cell {
-        let len = self.layer_len();
-        let offset = (i & (len - 1)) as usize;
-        let cells = self.layers[(i >> (2 * self.shift)) as usize]
-            .get_or_insert_with(|| vec![AIR; len as usize].into_boxed_slice());
-        &mut cells[offset]
+        cell_at_mut(&mut self.layers, self.shift, i)
     }
 
     pub fn cell(&self, x: u32, y: u32, z: u32) -> &Cell {

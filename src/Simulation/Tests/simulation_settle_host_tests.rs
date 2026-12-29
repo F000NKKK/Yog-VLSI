@@ -1,3 +1,4 @@
+use super::countdown_host_tests::previous_count_down;
 use super::inventory_snapshots::full_state;
 use crate::vm::resident::{assert_nested_native, inventory_fixture, nested_fixture};
 use crate::vm::{BlockType, Facing, PortMode, RedstoneVM};
@@ -28,7 +29,7 @@ fn previous(
         if after.is_none() && untimed == before_untimed && vm.idle_but_timers() {
             let k = vm.min_timer().saturating_sub(1).min(budget - n);
             if k > 0 {
-                vm.count_down(k);
+                previous_count_down(vm, k);
                 n += k;
                 before = vm.state_parts().0;
             }

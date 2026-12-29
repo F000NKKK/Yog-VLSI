@@ -382,3 +382,6 @@ mod simulation_step_host_tests;
 
 #[path = "../../Tests/simulation_settle_host_tests.rs"]
 mod simulation_settle_host_tests;
+
+#[path = "../../Tests/countdown_host_tests.rs"]
+mod countdown_host_tests;
