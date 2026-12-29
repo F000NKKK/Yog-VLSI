@@ -385,3 +385,6 @@ mod simulation_settle_host_tests;
 
 #[path = "../../Tests/countdown_host_tests.rs"]
 mod countdown_host_tests;
+
+#[path = "../../Tests/nested_run_host_tests.rs"]
+mod nested_run_host_tests;

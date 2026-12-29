@@ -52,7 +52,7 @@ fn count_allocation() {
     });
 }
 
-fn measured(run: impl FnOnce()) -> usize {
+pub(super) fn measured(run: impl FnOnce()) -> usize {
     struct Reset;
     impl Drop for Reset {
         fn drop(&mut self) {

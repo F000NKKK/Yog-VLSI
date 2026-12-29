@@ -9,6 +9,7 @@ use super::cell::pack_faces;
 use super::nested::Buses;
 use super::{BlockType, Cell, ComparatorMode, Facing, FastMap, NestedPin, RedstoneVM};
 use std::collections::VecDeque;
+use yog_script_native::YsNestedRunSchedule;
 
 /// Steps a dropper waits after being powered before it drops.
 const DROPPER_DELAY: u8 = 2;
@@ -188,7 +189,8 @@ impl RedstoneVM {
         }
         // Nested ALUs: their faces' power in, their chips run, their faces' levels out.
         let mut touched = Vec::new();
-        for i in self.alus_to_run() {
+        let mut run = self.alus_to_run();
+        for &i in &run {
             let cell = *self.get(i);
             if cell.block != BlockType::Alu {
                 continue;
@@ -199,6 +201,8 @@ impl RedstoneVM {
                 touched.push(i);
             }
         }
+        run.clear();
+        self.alu_run_scratch = run;
         for (i, next) in changes {
             *self.get_mut(i) = next;
         }
@@ -283,20 +287,28 @@ impl RedstoneVM {
 
     /// The nested ALUs to run: those a read channel changed for, those
     /// still settling, and those that read their faces.
-    fn alus_to_run(&mut self) -> Vec<u32> {
+    pub(super) fn alus_to_run(&mut self) -> Vec<u32> {
         self.ensure_buses();
-        let mut run: Vec<u32> = std::mem::take(&mut self.dirty).into_iter().collect();
-        run.extend(self.unstable.iter().copied());
-        run.extend(
-            self.buses
-                .as_ref()
-                .map(|b| b.always.as_slice())
-                .unwrap_or_default()
-                .iter()
-                .copied(),
+        // Detach dirty before executing any ALU; writes made by the run
+        // itself are scheduled for the next step. The other sources are
+        // already sorted, and remain borrowed only while building the queue.
+        let mut dirty = std::mem::take(&mut self.dirty).into_iter();
+        let mut unstable = self.unstable.iter().copied();
+        let mut always = self
+            .buses
+            .as_ref()
+            .map(|b| b.always.as_slice())
+            .unwrap_or_default()
+            .iter()
+            .copied();
+        let mut run = std::mem::take(&mut self.alu_run_scratch);
+        debug_assert!(run.is_empty());
+        YsNestedRunSchedule::new().ys_Merge(
+            || dirty.next().map_or(-1, i64::from),
+            || unstable.next().map_or(-1, i64::from),
+            || always.next().map_or(-1, i64::from),
+            |id| run.push(id as u32),
         );
-        run.sort_unstable();
-        run.dedup();
         run
     }
 

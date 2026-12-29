@@ -155,6 +155,8 @@ pub struct RedstoneVM {
     dirty: std::collections::BTreeSet<u32>,
     /// Nested ALUs not settled yet (run every step till they are).
     unstable: std::collections::BTreeSet<u32>,
+    /// Storage for the detached nested run schedule, empty between steps.
+    alu_run_scratch: Vec<u32>,
     /// Fed readers ([`Buses::fed`]) to look at next step.
     dirty_readers: std::collections::BTreeSet<u32>,
 }

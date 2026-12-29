@@ -51,6 +51,7 @@ impl RedstoneVM {
             buses: None,
             dirty: std::collections::BTreeSet::new(),
             unstable: std::collections::BTreeSet::new(),
+            alu_run_scratch: Vec::new(),
             dirty_readers: std::collections::BTreeSet::new(),
         }
     }

@@ -1,0 +1,24 @@
+/// Select each nested ALU at most once in ascending cell-index order.
+/// Inputs are monotone streams of full u32 cell IDs widened to i64;
+/// -1 denotes exhaustion. The owner snapshots the schedule before execution.
+public sealed class NestedRunSchedule {
+    public readonly void Merge(Func<i64> dirty, Func<i64> unstable,
+        Func<i64> always, Action<i64> append) {
+        let mut a = dirty();
+        let mut b = unstable();
+        let mut c = always();
+        let mut previous = -1i64;
+        while (a >= 0i64 || b >= 0i64 || c >= 0i64) {
+            let mut next = a;
+            if (next < 0i64 || (b >= 0i64 && b < next)) { next = b; }
+            if (next < 0i64 || (c >= 0i64 && c < next)) { next = c; }
+            if (next != previous) {
+                append(next);
+                previous = next;
+            }
+            if (a == next) { a = dirty(); }
+            if (b == next) { b = unstable(); }
+            if (c == next) { c = always(); }
+        }
+    }
+}
