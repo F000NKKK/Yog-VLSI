@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../.."
 : "${YOG_SCRIPT_GENERATOR:?Path to source-built yog-script-generator}"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-"$YOG_SCRIPT_GENERATOR" script src/Simulation/Nested/Services/NestedRunSchedule.ys > "$work/nested-run-generated.rs"
+"$YOG_SCRIPT_GENERATOR" script src/simulation/nested/services/NestedRunSchedule.ys > "$work/nested-run-generated.rs"
 cp tools/script-parity/native-nested-run-driver.rs "$work/probe.rs"
 for mode in Debug Release; do
     flags=()

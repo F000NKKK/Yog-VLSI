@@ -7,19 +7,19 @@ use yog_script_run::{Interp, Program, Value};
 const SCRIPT: &str = concat!(
     include_str!("../fixtures/WirePropagation.ys"),
     "\n",
-    include_str!("../../../src/Simulation/Wires/Models/WireTopology.ys"),
+    include_str!("../../../src/simulation/wires/models/WireTopology.ys"),
     "\n",
-    include_str!("../../../src/Simulation/Cells/Models/BoardGeometry.ys"),
+    include_str!("../../../src/simulation/cells/models/BoardGeometry.ys"),
     "\n",
-    include_str!("../../../src/Simulation/Components/Systems/CellElectrical.ys"),
+    include_str!("../../../src/simulation/components/systems/CellElectrical.ys"),
     "\n",
-    include_str!("../../../src/Simulation/Cells/Models/BlockCode.ys"),
+    include_str!("../../../src/simulation/cells/models/BlockCode.ys"),
     "\n",
-    include_str!("../../../src/Simulation/Cells/Models/FaceDirection.ys"),
+    include_str!("../../../src/simulation/cells/models/FaceDirection.ys"),
     "\n",
-    include_str!("../../../src/Simulation/Wires/Systems/WireScratch.ys"),
+    include_str!("../../../src/simulation/wires/systems/WireScratch.ys"),
     "\n",
-    include_str!("../../../src/Simulation/Wires/Systems/WireWorkspace.ys"),
+    include_str!("../../../src/simulation/wires/systems/WireWorkspace.ys"),
     "\ni32[] SettleWire(in i32[] sources, in i32[] offsets, in i32[] links) => WirePropagation.SettleWire(in sources, in offsets, in links);"
 );
 

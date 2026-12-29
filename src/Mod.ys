@@ -1,0 +1,17 @@
+/// Authored entry point for the VLSI mod. The SDK adapter binds native
+/// registry operations until their implementations are migrated to Yog Script.
+mod Mod {
+    public static void Register(Action initializing, Action registerScript,
+        Action setupWorkbench, Action setupAlu, Action setupBoard,
+        Action setupPort, Action setupDisplayUi, Action registerDisplay,
+        Action registerEditor, Action registerCommands, Action registerCables,
+        Action registerLifecycle, Action ready) {
+        initializing();
+        registerScript();
+        Lifecycle.Initialize(setupWorkbench, setupAlu, setupBoard, setupPort,
+            setupDisplayUi, registerDisplay, registerEditor, registerCommands,
+            registerCables);
+        registerLifecycle();
+        ready();
+    }
+}

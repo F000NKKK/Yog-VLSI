@@ -3,4 +3,4 @@
 set -euo pipefail
 exec "$(dirname "$0")/run-authored-services-jvm-local.sh" \
     ResidentOutputsParity \
-    src/Simulation/Resident/Services/ResidentOutputs.ys
+    src/simulation/resident/services/ResidentOutputs.ys

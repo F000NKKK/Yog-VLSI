@@ -14,7 +14,7 @@ p=Path(sys.argv[1])
 parts=['#![crate_type="lib"]','const GOLDEN: u32=0x9E37_79B9;','const LOOKS_POWER_SHIFT:u32=24;',
        'const MAX_POWER:u8=15;', '#[derive(Clone,Copy)] struct Cell {power:u8,watched:u32}']
 for name,cell,components in [('old',p/'old-cell.rs',p/'old-components.rs'),
-                             ('new',Path('src/Simulation/Native/cell.rs'),Path('src/Simulation/Native/components.rs'))]:
+                             ('new',Path('src/simulation/native/cell.rs'),Path('src/simulation/native/components.rs'))]:
     s=cell.read_text();start=s.index('        let c = self.block.code();')+len('        let c = self.block.code();\n')
     end=s.index('\n    }',start)
     parts.append(f'#[unsafe(no_mangle)] pub fn {name}_fingerprint(c:u64, shown:u32)->u32 {{\n'+s[start:end]+'\n}')
@@ -27,8 +27,8 @@ for name,cell,components in [('old',p/'old-cell.rs',p/'old-components.rs'),
 (p/'main.rs').write_text('\n'.join(parts)+'\n')
 PY
 cat > "$work/generated.rs" <<EOF2
-include!(r#"$PWD/obj/script-generated/rust/src/Simulation/Components/Models/ObserverFingerprint.g.rs"#);
-include!(r#"$PWD/obj/script-generated/rust/src/Simulation/Components/Models/ObserverTransition.g.rs"#);
+include!(r#"$PWD/obj/script-generated/rust/src/simulation/components/models/ObserverFingerprint.g.rs"#);
+include!(r#"$PWD/obj/script-generated/rust/src/simulation/components/models/ObserverTransition.g.rs"#);
 EOF2
 rustc --edition 2024 -O --crate-type=rlib --crate-name yog_script_native "$work/generated.rs" -o "$work/libyog_script_native.rlib"
 rustc --edition 2024 -O --emit=asm "$work/main.rs" --extern "yog_script_native=$work/libyog_script_native.rlib" -o "$work/compare.s"

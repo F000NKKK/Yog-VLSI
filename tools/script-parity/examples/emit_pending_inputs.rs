@@ -5,8 +5,8 @@ fn main() {
     let root = PathBuf::from(args.next().expect("VLSI root"));
     let output = PathBuf::from(args.next().expect("Java output directory"));
     let sources = [
-        ("PortInputState.ys", "src/Cables/Models/PortInputState.ys"),
-        ("PendingInputs.ys", "src/Cables/Services/PendingInputs.ys"),
+        ("PortInputState.ys", "src/cables/models/PortInputState.ys"),
+        ("PendingInputs.ys", "src/cables/services/PendingInputs.ys"),
     ]
     .map(|(name, path)| {
         (

@@ -40,7 +40,7 @@ def main():
         env = dict(os.environ, YOG_HOME=str(home), YOG_TARGETS=args.platform, JAVA_HOME=str(jdk), PATH=str(jdk / 'bin') + os.pathsep + os.environ.get('PATH', ''))
         env.pop('YOG_PRODUCT_ID', None)
         with (probe / 'src/native_quote.g.rs').open('wb') as generated:
-            subprocess.run([generator, 'script', ROOT / 'src/Fabrication/Services/FabricationQuote.ys'], env=env, stdout=generated, check=True)
+            subprocess.run([generator, 'script', ROOT / 'src/fabrication/services/FabricationQuote.ys'], env=env, stdout=generated, check=True)
         subprocess.run([compiler, 'build'], cwd=probe, env=env, check=True)
         classes = tmp / 'classes'
         classes.mkdir()

@@ -1,14 +1,14 @@
 fn main() {
     let source = concat!(
-        include_str!("../../../src/Editor/Models/EditorRegion.ys"),
+        include_str!("../../../src/editor/models/EditorRegion.ys"),
         "\n",
-        include_str!("../../../src/Editor/Models/EditorRoom.ys"),
+        include_str!("../../../src/editor/models/EditorRoom.ys"),
         "\n",
-        include_str!("../../../src/Editor/Models/EditorGridAxis.ys"),
+        include_str!("../../../src/editor/models/EditorGridAxis.ys"),
         "\n",
-        include_str!("../../../src/Editor/Models/EditorGridFace.ys"),
+        include_str!("../../../src/editor/models/EditorGridFace.ys"),
         "\n",
-        include_str!("../../../src/Editor/Models/EditorSkinGrid.ys")
+        include_str!("../../../src/editor/models/EditorSkinGrid.ys")
     );
     let checked = yog_script_analyze::check("EditorSkinGrid.ys", source);
     assert!(checked.problems.is_empty(), "{:#?}", checked.problems);

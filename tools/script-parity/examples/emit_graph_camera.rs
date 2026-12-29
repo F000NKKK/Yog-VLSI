@@ -5,15 +5,15 @@ fn main() {
     let sources = [
         (
             "GraphPoint.ys",
-            include_str!("../../../src/Alu/Models/GraphPoint.ys"),
+            include_str!("../../../src/alu/models/GraphPoint.ys"),
         ),
         (
             "GraphCameraState.ys",
-            include_str!("../../../src/Alu/Models/GraphCameraState.ys"),
+            include_str!("../../../src/alu/models/GraphCameraState.ys"),
         ),
         (
             "GraphCamera.ys",
-            include_str!("../../../src/Alu/Models/GraphCamera.ys"),
+            include_str!("../../../src/alu/models/GraphCamera.ys"),
         ),
     ];
     let declarations: Vec<_> = sources

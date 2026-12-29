@@ -20,9 +20,9 @@ VLSI_ELECTRICAL_FIXTURES="$work/cells.bin" VLSI_PHASE_FIXTURES="$work/phases.bin
 VLSI_TOPOLOGY_FIXTURES="$work/topology.bin" VLSI_WIRE_FIXTURES="$work/wires.bin" \
     cargo test --locked --manifest-path obj/Cargo.toml --lib native::vm::tests::wire_snapshots::export_native_wire_ \
     -- --ignored | tee "$work/wire-reference.log"
-"$generator" script src/Simulation/Cells/Models/{FaceDirection,BlockCode}.ys \
-    src/Simulation/Cells/Models/BoardGeometry.ys src/Simulation/Wires/Models/{WireTopology,WireShape,WireSignal}.ys \
-    src/Simulation/Components/Systems/{CellElectrical,PowerBeforeWire,PowerReception}.ys src/Simulation/Wires/Systems/WireScratch.ys \
+"$generator" script src/simulation/cells/models/{FaceDirection,BlockCode}.ys \
+    src/simulation/cells/models/BoardGeometry.ys src/simulation/wires/models/{WireTopology,WireShape,WireSignal}.ys \
+    src/simulation/components/systems/{CellElectrical,PowerBeforeWire,PowerReception}.ys src/simulation/wires/systems/WireScratch.ys \
     >"$work/electrical.g.rs"
 # A separate crate exercises the generated public surface; inspect optimized
 # assembly (host architecture) without changing source or target features.

@@ -4,12 +4,12 @@ The existing Rust Port screen remains the default until a real Minecraft
 client has been visually and interactively checked. The equivalent
 experimental screen is authored in:
 
-- `src/Cables/Port/Views/Script/Port.yui` (`x:Class="Port"`, `x:ViewModel="PortViewModel"`)
-- `src/Cables/Port/Views/Script/Port.ys` (instance Done handler and typed service entry points)
-- `src/Cables/Port/ViewModels/PortViewModel.ys` (state and mode-selection commands)
-- `src/Cables/Port/Models/PortMode.ys` (native-compatible domain mode)
+- `src/cables/port/views/script/Port.yui` (`x:Class="Port"`, `x:ViewModel="PortViewModel"`)
+- `src/cables/port/views/script/Port.ys` (instance Done handler and typed service entry points)
+- `src/cables/port/view_models/PortViewModel.ys` (state and mode-selection commands)
+- `src/cables/port/models/PortMode.ys` (native-compatible domain mode)
 
-Yog CLI generates the Rust `obj/generated/Cables/Port/Views/Script/Port.g.rs` adapter and Java
+Yog CLI generates the Rust `obj/generated/cables/port/views/script/Port.g.rs` adapter and Java
 bridge. Neither is maintained by hand. The original widget/layout/theme and
 localization keys are retained. The localized title is supplied at open;
 the VM owns label, mode, channel text, visibility and command state. The
@@ -38,10 +38,10 @@ choose a world target.
 
 ## Validation
 
-Native tests in `src/Cables/Port/Native/tests.rs` cover actual packet schema
+Native tests in `src/cables/port/native/tests.rs` cover actual packet schema
 roundtrip, normalization and malformed submissions (including forged
 dimensions/positions/port kinds). The generated Rust adapter frame is
-checked by a separate test in `src/Cables/Port/Native/script/tests.rs`.
+checked by a separate test in `src/cables/port/native/script/tests.rs`.
 
 The disposable Minecraft 1.19.2/Fabric server probe (see
 [`tests/fabric-resident-probe`](../tests/fabric-resident-probe/README.md))
@@ -83,7 +83,7 @@ and redstone mode/label/channel changes, same-session code-behind invocation,
 rejected/accepted submission and duplicate-submit guard. This probe records
 the generated service request in a test-only substitute for the native bus;
 it does not claim delivery to Minecraft or world modification. The generated
-native `Cables/Port/Views/Script/Port.g.rs` before and after the migration is byte-identical
+native `cables/port/views/script/Port.g.rs` before and after the migration is byte-identical
 (SHA256 `862349acded0c6319d5614c8f5e2dddef520616f61b5692f5e31759b0df9dc4e`).
 
 Remaining gate: launch a real client, check the rendering, click and edit

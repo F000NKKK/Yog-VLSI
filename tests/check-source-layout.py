@@ -21,11 +21,21 @@ def require(condition, detail):
 
 # The SDK owns the crate root. Native code is only the module graph and
 # typed host adapter; domain code stays in the corresponding feature.
-require(not any(p.is_file() for p in src.iterdir()), "loose root source file")
+require({p.name for p in src.iterdir() if p.is_file()} == {"Mod.ys"}, "expected only authored Mod.ys at source root")
+require("Lifecycle.Initialize(" in (src / "Mod.ys").read_text(), "root must delegate component registration")
+require("yog_script_native::ys_Register(" in (src / "native/entrypoint.rs").read_text(), "native adapter must invoke authored root")
 require((src / "native/mod.rs").is_file(), "missing native module graph")
 require((src / "native/entrypoint.rs").is_file(), "missing native lifecycle adapter")
-for generic in ("Models", "Systems", "Services", "Views", "ViewModels", "Tests", "Tooltips"):
+for generic in ("models", "systems", "services", "views", "view_models", "tests", "tooltips"):
     require(not (src / generic).exists(), f"generic root directory: {generic}")
+
+# Domain folders use a single lowercase snake_case style. Type filenames
+# preserve their authored spelling, and platform-specific .github paths
+# are outside the source tree.
+for directory in src.rglob("*"):
+    if directory.is_dir():
+        require(re.fullmatch(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*", directory.name),
+                f"non-snake_case source directory: {directory.relative_to(src)}")
 
 # Case-only collisions break Windows and default macOS filesystems.
 seen = set()
@@ -36,6 +46,7 @@ for p in files:
 
 manifest = tomllib.loads((root / "yog.toml").read_text())
 script = manifest.get("script", {})
+require(script.get("files", {}).get("src/Mod.ys") == "rust", "missing native authored root target")
 for name in script.get("files", {}):
     p = (root / name).resolve()
     require(p.is_file() and p.is_relative_to(src), f"stale script target: {name}")
@@ -73,8 +84,8 @@ if args.generated:
     require("yog_api::resources!();" in generated_root, "missing resource bindings")
     require("yog_api::content!();" in generated_root, "missing content bindings")
     require("yog_api::export_mod!(ScriptMod);" in generated_root, "missing generated ABI export")
-    require("Views/Script/Port.g.rs" not in generated_root and
-            "Views/Script/Display.g.rs" not in generated_root, "duplicate script view ownership")
+    require("views/script/Port.g.rs" not in generated_root and
+            "views/script/Display.g.rs" not in generated_root, "duplicate script view ownership")
     pipes = root / "obj/script-generated/imports/YogPipes.g.ys"
     require(pipes.is_file(), "missing automatically generated Yog Pipes declarations")
     if pipes.is_file():

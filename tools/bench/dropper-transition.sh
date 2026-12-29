@@ -13,7 +13,7 @@ p=Path(sys.argv[1])
 parts=['#![crate_type="lib"]','const DROPPER_DELAY:u8=2;',
        '#[derive(Clone,Copy)] enum BlockType { Dropper { facing:u8, triggered:bool } }',
        '#[derive(Clone,Copy)] struct Cell { block:BlockType, timer:u8 }']
-for name,path in [('old',p/'old.rs'),('new',Path('src/Simulation/Native/components.rs'))]:
+for name,path in [('old',p/'old.rs'),('new',Path('src/simulation/native/components.rs'))]:
     s=path.read_text()
     start=s.index('                let powered = self.piston_powered(i, facing) || self.received(i, true) > 0;')
     start=s.index('\n',start)+1
@@ -25,7 +25,7 @@ for name,path in [('old',p/'old.rs'),('new',Path('src/Simulation/Native/componen
 (p/'main.rs').write_text('\n'.join(parts)+'\n')
 PY
 cat > "$work/generated.rs" <<EOF2
-include!(r#"$PWD/obj/script-generated/rust/src/Simulation/Inventory/Models/DropperTransition.g.rs"#);
+include!(r#"$PWD/obj/script-generated/rust/src/simulation/inventory/models/DropperTransition.g.rs"#);
 EOF2
 rustc --edition 2024 -O --crate-type=rlib --crate-name yog_script_native "$work/generated.rs" -o "$work/libyog_script_native.rlib"
 rustc --edition 2024 -O --emit=asm "$work/main.rs" --extern "yog_script_native=$work/libyog_script_native.rlib" -o "$work/compare.s"

@@ -120,10 +120,10 @@ SDK код, поэтому производительность не требу�
 | Область | Направление |
 |---|---|
 | `src/vm` и `src/Simulation` | Владелец схемы, типизированные хранилища компонентов, последовательные системы электрических фаз и обновления состояния; native fallback для неподдерживаемой семантики |
-| `src/Compilation/Native/mod.rs`, `src/Chip/Designs/mod.rs`, `src/Board/Native` | Предметные модели схем и графов, вычислительные и компиляционные системы; события мира и формат обмена на адаптерах |
+| `src/compilation/native/mod.rs`, `src/chip/designs/mod.rs`, `src/board/Native` | Предметные модели схем и графов, вычислительные и компиляционные системы; события мира и формат обмена на адаптерах |
 | `src/ui` | Отдельные ViewModel, code-behind, представления и тесты на YS, C#-нотация; генерируемый `.g.rs` и нативный UI-хост сохраняются |
-| `src/Cables/Native/mod.rs`, `src/Editor/Native/mod.rs`, `src/Infrastructure/Resources/Native/mod.rs` | Правила и модели предметной области на YS при наличии нужных возможностей; связь с миром, сохранением и ресурсами через узкие адаптеры |
-| `src/gpu`, `src/Infrastructure/Nbt/Native/mod.rs`, `src/Infrastructure/Persistence/mod.rs` | Сначала отделить чистую предметную логику от инфраструктуры; переносить только при сохранении форматов, семантики и измеренной производительности |
+| `src/cables/native/mod.rs`, `src/editor/native/mod.rs`, `src/infrastructure/resources/native/mod.rs` | Правила и модели предметной области на YS при наличии нужных возможностей; связь с миром, сохранением и ресурсами через узкие адаптеры |
+| `src/gpu`, `src/infrastructure/nbt/native/mod.rs`, `src/infrastructure/persistence/mod.rs` | Сначала отделить чистую предметную логику от инфраструктуры; переносить только при сохранении форматов, семантики и измеренной производительности |
 
 **SOLID и Clean Code.** Не переносим набор функций в классы-контейнеры.
 Не вводим статические классы, универсальные helpers, глобальное изменяемое
@@ -258,7 +258,7 @@ Rust 1.100.0 с оптимизацией release, JVM 21 с прогревом. 
 
 ### Система приёма мощности
 
-`Simulation/Components/Systems/PowerReception.ys` владеет отдельными плотными
+`simulation/components/systems/PowerReception.ys` владеет отдельными плотными
 колонками слабой и полученной мощности. Они выделяются при инициализации
 топологии, а не при каждом тике. Статический фасад `AfterWire` и упакованный
 after-wire массив удалены из рабочего JVM пути. Тестовые снимки native
@@ -291,11 +291,11 @@ ThreadMXBean без создания workspace. Медианы:
 
 ### Подготовка мощности и электрические компоненты
 
-`Simulation/Components/Systems/PowerBeforeWire.ys` владеет тремя колонками
+`simulation/components/systems/PowerBeforeWire.ys` владеет тремя колонками
 предварительной фазы: направлением соединений, сильной мощностью
 и источниками проводов. `WireShape` как отдельный статический
 помощник удалён; форма провода вычисляется внутри отвечающей за неё
-системы. `Simulation/Components/Systems/CellElectrical.ys` владеет четырьмя колонками
+системы. `simulation/components/systems/CellElectrical.ys` владеет четырьмя колонками
 классификации, соединений и направленной слабой/сильной мощности.
 Статический `ElectricalLayout` и упакованное представление электрических
 фаз в алгоритмах удалены. Упаковка сохранена только в нативном
@@ -322,7 +322,7 @@ Pre-wire уменьшил выделения на 24–25 %, electrical — ещ
 
 ### Синхронное обновление компонентов
 
-`Simulation/Components/Systems/ComponentTick.ys` владеет пятью независимыми
+`simulation/components/systems/ComponentTick.ys` владеет пятью независимыми
 переиспользуемыми колонками: мощностью читателей и следующим
 кодом, мощностью, таймером и наблюдаемым состоянием каждой ячейки.
 После заполнения всей колонки читателей вычисляются решения всех
@@ -330,7 +330,7 @@ Pre-wire уменьшил выделения на 24–25 %, electrical — ещ
 workspace переносит результат в своё состояние. Это сохраняет
 синхронность, в том числе если наблюдатель расположен перед
 наблюдаемым читателем в порядке индексов. Переиспользуемый
-`Models/RepeaterState.ys` используется нативным и JVM-путями; экземпляр
+`models/RepeaterState.ys` используется нативным и JVM-путями; экземпляр
 состояния переиспользуется системой, а простые правила
 компонентов больше не являются статическими классами-помощниками.
 
@@ -364,7 +364,7 @@ Loader, полного пакета VLSI, горячей перезагрузк�
 
 ## Владение CSR и системой распространения
 
-`Simulation/Wires/Models/WireTopology.ys` владеет отображением проводов в
+`simulation/wires/models/WireTopology.ys` владеет отображением проводов в
 ранги ячеек, смещениями и направленными рёбрами CSR. Система
 `WireWorkspace` создаёт новую топологию и рабочие буферы
 `WireScratch` перед заменой предыдущей; `RedstoneWorkspace` больше
@@ -388,7 +388,7 @@ Minecraft для этого изменения не проводилось. На
 ## Динамические компоненты: планирование поршней
 
 Первый изолированный этап переноса динамической геометрии —
-`src/Simulation/Pistons/Systems/PistonMovementPlanner.ys` (изначально изолированный проверочный кандидат).
+`src/simulation/pistons/systems/PistonMovementPlanner.ys` (изначально изолированный проверочный кандидат).
 Экземпляр владеет очередью и результатом, принимает существующую
 `BoardGeometry` и коды ячеек только для чтения. Размер очереди выводится
 из правила максимум 12 перемещаемых блоков (не из размера платы).
@@ -418,7 +418,7 @@ Minecraft для этого изменения не проводилось. На
 
 ### Атомарное изменение платы
 
-`Simulation/Cells/Models/CellColumns.ys` теперь является владельцем восьми
+`simulation/cells/models/CellColumns.ys` теперь является владельцем восьми
 плотных столбцов действующего `RedstoneWorkspace`; у него нет второго
 набора массивов. Входной кадр проверяется целиком до публикации;
 действующий формат checkpoint, допустимые типы статических схем и
@@ -1038,7 +1038,7 @@ restore остаются независимыми; native owner больше н�
 
 ## Native fabrication quote (initial migration, historical benchmark)
 
-`src/Fabrication/Services/FabricationQuote.ys` compiles to Rust through the per-file
+`src/fabrication/services/FabricationQuote.ys` compiles to Rust through the per-file
 `[script.files]` override in `yog.toml`; the remaining scripts default to JVM.
 The generated Rust module keeps the public `ys_Calculate` entry point and
 registers the same `yog-vlsi:fabrication_quote` provider. Existing external
@@ -1193,7 +1193,7 @@ whole-game timing claim is made. The next native dependency is
 
 ## GPU: протокол регистров
 
-`Graphics/Registers/RegisterWrite.ys` владеет адресами регистров дисплея
+`graphics/registers/RegisterWrite.ys` владеет адресами регистров дисплея
 и правилами декодирования очередной записи (старший байт, знаковное
 расширение, беззнаковое значение). Файл компилируется в Rust через
 `[script.files]`; `gpu/reg.rs` только адаптирует типы байтов и сохраняет
@@ -1216,7 +1216,7 @@ whole-game timing claim is made. The next native dependency is
 
 ## GPU: геометрия сегмента
 
-`Graphics/Raster/RasterSegment.ys` компилируется в Rust и поставляет
+`graphics/raster/RasterSegment.ys` компилируется в Rust и поставляет
 расстояния, направление шага и прежний бюджет обхода Bresenham для
 реального `Raster::line`. Запись RGBA остаётся нативным backend без
 перекодирования буфера. Два варианта полного переноса (packed i32 и
@@ -1258,7 +1258,7 @@ Bresenham и запись четырёх цветовых байтов нахо�
 
 ### Компилируемые таблицы: маска входов и переходы (25.12)
 
-`Compilation/Models/TableInputMask.ys` теперь используется
+`compilation/models/TableInputMask.ys` теперь используется
 реальным `ChipSim::settle`: кодированию двоичных входов передаётся
 существующий `&[u8]` без копирования, промежуточного массива или JNI.
 Прежний предел табулирования (12 входов) объявлен в модели и используется
@@ -1290,7 +1290,7 @@ Bresenham и запись четырёх цветовых байтов нахо�
 
 ### Редактор: геометрия рабочей камеры (25.12)
 
-`Editor/Models/EditorRoom.ys` и `EditorRegion.ys` теперь определяют
+`editor/models/EditorRoom.ys` и `EditorRegion.ys` теперь определяют
 включительные координаты рабочего объёма, барьерной оболочки и внешнего
 декоративного слоя. Нативно скомпилированные записи передаются по значению:
 создание и удаление комнаты, сканирование и очистка используют те же
@@ -1336,7 +1336,7 @@ A/B-прогонах не показал устойчивого выигрыша
 
 ### GPU: кольцевой буфер индексов (25.12)
 
-`Graphics/Mesh/MeshBufferWindow.ys` задаёт ёмкость, нормализацию
+`graphics/mesh/MeshBufferWindow.ys` задаёт ёмкость, нормализацию
 адреса, ограничение размера DRAW и два непрерывных участка кольца.
 Приватный Rust-адаптер копирует существующие `u16`-индексы непосредственно
 в итоговый вектор (без промежуточного преобразования, JNI или изменения
@@ -1365,7 +1365,7 @@ Rust 1.100, CPU 3, медианы девяти чередующихся выбо
 
 ### GPU: растеризация треугольников (25.12)
 
-В `Graphics/Raster/RasterTriangle.ys` перенесены отсечение границ,
+В `graphics/raster/RasterTriangle.ys` перенесены отсечение границ,
 вычисление барицентрических весов, проверка глубины и запись цвета.
 Rust передаёт девять скалярных координат и заимствует исходные
 `[[u8; 4]]` (как байты) и `[f32]` без JNI, новой аллокации,
@@ -1417,7 +1417,7 @@ Rust передаёт девять скалярных координат и за
 
 В реальном `Raster::faces` расчёт нормали, её длины, направленного
 света и фоновой освещённости перенесены в нативную
-`Graphics/Lighting/FaceLighting.ys`. Три вершины представляются
+`graphics/lighting/FaceLighting.ys`. Три вершины представляются
 неизменяемыми `ViewVertex` (три binary32, 12 байт), без heap,
 JNI или преобразования массива кадра. Исходные порядок операций,
 нормализация света, нижние ограничения и NaN-семантика сохранены.
@@ -1565,7 +1565,7 @@ readonly record, что и для классов; отдельный двухк�
 
 ## Камера и обработка указателя экрана АЛУ
 
-Исходники `Alu/Models/GraphCamera.ys`, `GraphCameraState.ys` и
+Исходники `alu/models/GraphCamera.ys`, `GraphCameraState.ys` и
 `GraphPoint.ys` теперь компилируются непосредственно в Rust.
 Они отвечают за преобразование координат, перенос камеры и увеличение
 вокруг точки под указателем. Нативный адаптер сохраняет прежний Copy-формат
@@ -1716,7 +1716,7 @@ requests, не измерение всей VM или игры. Fixture:
 
 ## Глубины графа АЛУ
 
-`Alu/Models/GraphFlowDepths.ys` компилируется в Rust и владеет
+`alu/models/GraphFlowDepths.ys` компилируется в Rust и владеет
 плотным индексом глубин по идентификатору слота (u8 в протоколе АЛУ).
 Нулевое внутреннее значение означает отсутствие слота, остальные значения
 хранят глубину плюс один. Адаптер передаёт номера фактических слотов и
@@ -1751,7 +1751,7 @@ Canvas-теста (simple, full_adder, decoder) побайтово совпад�
 
 ## GPU: компактная карта вершин mesh
 
-`Graphics/Mesh/MeshVertexMap.ys` владеет плотной картой рангов для
+`graphics/mesh/MeshVertexMap.ys` владеет плотной картой рангов для
 фактически адресованного диапазона вершин. Снимок сохраняет порядок вершин
 по возрастанию адреса и порядок индексов исходной команды; исходный
 владеющий буфер индексов переиспользуется для компактных рангов. Для
@@ -1783,7 +1783,7 @@ Canvas-теста (simple, full_adder, decoder) побайтово совпад�
 
 ## ALU: геометрия мировых колонок
 
-`Alu/Models/GraphColumnLayout.ys` определяет неизменяемые параметры
+`alu/models/GraphColumnLayout.ys` определяет неизменяемые параметры
 колонок и рассчитывает шаг и ширину раскладки; `GraphColumnGeometry.ys`
 представляет результат. Rust-адаптер использует эти же константы при
 отрисовке, не дублирует формулу. Масштабирование не меняет мировые
@@ -2840,8 +2840,8 @@ Rust и nullable scalar returns; beta.15 ещё не содержит этого
 
 ### Сервис `BoardBusDrives` на Yog Script
 
-`src/Board/Services/BoardBusDrives.ys` владеет шестью ленивыми слотами
-`BoardBusDriveState?[]`; прежний `src/Board/Native/bus_drives.rs` удалён.
+`src/board/services/BoardBusDrives.ys` владеет шестью ленивыми слотами
+`BoardBusDriveState?[]`; прежний `src/board/native/bus_drives.rs` удалён.
 Состояние каждой стороны и её изменённые каналы остаются локальными.
 Сервис публикует сначала все обновления, затем удаления, в порядке сторон и
 первой записи канала. Rust вызывает сгенерированные `ys_Stage` и `ys_Commit`
@@ -2862,7 +2862,7 @@ Rust и nullable scalar returns; beta.15 ещё не содержит этого
 
 ### Сервис resident-входов `PendingInputs` на Yog Script
 
-`src/Cables/Services/PendingInputs.ys` владеет упорядоченным
+`src/cables/services/PendingInputs.ys` владеет упорядоченным
 `List<PortInputState>`, выполняет регистрацию, поиск, коалесценцию и
 формирование двух последовательностей изменений. Нативный компилятор
 хранит 8-байтовые записи (вместе с полным u32 ID) непосредственно в Vec,
@@ -2871,7 +2871,7 @@ Rust и nullable scalar returns; beta.15 ещё не содержит этого
 При пустом кадре список не обходится. Дубликат ID сохраняет последнее
 начальное значение. Rust теперь только собирает слова нативного
 протокола и вызывает существующие `advance`/replay. Исходный
-`Simulation/Native/resident/inputs.rs` удалён.
+`simulation/native/resident/inputs.rs` удалён.
 
 Порядок unsigned ID, возврат к отправленному уровню с промежуточным
 первым импульсом, независимые кадры и сброс признака изменения сохранены.
@@ -2918,12 +2918,12 @@ Minecraft не запускался.
 
 ### Исполнение resident-кадра SimulationBatch
 
-src/Simulation/Resident/Services/SimulationBatch.ys владеет исходным
+src/simulation/resident/services/SimulationBatch.ys владеет исходным
 массивом слов и хранит бюджет и признак нового тика. Порядок исполнения
 (сброс тика, пары входных слов, settle) задаётся одним авторским сервисом.
 Неполная последняя пара по-прежнему игнорируется. Callback
 Func<u32, i32[]> возвращает владеющий буфер ответа без копии.
-Старый тип и цикл в Simulation/Native/resident/batch.rs удалены;
+Старый тип и цикл в simulation/native/resident/batch.rs удалены;
 batch_host.rs оставляет только обращение к реальному native VM,
 конверсию его индексных слов и создание ответа. Journal использует
 свойства сгенерированного класса, формат кадров и политика recovery
@@ -2942,7 +2942,7 @@ batch_host.rs оставляет только обращение к реальн
 
 ### Учёт границ восстановления через JournalBudget
 
-src/Simulation/Resident/Services/JournalBudget.ys теперь владеет реальными
+src/simulation/resident/services/JournalBudget.ys теперь владеет реальными
 счётчиками объёма истории и шагов. Он считает входные и ответные слова,
 слово бюджета и необязательное слово тика, сохраняет минимальный предел
 32 шага, выбирает due по двум лимитам и сбрасывает счётчики только после
@@ -3300,7 +3300,7 @@ reconciliation, 3 восстановления после сбоя. Minecraft н
 
 ### Авторская инициализация модификации
 
-В `Infrastructure/Lifecycle/Lifecycle.ys` добавлен `Initialize`:
+В `infrastructure/lifecycle/Lifecycle.ys` добавлен `Initialize`:
 13 именованных операций в исходном порядке (начальный лог, Script
 providers, workbench, ALU, board, port, display UI, display controller,
 editor, commands, cables, server lifecycle, ready). Rust сохраняет
@@ -3352,16 +3352,16 @@ snapshots; строгий Clippy и форматирование.
 `YogVlsi` — alias `ScriptMod`. `src/native/entrypoint.rs` связывает
 13 операций с авторским `Lifecycle.Initialize` и принимает typed
 Script registration callback от генератора. Native Tick/Started/Saving
-adapter расположен в `Infrastructure/Lifecycle/Native/`.
+adapter расположен в `infrastructure/lifecycle/native/`.
 Сгенерированный callback не позволяет пропустить или повторить
-Script регистрацию; условные Port/Display screens имеют прежнего
+Script регистрацию; условные port/Display screens имеют прежнего
 единственного владельца и настройки, второй adapter не включается.
 Rust реализация остальных native подсистем ещё не удалена.
 
 Две реальные Linux-библиотеки из исходного baseline
 `6e987b2c7d4b3a68009c7dd5aec20bcd7650edb4` и нового checkout без
 lib.rs, с точным SDK выше, загружены независимо через реальный
-`yog_mod_register`. Все 4 комбинации флагов Port/Display:
+`yog_mod_register`. Все 4 комбинации флагов port/Display:
 195/197/197/199 записей (788), 69–73 подписки, 14 providers
 и descriptors, 38 content, 3 команды и 2 лога. Строгое сравнение
 обнаружило только перестановку независимых post-content
@@ -3394,7 +3394,7 @@ prefix selectors). Подготовка отдельной установлен�
 
 ### Внешняя фаза вычисления вложенной ALU
 
-`Simulation/Nested/Services/NestedAluRun.ys` (native target)
+`simulation/nested/services/NestedAluRun.ys` (native target)
 владеет порядком одного вычисления: сначала ленивое сравнение
 устойчивого состояния, ключа faces/buses и прочитанных каналов;
 первичная публикация выходных слотов с отдельной фиксацией primed;
@@ -3435,7 +3435,7 @@ Minecraft не запускался.
 
 ### Управление выходными шинами вложенной ALU
 
-`Simulation/Nested/Services/NestedBusDrive.ys` (native target)
+`simulation/nested/services/NestedBusDrive.ys` (native target)
 владеет проходом по маршрутам платы и решением о смене состояния
 драйвера: проверка физического подключения по face modulo FACES,
 ленивое чтение источника, различие отсутствующего сигнала (-1)
@@ -3472,7 +3472,7 @@ Minecraft не запускался.
 
 ### Распространение уровней по слотам вложенной ALU
 
-`Simulation/Nested/Services/NestedSlotPropagation.ys` (native target)
+`simulation/nested/services/NestedSlotPropagation.ys` (native target)
 владеет четырьмя фазами: первичная запись выходов с прежним
 zip-порядком и без invalidation, сэмплирование сначала faces, затем
 read channels, публикация выходов всех уже вычисленных дочерних схем
@@ -3510,7 +3510,7 @@ Minecraft не запускался.
 
 ### Выполнение последовательности дочерних схем
 
-`Simulation/Nested/Services/NestedChildBatch.ys` (native target)
+`simulation/nested/services/NestedChildBatch.ys` (native target)
 владеет порядком попыток выполнения и фиксацией результата каждого
 дочернего чипа. Существующий общий `NestedChildStepPolicy.ys`
 продолжает определять обработку входов, независимый бюджет и settled
@@ -3549,7 +3549,7 @@ Rust-файлов прошли. Cargo fmt --all --check отдельно отм�
 
 ### Сэмплирование входов и запись портов дочернего чипа
 
-`Simulation/Nested/Services/NestedChildPorts.ys` (native target)
+`simulation/nested/services/NestedChildPorts.ys` (native target)
 владеет порядком подготовки и применения физического sample: сначала
 снимается pending, сбрасывается scratch с резервированием полной
 длины группы, затем по порядку читаются только подключённые слоты,

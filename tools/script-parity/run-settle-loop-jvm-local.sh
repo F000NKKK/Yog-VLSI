@@ -3,5 +3,5 @@
 set -euo pipefail
 exec "$(dirname "$0")/run-authored-services-jvm-local.sh" \
     SettleLoopParity \
-    src/Compilation/Models/CircuitFingerprint.ys \
-    src/Simulation/Services/SimulationSettleLoop.ys
+    src/compilation/models/CircuitFingerprint.ys \
+    src/simulation/services/SimulationSettleLoop.ys

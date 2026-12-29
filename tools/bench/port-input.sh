@@ -8,13 +8,13 @@ WORK=$(mktemp -d)
 trap 'rm -rf -- "$WORK"' EXIT
 cd "$ROOT"
 GENERATOR=${YOG_SCRIPT_GENERATOR:-yog-script-generator}
-git show "$BASE:src/Simulation/Native/resident/inputs.rs" > "$WORK/old.rs"
+git show "$BASE:src/simulation/native/resident/inputs.rs" > "$WORK/old.rs"
 cp tools/bench/port-input.rs "$WORK/main.rs"
-cp src/Cables/Models/PortInputState.ys src/Cables/Services/PendingInputs.ys "$WORK/"
+cp src/cables/models/PortInputState.ys src/cables/services/PendingInputs.ys "$WORK/"
 # The baseline model has the same class name. Keep its file separate and
 # run standalone generation outside the IDE's project lock.
 mkdir "$WORK/baseline"
-git show "$BASE:src/Cables/Models/PortInputState.ys" > "$WORK/baseline/PortInputState.ys"
+git show "$BASE:src/cables/models/PortInputState.ys" > "$WORK/baseline/PortInputState.ys"
 cd "$WORK"
 "$GENERATOR" script baseline/PortInputState.ys > old-generated.rs
 "$GENERATOR" script PortInputState.ys PendingInputs.ys > generated.rs

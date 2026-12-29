@@ -14,12 +14,12 @@ p=Path(sys.argv[1])
 old=(p/'old.rs').read_text()
 assert 'sum += n as f32 / max_stack(&self.items[id as usize]) as f32' in old
 assert '(1.0 + sum / slots as f32 * f32::from(MAX_POWER - 1)).floor() as u8' in old
-new=Path('src/Simulation/Native/items.rs').read_text()
+new=Path('src/simulation/native/items.rs').read_text()
 assert 'fill.ys_AddFilled(' in new and 'fill.ys_AddEmpty()' in new
 assert 'fill.ys_Signal(i32::from(MAX_POWER)).floor() as u8' in new
 PY
 cat > "$work/generated.rs" <<EOF2
-include!(r#"$PWD/obj/script-generated/rust/src/Simulation/Inventory/Models/ContainerFill.g.rs"#);
+include!(r#"$PWD/obj/script-generated/rust/src/simulation/inventory/models/ContainerFill.g.rs"#);
 EOF2
 rustc --edition 2024 -O --crate-type=rlib --crate-name yog_script_native "$work/generated.rs" -o "$work/libyog_script_native.rlib"
 rustc --edition 2024 -O --emit="link=$work/bench,asm=$work/bench.s" tools/bench/container-fill.rs --extern "yog_script_native=$work/libyog_script_native.rlib"

@@ -6,9 +6,9 @@
     unused_mut
 )]
 use std::{hint::black_box, time::Instant};
-include!("../../../obj/script-generated/rust/src/Alu/Models/GraphPoint.g.rs");
-include!("../../../obj/script-generated/rust/src/Alu/Models/GraphWireTrace.g.rs");
-include!("../../../obj/script-generated/rust/src/Alu/Models/GraphWireCurve.g.rs");
+include!("../../../obj/script-generated/rust/src/alu/models/GraphPoint.g.rs");
+include!("../../../obj/script-generated/rust/src/alu/models/GraphWireTrace.g.rs");
+include!("../../../obj/script-generated/rust/src/alu/models/GraphWireCurve.g.rs");
 #[inline(never)]
 fn reference((x1, y1, x2, y2): (f32, f32, f32, f32)) -> (usize, u32) {
     let pull = if x2 >= x1 {

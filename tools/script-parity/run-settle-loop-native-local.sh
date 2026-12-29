@@ -5,8 +5,8 @@ cd "$(dirname "$0")/../.."
 : "${YOG_SCRIPT_GENERATOR:?Path to the matching source-built yog-script-generator}"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-"$YOG_SCRIPT_GENERATOR" script src/Compilation/Models/CircuitFingerprint.ys \
-    src/Simulation/Services/SimulationSettleLoop.ys > "$work/settle-loop-generated.rs"
+"$YOG_SCRIPT_GENERATOR" script src/compilation/models/CircuitFingerprint.ys \
+    src/simulation/services/SimulationSettleLoop.ys > "$work/settle-loop-generated.rs"
 cp tools/script-parity/native-settle-loop-driver.rs "$work/probe.rs"
 for mode in Debug Release; do
     flags=()

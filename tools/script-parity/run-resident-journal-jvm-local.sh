@@ -3,8 +3,8 @@
 set -euo pipefail
 exec "$(dirname "$0")/run-authored-services-jvm-local.sh" \
     ResidentJournalParity \
-    src/Simulation/Resident/Models/ResidentReplay.ys \
-    src/Simulation/Resident/Services/SimulationBatch.ys \
-    src/Simulation/Resident/Services/JournalBudget.ys \
-    src/Simulation/Resident/Services/ConfirmedBatch.ys \
-    src/Simulation/Resident/Services/ResidentJournal.ys
+    src/simulation/resident/models/ResidentReplay.ys \
+    src/simulation/resident/services/SimulationBatch.ys \
+    src/simulation/resident/services/JournalBudget.ys \
+    src/simulation/resident/services/ConfirmedBatch.ys \
+    src/simulation/resident/services/ResidentJournal.ys

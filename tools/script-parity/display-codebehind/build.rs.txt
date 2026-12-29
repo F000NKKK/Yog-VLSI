@@ -12,8 +12,8 @@ fn main() {
             "DisplayBridge.ys",
             "obj/generated/GeneratedYui56696577732f446973706c6179.yui.g.ys",
         ),
-        ("Display.ys", "src/Display/Presentation/Views/Script/Display.ys"),
-        ("DisplayViewModel.ys", "src/Display/Presentation/ViewModels/DisplayViewModel.ys"),
+        ("Display.ys", "src/display/presentation/views/script/Display.ys"),
+        ("DisplayViewModel.ys", "src/display/presentation/view_models/DisplayViewModel.ys"),
     ]
     .into_iter()
     .map(|(name, path)| {

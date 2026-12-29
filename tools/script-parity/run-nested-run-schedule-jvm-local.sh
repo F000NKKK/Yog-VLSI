@@ -3,4 +3,4 @@
 set -euo pipefail
 exec "$(dirname "$0")/run-authored-services-jvm-local.sh" \
     NestedRunScheduleParity \
-    src/Simulation/Nested/Services/NestedRunSchedule.ys
+    src/simulation/nested/services/NestedRunSchedule.ys

@@ -5,51 +5,51 @@ fn main() {
     let sources = [
         (
             "BoardGeometry.ys",
-            include_str!("../../../src/Simulation/Cells/Models/BoardGeometry.ys"),
+            include_str!("../../../src/simulation/cells/models/BoardGeometry.ys"),
         ),
         (
             "BlockCode.ys",
-            include_str!("../../../src/Simulation/Cells/Models/BlockCode.ys"),
+            include_str!("../../../src/simulation/cells/models/BlockCode.ys"),
         ),
         (
             "FaceDirection.ys",
-            include_str!("../../../src/Simulation/Cells/Models/FaceDirection.ys"),
+            include_str!("../../../src/simulation/cells/models/FaceDirection.ys"),
         ),
         (
             "PushReaction.ys",
-            include_str!("../../../src/Simulation/Pistons/Models/PushReaction.ys"),
+            include_str!("../../../src/simulation/pistons/models/PushReaction.ys"),
         ),
         (
             "PistonMovementPlanner.ys",
-            include_str!("../../../src/Simulation/Pistons/Systems/PistonMovementPlanner.ys"),
+            include_str!("../../../src/simulation/pistons/systems/PistonMovementPlanner.ys"),
         ),
         (
             "CellState.ys",
-            include_str!("../../../src/Simulation/Cells/Models/CellState.ys"),
+            include_str!("../../../src/simulation/cells/models/CellState.ys"),
         ),
         (
             "CellChange.ys",
-            include_str!("../../../src/Simulation/Cells/Models/CellChange.ys"),
+            include_str!("../../../src/simulation/cells/models/CellChange.ys"),
         ),
         (
             "CellChanges.ys",
-            include_str!("../../../src/Simulation/Cells/Models/CellChanges.ys"),
+            include_str!("../../../src/simulation/cells/models/CellChanges.ys"),
         ),
         (
             "CellColumns.ys",
-            include_str!("../../../src/Simulation/Cells/Models/CellColumns.ys"),
+            include_str!("../../../src/simulation/cells/models/CellColumns.ys"),
         ),
         (
             "CellBoard.ys",
-            include_str!("../../../src/Simulation/Cells/Models/CellBoard.ys"),
+            include_str!("../../../src/simulation/cells/models/CellBoard.ys"),
         ),
         (
             "PistonMotionSystem.ys",
-            include_str!("../../../src/Simulation/Pistons/Systems/PistonMotionSystem.ys"),
+            include_str!("../../../src/simulation/pistons/systems/PistonMotionSystem.ys"),
         ),
         (
             "PistonMotionFixture.ys",
-            include_str!("../fixtures/Pistons/PistonMotionFixture.ys"),
+            include_str!("../fixtures/pistons/PistonMotionFixture.ys"),
         ),
     ];
     // Match the loader's actual per-file project compiler rather than

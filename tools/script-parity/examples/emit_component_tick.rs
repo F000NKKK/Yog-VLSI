@@ -5,215 +5,215 @@ fn main() {
     let sources = [
         (
             "WireShape.ys",
-            include_str!("../../../src/Simulation/Wires/Models/WireShape.ys"),
+            include_str!("../../../src/simulation/wires/models/WireShape.ys"),
         ),
         (
             "WireSignal.ys",
-            include_str!("../../../src/Simulation/Wires/Models/WireSignal.ys"),
+            include_str!("../../../src/simulation/wires/models/WireSignal.ys"),
         ),
         (
             "ComparatorSignal.ys",
-            include_str!("../../../src/Simulation/Components/Models/ComparatorSignal.ys"),
+            include_str!("../../../src/simulation/components/models/ComparatorSignal.ys"),
         ),
         (
             "DropperTransition.ys",
-            include_str!("../../../src/Simulation/Inventory/Models/DropperTransition.ys"),
+            include_str!("../../../src/simulation/inventory/models/DropperTransition.ys"),
         ),
         (
             "ObserverFingerprint.ys",
-            include_str!("../../../src/Simulation/Components/Models/ObserverFingerprint.ys"),
+            include_str!("../../../src/simulation/components/models/ObserverFingerprint.ys"),
         ),
         (
             "ObserverTransition.ys",
-            include_str!("../../../src/Simulation/Components/Models/ObserverTransition.ys"),
+            include_str!("../../../src/simulation/components/models/ObserverTransition.ys"),
         ),
         (
             "AnalogCableRange.ys",
-            include_str!("../../../src/Simulation/Cables/Models/AnalogCableRange.ys"),
+            include_str!("../../../src/simulation/cables/models/AnalogCableRange.ys"),
         ),
         (
             "AnalogCableRun.ys",
-            include_str!("../../../src/Simulation/Cables/Models/AnalogCableRun.ys"),
+            include_str!("../../../src/simulation/cables/models/AnalogCableRun.ys"),
         ),
         (
             "AnalogCableFace.ys",
-            include_str!("../../../src/Simulation/Cables/Models/AnalogCableFace.ys"),
+            include_str!("../../../src/simulation/cables/models/AnalogCableFace.ys"),
         ),
         (
             "CellRankColumn.ys",
-            include_str!("../../../src/Simulation/Cells/Models/CellRankColumn.ys"),
+            include_str!("../../../src/simulation/cells/models/CellRankColumn.ys"),
         ),
         (
             "AnalogCableFaceColumn.ys",
-            include_str!("../../../src/Simulation/Cables/Models/AnalogCableFaceColumn.ys"),
+            include_str!("../../../src/simulation/cables/models/AnalogCableFaceColumn.ys"),
         ),
         (
             "NestedCheckpoint.ys",
-            include_str!("../../../src/Simulation/Nested/Models/NestedCheckpoint.ys"),
+            include_str!("../../../src/simulation/nested/models/NestedCheckpoint.ys"),
         ),
         (
             "NestedChipFrame.ys",
-            include_str!("../../../src/Simulation/Nested/Models/NestedChipFrame.ys"),
+            include_str!("../../../src/simulation/nested/models/NestedChipFrame.ys"),
         ),
         (
             "NestedChildOutcome.ys",
-            include_str!("../../../src/Simulation/Nested/Models/NestedChildOutcome.ys"),
+            include_str!("../../../src/simulation/nested/models/NestedChildOutcome.ys"),
         ),
         (
             "NestedChildStepPolicy.ys",
-            include_str!("../../../src/Simulation/Nested/Services/NestedChildStepPolicy.ys"),
+            include_str!("../../../src/simulation/nested/services/NestedChildStepPolicy.ys"),
         ),
         (
             "NestedChipInstance.ys",
-            include_str!("../../../src/Simulation/Nested/Models/NestedChipInstance.ys"),
+            include_str!("../../../src/simulation/nested/models/NestedChipInstance.ys"),
         ),
         (
             "DigitalBusTopology.ys",
-            include_str!("../../../src/Simulation/Cables/Models/DigitalBusTopology.ys"),
+            include_str!("../../../src/simulation/cables/models/DigitalBusTopology.ys"),
         ),
         (
             "DigitalBusChannels.ys",
-            include_str!("../../../src/Simulation/Cables/Models/DigitalBusChannels.ys"),
+            include_str!("../../../src/simulation/cables/models/DigitalBusChannels.ys"),
         ),
         (
             "NestedAluSystem.ys",
-            include_str!("../../../src/Simulation/Nested/Systems/NestedAluSystem.ys"),
+            include_str!("../../../src/simulation/nested/systems/NestedAluSystem.ys"),
         ),
         (
             "AnalogCableTopology.ys",
-            include_str!("../../../src/Simulation/Cables/Models/AnalogCableTopology.ys"),
+            include_str!("../../../src/simulation/cables/models/AnalogCableTopology.ys"),
         ),
         (
             "AnalogCableSystem.ys",
-            include_str!("../../../src/Simulation/Cables/Systems/AnalogCableSystem.ys"),
+            include_str!("../../../src/simulation/cables/systems/AnalogCableSystem.ys"),
         ),
         (
             "WireScratch.ys",
-            include_str!("../../../src/Simulation/Wires/Systems/WireScratch.ys"),
+            include_str!("../../../src/simulation/wires/systems/WireScratch.ys"),
         ),
         (
             "WireWorkspace.ys",
-            include_str!("../../../src/Simulation/Wires/Systems/WireWorkspace.ys"),
+            include_str!("../../../src/simulation/wires/systems/WireWorkspace.ys"),
         ),
         (
             "WireTopology.ys",
-            include_str!("../../../src/Simulation/Wires/Models/WireTopology.ys"),
+            include_str!("../../../src/simulation/wires/models/WireTopology.ys"),
         ),
         (
             "CellElectrical.ys",
-            include_str!("../../../src/Simulation/Components/Systems/CellElectrical.ys"),
+            include_str!("../../../src/simulation/components/systems/CellElectrical.ys"),
         ),
         (
             "PowerReception.ys",
-            include_str!("../../../src/Simulation/Components/Systems/PowerReception.ys"),
+            include_str!("../../../src/simulation/components/systems/PowerReception.ys"),
         ),
         (
             "BlockCode.ys",
-            include_str!("../../../src/Simulation/Cells/Models/BlockCode.ys"),
+            include_str!("../../../src/simulation/cells/models/BlockCode.ys"),
         ),
         (
             "FaceDirection.ys",
-            include_str!("../../../src/Simulation/Cells/Models/FaceDirection.ys"),
+            include_str!("../../../src/simulation/cells/models/FaceDirection.ys"),
         ),
         (
             "BoardGeometry.ys",
-            include_str!("../../../src/Simulation/Cells/Models/BoardGeometry.ys"),
+            include_str!("../../../src/simulation/cells/models/BoardGeometry.ys"),
         ),
         (
             "PowerBeforeWire.ys",
-            include_str!("../../../src/Simulation/Components/Systems/PowerBeforeWire.ys"),
+            include_str!("../../../src/simulation/components/systems/PowerBeforeWire.ys"),
         ),
         (
             "RepeaterState.ys",
-            include_str!("../../../src/Simulation/Components/Models/RepeaterState.ys"),
+            include_str!("../../../src/simulation/components/models/RepeaterState.ys"),
         ),
         (
             "ComponentTick.ys",
-            include_str!("../../../src/Simulation/Components/Systems/ComponentTick.ys"),
+            include_str!("../../../src/simulation/components/systems/ComponentTick.ys"),
         ),
         (
             "SettleHistory.ys",
-            include_str!("../../../src/Simulation/Services/SettleHistory.ys"),
+            include_str!("../../../src/simulation/services/SettleHistory.ys"),
         ),
         (
             "RedstoneSimulationService.ys",
-            include_str!("../../../src/Simulation/Services/RedstoneSimulationService.ys"),
+            include_str!("../../../src/simulation/services/RedstoneSimulationService.ys"),
         ),
         (
             "RedstoneWorkspace.ys",
-            include_str!("../../../src/Simulation/Services/RedstoneWorkspace.ys"),
+            include_str!("../../../src/simulation/services/RedstoneWorkspace.ys"),
         ),
         (
             "ResidentLeaseState.ys",
-            include_str!("../../../src/Simulation/Resident/Models/ResidentLeaseState.ys"),
+            include_str!("../../../src/simulation/resident/models/ResidentLeaseState.ys"),
         ),
         (
             "ResidentLease.ys",
-            include_str!("../../../src/Simulation/Resident/Services/ResidentLease.ys"),
+            include_str!("../../../src/simulation/resident/services/ResidentLease.ys"),
         ),
         (
             "ResidentSessions.ys",
-            include_str!("../../../src/Simulation/Resident/Services/ResidentSessions.ys"),
+            include_str!("../../../src/simulation/resident/services/ResidentSessions.ys"),
         ),
         (
             "ResidentSimulationService.ys",
-            include_str!("../../../src/Simulation/Resident/Services/ResidentSimulationService.ys"),
+            include_str!("../../../src/simulation/resident/services/ResidentSimulationService.ys"),
         ),
         (
             "CellState.ys",
-            include_str!("../../../src/Simulation/Cells/Models/CellState.ys"),
+            include_str!("../../../src/simulation/cells/models/CellState.ys"),
         ),
         (
             "CellColumns.ys",
-            include_str!("../../../src/Simulation/Cells/Models/CellColumns.ys"),
+            include_str!("../../../src/simulation/cells/models/CellColumns.ys"),
         ),
         (
             "CellBoard.ys",
-            include_str!("../../../src/Simulation/Cells/Models/CellBoard.ys"),
+            include_str!("../../../src/simulation/cells/models/CellBoard.ys"),
         ),
         (
             "CellChange.ys",
-            include_str!("../../../src/Simulation/Cells/Models/CellChange.ys"),
+            include_str!("../../../src/simulation/cells/models/CellChange.ys"),
         ),
         (
             "CellChanges.ys",
-            include_str!("../../../src/Simulation/Cells/Models/CellChanges.ys"),
+            include_str!("../../../src/simulation/cells/models/CellChanges.ys"),
         ),
         (
             "PushReaction.ys",
-            include_str!("../../../src/Simulation/Pistons/Models/PushReaction.ys"),
+            include_str!("../../../src/simulation/pistons/models/PushReaction.ys"),
         ),
         (
             "PistonMotionSystem.ys",
-            include_str!("../../../src/Simulation/Pistons/Systems/PistonMotionSystem.ys"),
+            include_str!("../../../src/simulation/pistons/systems/PistonMotionSystem.ys"),
         ),
         (
             "PistonMovementPlanner.ys",
-            include_str!("../../../src/Simulation/Pistons/Systems/PistonMovementPlanner.ys"),
+            include_str!("../../../src/simulation/pistons/systems/PistonMovementPlanner.ys"),
         ),
         (
             "InventoryCheckpoint.ys",
-            include_str!("../../../src/Simulation/Inventory/Models/InventoryCheckpoint.ys"),
+            include_str!("../../../src/simulation/inventory/models/InventoryCheckpoint.ys"),
         ),
         (
             "InventoryLayout.ys",
-            include_str!("../../../src/Simulation/Inventory/Models/InventoryLayout.ys"),
+            include_str!("../../../src/simulation/inventory/models/InventoryLayout.ys"),
         ),
         (
             "InventoryImportMode.ys",
-            include_str!("../../../src/Simulation/Inventory/Models/InventoryImportMode.ys"),
+            include_str!("../../../src/simulation/inventory/models/InventoryImportMode.ys"),
         ),
         (
             "InventoryStorage.ys",
-            include_str!("../../../src/Simulation/Inventory/Models/InventoryStorage.ys"),
+            include_str!("../../../src/simulation/inventory/models/InventoryStorage.ys"),
         ),
         (
             "ItemTransferSystem.ys",
-            include_str!("../../../src/Simulation/Inventory/Systems/ItemTransferSystem.ys"),
+            include_str!("../../../src/simulation/inventory/systems/ItemTransferSystem.ys"),
         ),
         (
             "InventoryFixture.ys",
-            include_str!("../fixtures/Inventory/InventoryFixture.ys"),
+            include_str!("../fixtures/inventory/InventoryFixture.ys"),
         ),
     ];
     // Match the loader's actual per-file project compilation. Never concatenate

@@ -1,6 +1,6 @@
 fn main() {
     let name = "GraphFlowDepths.ys";
-    let source = include_str!("../../../src/Alu/Models/GraphFlowDepths.ys");
+    let source = include_str!("../../../src/alu/models/GraphFlowDepths.ys");
     let checked = yog_script_analyze::check_in(name, source, Default::default());
     assert!(checked.problems.is_empty(), "{:#?}", checked.problems);
     let target = yog_script_java::Target {

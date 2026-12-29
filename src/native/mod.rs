@@ -1,35 +1,35 @@
 //! Native SDK module graph; the crate root and registrations are generated.
 
-#[path = "../Board/Native/mod.rs"]
+#[path = "../board/native/mod.rs"]
 pub(crate) mod board;
-#[path = "../Cables/Native/mod.rs"]
+#[path = "../cables/native/mod.rs"]
 pub(crate) mod cables;
-#[path = "../Chip/Native/mod.rs"]
+#[path = "../chip/native/mod.rs"]
 pub(crate) mod chip;
-#[path = "../Infrastructure/Commands/mod.rs"]
+#[path = "../infrastructure/commands/mod.rs"]
 pub(crate) mod commands;
-#[path = "../Compilation/Native/mod.rs"]
+#[path = "../compilation/native/mod.rs"]
 pub(crate) mod compile;
-#[path = "../Chip/Designs/mod.rs"]
+#[path = "../chip/designs/mod.rs"]
 pub(crate) mod designs;
-#[path = "../Display/Controller/Native/mod.rs"]
+#[path = "../display/controller/native/mod.rs"]
 pub(crate) mod display;
-#[path = "../Editor/Native/mod.rs"]
+#[path = "../editor/native/mod.rs"]
 pub(crate) mod editor;
-#[path = "../Graphics/Native/mod.rs"]
+#[path = "../graphics/native/mod.rs"]
 pub(crate) mod gpu;
-#[path = "../Infrastructure/Lifecycle/Native/mod.rs"]
+#[path = "../infrastructure/lifecycle/native/mod.rs"]
 pub(crate) mod lifecycle;
-#[path = "../Infrastructure/Nbt/Native/mod.rs"]
+#[path = "../infrastructure/nbt/native/mod.rs"]
 pub(crate) mod nbt;
-#[path = "../Infrastructure/Resources/Native/mod.rs"]
+#[path = "../infrastructure/resources/native/mod.rs"]
 pub(crate) mod resources;
-#[path = "../Infrastructure/Persistence/mod.rs"]
+#[path = "../infrastructure/persistence/mod.rs"]
 pub(crate) mod saved;
-#[path = "../Infrastructure/Ui/mod.rs"]
+#[path = "../infrastructure/ui/mod.rs"]
 pub(crate) mod ui;
 pub(crate) use ui::port;
-#[path = "../Simulation/Native/mod.rs"]
+#[path = "../simulation/native/mod.rs"]
 pub mod vm;
 
 // Compatibility name for Rust consumers of the former crate root.

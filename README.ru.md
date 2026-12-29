@@ -56,12 +56,12 @@ Yog VLSI (Very Large Scale Integration, СБИС) превращает редс�
 
 ### Расчёт стоимости изготовления на Yog Script
 
-[`FabricationBill.ys`](src/Fabrication/Models/FabricationBill.ys) хранит
+[`FabricationBill.ys`](src/fabrication/models/FabricationBill.ys) хранит
 неокруглённые суммы всех шести материалов. Предпросмотр на верстаке и
 изготовление используют одну нативно скомпилированную модель: строки
 стоимости дочерних чипов обрабатываются по мере обхода без промежуточных
 массивов и копий. Округление выполняется один раз, в самом конце.
-Внешний провайдер [`Fabrication/Services/FabricationQuote.ys`](src/Fabrication/Services/FabricationQuote.ys) сохраняет
+Внешний провайдер [`fabrication/services/FabricationQuote.ys`](src/fabrication/services/FabricationQuote.ys) сохраняет
 прежний интерфейс и использует ту же модель.
 
 ### Симулятор
@@ -90,7 +90,7 @@ Yog VLSI (Very Large Scale Integration, СБИС) превращает редс�
 
 Каждая — настоящая редстоун-схема с тестом таблицы истинности. Схемы — это
 простые текстовые файлы, как добавить свою, описано в
-[src/Chip/Designs/Examples](src/Chip/Designs/Examples/README.md).
+[src/chip/designs/Examples](src/chip/designs/examples/README.md).
 
 <p align="center"><img src="docs/images/board-decoder-ru.png" alt="Дешифратор 2→4 на плате АЛУ" width="820"></p>
 

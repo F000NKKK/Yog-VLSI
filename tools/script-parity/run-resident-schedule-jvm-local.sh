@@ -3,6 +3,6 @@
 set -euo pipefail
 exec "$(dirname "$0")/run-authored-services-jvm-local.sh" \
     ResidentScheduleParity \
-    src/Simulation/Services/SimulationStepSchedule.ys \
-    src/Simulation/Resident/Services/ResidentTickState.ys \
-    src/Simulation/Resident/Services/ResidentStepSchedule.ys
+    src/simulation/services/SimulationStepSchedule.ys \
+    src/simulation/resident/services/ResidentTickState.ys \
+    src/simulation/resident/services/ResidentStepSchedule.ys

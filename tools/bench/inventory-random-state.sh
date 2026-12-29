@@ -11,7 +11,7 @@ from pathlib import Path
 import re,sys
 p=Path(sys.argv[1])
 functions=[]
-for name,source in [('old',p/'old.rs'),('new',Path('src/Simulation/Native/items.rs'))]:
+for name,source in [('old',p/'old.rs'),('new',Path('src/simulation/native/items.rs'))]:
     text=source.read_text()
     start=text.index('        self.rng = self' if name=='old' else '        let draw = yog_script_native::YsInventoryRandomState')
     end=text.index('\n        let Some((slot,',start)
@@ -22,7 +22,7 @@ for name,source in [('old',p/'old.rs'),('new',Path('src/Simulation/Native/items.
 (p/'main.rs').write_text('#![crate_type="lib"]\n'+'\n'.join(functions)+'\n')
 PY
 rustc --edition 2024 -O --crate-type=rlib --crate-name yog_script_native \
-  obj/script-generated/rust/src/Simulation/Inventory/Models/InventoryRandomState.g.rs \
+  obj/script-generated/rust/src/simulation/inventory/models/InventoryRandomState.g.rs \
   -o "$temp/libyog_script_native.rlib"
 rustc --edition 2024 -O --emit=asm "$temp/main.rs" \
   --extern "yog_script_native=$temp/libyog_script_native.rlib" -o "$temp/draw.s"

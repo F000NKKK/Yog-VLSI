@@ -1,24 +1,24 @@
 fn main() {
     let source = concat!(
-        include_str!("../../../src/Simulation/Components/Systems/CellElectrical.ys"),
+        include_str!("../../../src/simulation/components/systems/CellElectrical.ys"),
         "\n",
-        include_str!("../../../src/Simulation/Cells/Models/BlockCode.ys"),
+        include_str!("../../../src/simulation/cells/models/BlockCode.ys"),
         "\n",
-        include_str!("../../../src/Simulation/Cells/Models/FaceDirection.ys"),
+        include_str!("../../../src/simulation/cells/models/FaceDirection.ys"),
         "\n",
-        include_str!("../../../src/Simulation/Cells/Models/BoardGeometry.ys"),
+        include_str!("../../../src/simulation/cells/models/BoardGeometry.ys"),
         "\n",
-        include_str!("../../../src/Simulation/Wires/Models/WireTopology.ys"),
+        include_str!("../../../src/simulation/wires/models/WireTopology.ys"),
         "\n",
         include_str!("../fixtures/WireTopologyFixture.ys"),
         "\n",
-        include_str!("../../../src/Simulation/Wires/Models/WireShape.ys"),
+        include_str!("../../../src/simulation/wires/models/WireShape.ys"),
         "\n",
-        include_str!("../../../src/Simulation/Wires/Models/WireSignal.ys"),
+        include_str!("../../../src/simulation/wires/models/WireSignal.ys"),
         "\n",
-        include_str!("../../../src/Simulation/Components/Systems/PowerBeforeWire.ys"),
+        include_str!("../../../src/simulation/components/systems/PowerBeforeWire.ys"),
         "\n",
-        include_str!("../../../src/Simulation/Components/Systems/PowerReception.ys")
+        include_str!("../../../src/simulation/components/systems/PowerReception.ys")
     );
     let checked = yog_script_analyze::check("CellElectrical.ys", source);
     assert!(checked.problems.is_empty(), "{:#?}", checked.problems);
