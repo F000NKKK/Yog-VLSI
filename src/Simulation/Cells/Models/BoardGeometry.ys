@@ -58,15 +58,10 @@ public sealed class BoardGeometry {
     }
 
     private readonly i32 Find(in i32[] cells, i32 index) {
-        let count = cells.Length;
-        let mut low = 0;
-        let mut high = count;
-        while (low < high) {
-            let mid = low + (high - low) / 2;
-            if (cells[mid] < index) { low = mid + 1; }
-            else { high = mid; }
-        }
-        return low < count && cells[low] == index ? low : -1;
+        // ValidIndices guarantees unique ordering; the SDK returns the
+        // complement of the insertion index when a cell is absent.
+        let rank = Array.BinarySearch(in cells, index);
+        return rank < 0 ? -1 : rank;
     }
 
     private readonly i32 LayerLength(i32 size) {
