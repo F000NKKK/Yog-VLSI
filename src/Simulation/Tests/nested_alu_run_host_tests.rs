@@ -50,6 +50,15 @@ fn previous_run(alu: &mut NestedAlu, inputs: [u8; FACES], buses: [bool; FACES]) 
         }
     }
     alu.recycle_steps(stepped);
+    previous_drive_buses(alu, buses);
+    alu.stable = !alu.pending.iter().any(|&p| p);
+    alu.out = std::array::from_fn(|f| level_of(alu, alu.board.faces_out[f]));
+    alu.last = Some((inputs, buses));
+    alu.last_reads.clone_from(&alu.read_now);
+    alu.out
+}
+
+fn previous_drive_buses(alu: &mut NestedAlu, buses: [bool; FACES]) {
     for &((f, ch), src) in &alu.board.drives {
         let now = buses[f as usize % FACES].then(|| level_of(alu, src));
         let was = alu.drives.get(&(f, ch)).copied();
@@ -61,11 +70,6 @@ fn previous_run(alu: &mut NestedAlu, inputs: [u8; FACES], buses: [bool; FACES]) 
             alu.changed.push((f, ch));
         }
     }
-    alu.stable = !alu.pending.iter().any(|&p| p);
-    alu.out = std::array::from_fn(|f| level_of(alu, alu.board.faces_out[f]));
-    alu.last = Some((inputs, buses));
-    alu.last_reads.clone_from(&alu.read_now);
-    alu.out
 }
 
 fn assert_outer_state(actual: &NestedAlu, old: &NestedAlu) {
@@ -370,4 +374,101 @@ fn actual_outer_cache_distinguishes_read_only_and_bus_presence_changes() {
     assert_outer_state(&alu, &old);
     assert_eq!(alu.drives.get(&(1, 0)), None);
     assert_eq!(alu.changed, [(1, 0)]);
+}
+
+#[test]
+fn bus_drive_matches_previous_loop_with_duplicate_raw_routes() {
+    let mut actual = NestedAlu::new(vec![], vec![]);
+    actual.board.drives = vec![
+        ((0, 0), Some(0)),
+        ((0, 0), Some(1)),
+        ((255, u16::MAX), Some(2)),
+        ((255, u16::MAX), None),
+        ((6, 0), None),
+        ((1, 0), Some(3)),
+        ((2, 1), Some(4)),
+        ((3, 2), Some(5)),
+        ((4, 3), None),
+        ((5, 4), None),
+    ];
+    // Existing entries without a corresponding route must survive.
+    actual.drives.insert((254, 12345), 88);
+    let mut old = actual.clone();
+    let mut changes = 0;
+    for round in 0..4096 {
+        let buses = std::array::from_fn(|f| round & (1 << f) != 0);
+        let levels: [u8; FACES] = std::array::from_fn(|f| (round * (f + 1) + f) as u8);
+        for alu in [&mut actual, &mut old] {
+            alu.levels.copy_from_slice(&levels);
+            alu.changed.clear();
+            // The caller may already have emitted a change.
+            alu.changed.push((254, 12345));
+        }
+        actual.drive_buses(buses);
+        previous_drive_buses(&mut old, buses);
+        assert_eq!(actual.drives, old.drives);
+        assert_eq!(actual.changed, old.changed);
+        assert_eq!(actual.drives[&(254, 12345)], 88);
+        assert_eq!(
+            actual.drives.get(&(255, u16::MAX)),
+            buses[255 % FACES].then_some(&0)
+        );
+        changes += actual.changed.len() - 1;
+    }
+    assert!(changes > 4096);
+    eprintln!("4096 physical bus passes, {changes} ordered changes");
+}
+
+#[test]
+fn bus_drive_sources_are_lazy_and_failure_keeps_previous_changes() {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+
+    let mut actual = NestedAlu::new(vec![], vec![]);
+    actual.board.drives = vec![
+        ((0, 10), None),
+        ((1, 11), Some(usize::MAX)),
+        ((2, 12), None),
+    ];
+    actual.drives.insert((1, 11), 9);
+    let mut old = actual.clone();
+    actual.drive_buses([true, false, true, false, false, false]);
+    previous_drive_buses(&mut old, [true, false, true, false, false, false]);
+    assert_eq!(actual.drives, old.drives);
+    assert_eq!(actual.changed, old.changed);
+    assert_eq!(actual.changed, vec![(0, 10), (1, 11), (2, 12)]);
+    for alu in [&mut actual, &mut old] {
+        alu.changed.clear();
+        alu.drives.insert((0, 10), 7);
+        alu.drives.insert((2, 12), 9);
+    }
+    let buses = [true, true, true, false, false, false];
+    assert!(catch_unwind(AssertUnwindSafe(|| actual.drive_buses(buses))).is_err());
+    assert!(catch_unwind(AssertUnwindSafe(|| previous_drive_buses(&mut old, buses))).is_err());
+    assert_eq!(actual.drives, old.drives);
+    assert_eq!(actual.changed, old.changed);
+    assert_eq!(actual.changed, vec![(0, 10)]);
+    assert_eq!(actual.drives[&(2, 12)], 9);
+}
+
+#[test]
+fn warmed_bus_drive_has_no_allocations_on_updates_or_unchanged_routes() {
+    let mut actual = NestedAlu::new(vec![], vec![]);
+    actual.board.drives = (0..256).map(|channel| ((0, channel), Some(0))).collect();
+    actual.drive_buses([true; FACES]);
+    actual.changed.clear();
+    let capacity = actual.changed.capacity();
+    let pointer = actual.changed.as_ptr();
+    let count = measured(|| {
+        for pass in 0..4096 {
+            actual.levels[0] = black_box((pass / 2) as u8);
+            actual.drive_buses([true; FACES]);
+            black_box(&actual.drives);
+            black_box(&actual.changed);
+            actual.changed.clear();
+        }
+    });
+    assert_eq!(count, 0);
+    assert_eq!(actual.changed.capacity(), capacity);
+    assert_eq!(actual.changed.as_ptr(), pointer);
+    eprintln!("4096 warmed physical bus passes, 1048576 routes, {count} allocations");
 }

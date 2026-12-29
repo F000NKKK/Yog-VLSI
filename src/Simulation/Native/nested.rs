@@ -6,7 +6,9 @@ use super::{CellMap, FACES, FastMap, FastSet, PortMode, RedstoneVM};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use yog_api::Schema;
-use yog_script_native::{YsNestedAluRun, YsNestedChildStepPolicy};
+use yog_script_native::{
+    YsNestedAluRun, YsNestedBusDrive, YsNestedBusDriveRoute, YsNestedChildStepPolicy,
+};
 
 /// A pin of a nested ALU's board: a side as a source (`In`) or a sink
 /// (`Out`), by its index in N S E W U D, a chip's port by its slot and
@@ -330,18 +332,36 @@ impl NestedAlu {
     }
 
     /// Onto a bus only where there is one; what changed, noted.
-    fn drive_buses(&mut self, buses: [bool; FACES]) {
-        for &((f, ch), src) in &self.board.drives {
-            let now = buses[f as usize % FACES].then(|| level_of(&self.levels, src));
-            let was = self.drives.get(&(f, ch)).copied();
-            if now != was {
-                match now {
-                    Some(l) => self.drives.insert((f, ch), l),
-                    None => self.drives.remove(&(f, ch)),
-                };
-                self.changed.push((f, ch));
-            }
-        }
+    pub(super) fn drive_buses(&mut self, buses: [bool; FACES]) {
+        let routes = &self.board.drives;
+        let levels = &self.levels;
+        let drives = RefCell::new(&mut self.drives);
+        YsNestedBusDrive::new().ys_Run(
+            routes.len() as i64,
+            FACES as i32,
+            |i| {
+                let ((face, channel), _) = routes[i as usize];
+                YsNestedBusDriveRoute::new(i32::from(face), i32::from(channel))
+            },
+            |face| buses[face as usize],
+            |i| i32::from(level_of(levels, routes[i as usize].1)),
+            |face, channel| {
+                drives
+                    .borrow()
+                    .get(&(face as u8, channel as u16))
+                    .map_or(-1, |&level| i32::from(level))
+            },
+            |face, channel, level| {
+                let key = (face as u8, channel as u16);
+                let mut drives = drives.borrow_mut();
+                if level < 0 {
+                    drives.remove(&key);
+                } else {
+                    drives.insert(key, level as u8);
+                }
+            },
+            |face, channel| self.changed.push((face as u8, channel as u16)),
+        );
     }
 }
 

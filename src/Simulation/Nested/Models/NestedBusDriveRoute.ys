@@ -1,0 +1,3 @@
+/// Raw face and channel identify a driver independently of the physical face
+/// used to test whether a bus is connected.
+public record NestedBusDriveRoute(i32 Face, i32 Channel);
