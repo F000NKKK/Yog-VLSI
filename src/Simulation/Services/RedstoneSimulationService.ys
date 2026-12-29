@@ -20,7 +20,7 @@ public class RedstoneSimulationService {
         let snapshot = workspace.Snapshot();
         let mut reply = new i32[snapshot.Length + 2];
         reply[0] = steps; reply[1] = workspace.IsQuiet ? 1 : 0;
-        for (let mut i = 0; i < snapshot.Length; i += 1) { reply[i + 2] = snapshot[i]; }
+        Array.Copy(in snapshot, 0, ref reply, 2, snapshot.Length);
         return reply;
     }
 }

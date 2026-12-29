@@ -29,12 +29,12 @@ public sealed class BoardGeometry {
             return false;
         }
         let mut indices = new i32[count];
+        Array.Copy(in cells, ref indices, count);
         let mut direct = new i32[count * FaceDirection.Count];
         let mut above = new i32[count * FaceDirection.HorizontalCount];
         let mut below = new i32[count * FaceDirection.HorizontalCount];
         for (let mut i = 0; i < count; i += 1) {
             let index = cells[i];
-            indices[i] = index;
             for (let mut face = 0; face < FaceDirection.Count; face += 1) {
                 let neighbor = AdjacentIndex(index, face, size, layer);
                 direct[i * FaceDirection.Count + face] = neighbor < 0 ? -1 : Find(in cells, neighbor);

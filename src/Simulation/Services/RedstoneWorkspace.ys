@@ -214,7 +214,7 @@ public class RedstoneWorkspace {
         _board.Columns.WriteState(ref frame, 8 + count);
         let end = 8 + count * 9;
         frame[end] = tree.Length;
-        for (let mut i = 0; i < tree.Length; i += 1) { frame[end + i + 1] = tree[i]; }
+        Array.Copy(in tree, 0, ref frame, end + 1, tree.Length);
         return frame;
     }
 
@@ -551,7 +551,7 @@ public class RedstoneWorkspace {
         let mut reply = new i32[state.Length + 2];
         reply[0] = _quiet ? 1 : 0;
         reply[1] = _tick > 0 ? 1 : 0;
-        for (let mut i = 0; i < state.Length; i += 1) { reply[i + 2] = state[i]; }
+        Array.Copy(in state, 0, ref reply, 2, state.Length);
         return reply;
     }
 
