@@ -80,7 +80,9 @@ client remains exclusively the oracle for this behavior. Requires the source
 SDK with verified project imports and linked nullable scalar returns.
 
 DisplayBusService: 280 cases compare the exact SDK frames with the
-superseded Rust controller. The persisted first channel is clamped across
+superseded Rust controller. One generated PipePos is constructed each tick
+and its readonly reference is passed between the display and cable services;
+the Rust board-facing API remains unchanged. The persisted first channel is clamped across
 its entire boundary range; each data/register byte is read least-significant
 bit first, only when TOGGLE changes. A real native callback receives the
 register, data and new TOGGLE before ACK is emitted. Provider business

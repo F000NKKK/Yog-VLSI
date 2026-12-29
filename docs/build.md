@@ -11,9 +11,8 @@ For cross-compilation, install the SDK's Zig and cargo-zigbuild components.
 The Java loader must match your Minecraft version and loader family.
 
 This repository also uses Yog Script with a per-file Rust target and JVM
-as the default. Use the exact source compiler/SDK documented in
-[the source layout and exact SDK reference](source-layout.md)
-until a compatible SDK is published. Configure the corresponding JDK and Java
+as the default. Use the matching released compiler/SDK or the exact source
+commit documented in [the source layout and SDK reference](source-layout.md). Configure the corresponding JDK and Java
 API through that SDK. Do not generate the mixed project using an older CLI.
 In the commands below, `yog-script-compiler build` means the matching
 compiler executable, including its full path if built from source.

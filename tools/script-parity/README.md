@@ -743,14 +743,16 @@ checks exact call counts/order and disconnected or unavailable branches.
 
 ## Native digital bus read (local SDK candidate)
 
-The authored CableNetworkService.ReadBusLevel calls YogPipes.Level using the automatically
-generated PipePos from the resolved dependency. The duplicate authored wire
-record and import declarations are no longer required. Both board simulation and display call the
-actual generated native ReadBusLevel with the existing DIGITAL capability.
-The optional import keeps unavailable or failed providers distinct from a
-business Result.Err until the caller applies the original zero fallback.
+The authored `CableNetworkService.ReadLevel` calls `YogPipes.Level` using
+the automatically generated `PipePos` from the resolved dependency. The display
+constructs one address per tick and lends it via `in PipePos` to the cable
+service for each read and acknowledgement. The existing Rust board-facing
+`ReadBusLevel` entry retains its BlockPos ABI and delegates to the same policy.
+There is no authored duplicate wire record or import declaration. The optional
+import keeps unavailable or failed providers distinct from a business Result.Err
+until the caller applies the original zero fallback.
 
-With Loader source 2f80c78 or later:
+With the Loader source supporting shared generated import records and readonly record loans:
 
 ```sh
 export YOG_API_PATH="/path/to/Yog-Mod-Loader/rust/crates/yog-api"
@@ -765,7 +767,7 @@ in-game validation with a compatible released Loader.
 
 ## Native digital bus write (local SDK candidate)
 
-`CableNetworkService.WriteBusLevel` calls `RedstonePortService.SignalLevel` directly
+`CableNetworkService.WriteLevel` calls `RedstonePortService.SignalLevel` directly
 across selected stateless Yog Script files, preserving the public generated
 `ys_SignalLevel` symbol. Loader source c6f62f4 or later resolves this native
 cross-module call without a handwritten wrapper. The generated optional YogPipes.Emit import uses the original Rust Pipes API; a terminal ErrorOrNull return

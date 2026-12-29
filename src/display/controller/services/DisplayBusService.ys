@@ -6,26 +6,27 @@ mod DisplayBusService {
             bool previous, Action<u8, u8, bool> writeRegister) {
         let start = storedChannel < 1 ? 0 :
             (storedChannel > capacity - width + 1 ? capacity - width : storedChannel - 1);
-        let toggle = ReadDisplayBit(capability, dimension, position, start + 16);
+        let address = new PipePos(dimension, position.X, position.Y, position.Z);
+        let toggle = ReadDisplayBit(capability, address, start + 16);
         if (toggle != previous) {
-            let data = ReadDisplayByte(capability, dimension, position, start);
-            let register = ReadDisplayByte(capability, dimension, position, start + 8);
+            let data = ReadDisplayByte(capability, address, start);
+            let register = ReadDisplayByte(capability, address, start + 8);
             writeRegister(register, data, toggle);
         }
-        return CableNetworkService.WriteBusLevel(capability, dimension, position,
+        return CableNetworkService.WriteLevel(capability, address,
             (u8)(start + 17), toggle ? (u8)15 : (u8)0);
     }
 
-    private static bool ReadDisplayBit(string capability, string dimension, BlockPos position,
+    private static bool ReadDisplayBit(string capability, in PipePos position,
             i32 channel) {
-        return CableNetworkService.ReadBusLevel(capability, dimension, position, (u8)channel) > (u8)0;
+        return CableNetworkService.ReadLevel(capability, position, (u8)channel) > (u8)0;
     }
 
-    private static u8 ReadDisplayByte(string capability, string dimension, BlockPos position,
+    private static u8 ReadDisplayByte(string capability, in PipePos position,
             i32 start) {
         let mut value = 0;
         for (let mut bit = 0; bit < 8; bit += 1) {
-            if (ReadDisplayBit(capability, dimension, position, start + bit)) {
+            if (ReadDisplayBit(capability, position, start + bit)) {
                 value |= 1 << bit;
             }
         }
