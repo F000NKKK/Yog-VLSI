@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use yog_script_native::{YsResidentStepSchedule, YsResidentTickState};
+use yog_script_native::{YsResidentStepSchedule, YsResidentTickState, YsSimulationStepSchedule};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Event {
@@ -67,6 +67,10 @@ fn reference(trace: &mut Trace, budget: u32, transient: bool, final_values: bool
         }
         return 0;
     }
+    reference_native(trace, budget)
+}
+
+fn reference_native(trace: &mut Trace, budget: u32) -> u32 {
     let mut done = 0;
     while done < budget {
         let chunk = (budget - done).min(32);
@@ -151,6 +155,30 @@ fn resident_tick_state_matches_inventory_and_nested_coalescing() {
                 _ => assert_eq!(tick.ys_Pending(), expected),
             }
             assert_eq!(tick.ys_Pending(), expected);
+        }
+    }
+}
+
+#[test]
+fn shared_simulation_schedule_does_not_observe_pending_or_deadline_at_zero_budget() {
+    for budget in [0, 1, 2, 31, 32, 33, 63, 64, 65, 127, 128, u32::MAX] {
+        for short in 0..5 {
+            for expired in 0..5 {
+                let expired = if budget > 128 && expired == 0 {
+                    4
+                } else {
+                    expired
+                };
+                let mut expected = Trace::new(false, short, expired);
+                let actual = RefCell::new(Trace::new(false, short, expired));
+                let schedule = YsSimulationStepSchedule::new(budget);
+                let result = schedule.ys_Run(
+                    |chunk| actual.borrow_mut().advance(chunk as u32) as i32,
+                    || actual.borrow_mut().expired(),
+                );
+                assert_eq!(result, i64::from(reference_native(&mut expected, budget)));
+                assert_eq!(actual.into_inner().events, expected.events);
+            }
         }
     }
 }

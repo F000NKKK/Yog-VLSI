@@ -47,6 +47,10 @@ public final class ResidentScheduleParity {
             if(finalFrame || trace.pending()) trace.advance(0);
             return 0;
         }
+        return referenceNative(trace,budget);
+    }
+
+    private static long referenceNative(Trace trace,long budget) {
         long done=0;
         while(done<budget) {
             int chunk=(int)Math.min(budget-done,32);
@@ -77,6 +81,19 @@ public final class ResidentScheduleParity {
                         compare(budget,(mask&1)!=0,(mask&2)!=0,(mask&4)!=0,shortAt,expireAt);
     }
 
+    private static void shared() {
+        for(long budget:new long[]{0,1,2,31,32,33,63,64,65,127,128,0xffff_ffffL})
+            for(int shortAt=0;shortAt<5;shortAt++)
+                for(int expireAt=0;expireAt<5;expireAt++) {
+                    int deadline=budget>128 && expireAt==0?4:expireAt;
+                    var expected=new Trace(false,shortAt,deadline);
+                    var actual=new Trace(false,shortAt,deadline);
+                    var schedule=new SimulationStepScheduleScript.SimulationStepSchedule(budget);
+                    require(schedule.Run(actual::advance,actual::expired)==referenceNative(expected,budget),"shared steps");
+                    require(actual.events.equals(expected.events),"shared order");
+                }
+    }
+
     private static void ticks() {
         for(boolean nested:new boolean[]{false,true}) {
             var tick=new ResidentTickStateScript.ResidentTickState(nested);
@@ -97,7 +114,8 @@ public final class ResidentScheduleParity {
 
     public static void main(String[] args) {
         schedule();
+        shared();
         ticks();
-        System.out.println("PASS: 2400 resident schedules, 131072 tick operations, exact callback and deadline ordering");
+        System.out.println("PASS: 2400 resident schedules, 300 shared schedules, 131072 tick operations, exact callback and deadline ordering");
     }
 }

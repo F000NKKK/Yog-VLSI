@@ -1,14 +1,12 @@
 /// Orders the resident VM's synchronous advances. The host supplies the
 /// already-owned update frames and performs actual deadline observation.
 public sealed class ResidentStepSchedule {
-    // Match the native VM's existing between-chunk deadline granularity.
-    private const i32 ChunkSize = 32;
-    private readonly u32 _budget;
+    private readonly SimulationStepSchedule _steps;
     private readonly bool _hasTransient;
     private readonly bool _hasFinal;
 
     public ResidentStepSchedule(u32 budget, bool hasTransient, bool hasFinal) {
-        _budget = budget;
+        _steps = new SimulationStepSchedule(budget);
         _hasTransient = hasTransient;
         _hasFinal = hasFinal;
     }
@@ -18,21 +16,10 @@ public sealed class ResidentStepSchedule {
     /// are signed wire words. No output is copied by this schedule.
     public readonly i64 Run(Func<i32, i32> advance, Func<bool> pendingTick, Func<bool> expired) {
         if (_hasTransient) { advance(0); }
-        if (_budget == 0u32) {
+        if (_steps.Budget == 0u32) {
             if (_hasFinal || pendingTick()) { advance(0); }
             return 0i64;
         }
-        let limit = (i64)_budget;
-        let mut done = 0i64;
-        while (done < limit) {
-            let remaining = limit - done;
-            let chunk = remaining < (i64)ResidentStepSchedule.ChunkSize
-                ? (i32)remaining : ResidentStepSchedule.ChunkSize;
-            let steps = advance(chunk);
-            done += (i64)steps;
-            // Do not observe a deadline when the VM has already stopped.
-            if (steps < chunk || expired()) { break; }
-        }
-        return done;
+        return _steps.Run(advance, expired);
     }
 }

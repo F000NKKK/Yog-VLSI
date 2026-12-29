@@ -1,0 +1,29 @@
+/// Deadline policy shared by the authoritative VM and resident execution.
+/// The host advances the actual VM and observes its actual clock.
+public sealed class SimulationStepSchedule {
+    private const i32 ChunkSize = 32;
+    private readonly u32 _budget;
+
+    public SimulationStepSchedule(u32 budget) {
+        _budget = budget;
+    }
+
+    public u32 Budget => _budget;
+
+    /// A callback advances at most the requested chunk. i64 represents
+    /// the complete unsigned budget on both backends; chunks are signed
+    /// wire words. A short advance does not observe the deadline again.
+    public readonly i64 Run(Func<i32, i32> advance, Func<bool> expired) {
+        let limit = (i64)_budget;
+        let mut done = 0i64;
+        while (done < limit) {
+            let remaining = limit - done;
+            let chunk = remaining < (i64)SimulationStepSchedule.ChunkSize
+                ? (i32)remaining : SimulationStepSchedule.ChunkSize;
+            let steps = advance(chunk);
+            done += (i64)steps;
+            if (steps < chunk || expired()) { break; }
+        }
+        return done;
+    }
+}

@@ -2,7 +2,7 @@
 //! until nothing changes, skipping the ticks only timers count down.
 
 use super::{BlockType, FNV_OFFSET, RedstoneVM};
-use yog_script_native::YsCircuitFingerprint;
+use yog_script_native::{YsCircuitFingerprint, YsSimulationStepSchedule};
 
 impl RedstoneVM {
     /// A new server tick: every nested ALU's chips get their tier's steps
@@ -27,16 +27,10 @@ impl RedstoneVM {
     /// every 32 steps) — the server's tick comes first; the circuit goes on
     /// next tick, as if out of steps.
     pub fn settle_until(&mut self, budget: u32, deadline: std::time::Instant) -> u32 {
-        let mut done = 0;
-        while done < budget {
-            let chunk = (budget - done).min(32);
-            let n = self.settle(chunk);
-            done += n;
-            if n < chunk || std::time::Instant::now() >= deadline {
-                break;
-            }
-        }
-        done
+        YsSimulationStepSchedule::new(budget).ys_Run(
+            |chunk| self.settle(chunk as u32) as i32,
+            || std::time::Instant::now() >= deadline,
+        ) as u32
     }
 
     /// [`settle`](Self::settle), `after` called after each step.

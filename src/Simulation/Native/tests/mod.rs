@@ -376,3 +376,6 @@ mod repeater_state_tests;
 pub(crate) mod inventory_batch_snapshots;
 
 mod fingerprint_tests;
+
+#[path = "../../Tests/simulation_step_host_tests.rs"]
+mod simulation_step_host_tests;
