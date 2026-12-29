@@ -55,7 +55,7 @@ public sealed class RasterTriangle {
                 let index = y * width + x;
                 if (z >= depth[index]) {
                     depth[index] = z;
-                    Paint(ref pixels, index * 4, in color);
+                    Array.Copy(in color, 0, ref pixels, index * 4, 4);
                 }
             }
         }
@@ -84,10 +84,4 @@ public sealed class RasterTriangle {
         return (i32)Math.Min(ceiling, boundary);
     }
 
-    private readonly void Paint(ref u8[] pixels, i32 index, in u8[] color) {
-        pixels[index] = color[0];
-        pixels[index + 1] = color[1];
-        pixels[index + 2] = color[2];
-        pixels[index + 3] = color[3];
-    }
 }
