@@ -1,0 +1,17 @@
+/// The inventory identity, not its item metadata, owns a running chip VM.
+/// Removing the item or changing the circuit ID retires the previous VM.
+public sealed class BoardChipLifecycle {
+    public const i32 Keep = 0;
+    public const i32 Install = 1;
+    public const i32 Remove = 2;
+
+    public readonly i32 Plan(bool installed, string installedId, bool present, string candidateId) {
+        if (!present) {
+            return installed ? Remove : Keep;
+        }
+        if (installed && installedId == candidateId) {
+            return Keep;
+        }
+        return Install;
+    }
+}

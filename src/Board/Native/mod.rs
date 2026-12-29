@@ -34,6 +34,7 @@ use crate::chip::{ChipMeta, CircuitData};
 use crate::content::Tier;
 use crate::vm::{PortMode, RedstoneVM};
 
+mod chip_lifecycle;
 mod chip_simulation;
 mod chip_tick;
 #[cfg(test)]
@@ -351,28 +352,6 @@ impl Board {
             return Err(crate::res::Strings::board_wire_direction());
         }
         Ok(())
-    }
-
-    /// Looks at the chip slots: new chips get a VM, removed ones lose it.
-    pub(super) fn sync_chips(&mut self, alu: &AluId) {
-        for slot in 0..CHIP_SLOTS {
-            let meta =
-                yog_api::event::block::inventory_slot(&alu.dimension, alu.pos(), slot as u32)
-                    .filter(|s| Tier::from_chip(s.item.as_str()).is_some())
-                    .and_then(|s| ChipMeta::from_nbt(&s.snbt));
-            let entry = &mut self.chips[slot as usize];
-            match meta {
-                Some(meta) if entry.as_ref().is_some_and(|c| c.meta.id == meta.id) => {}
-                Some(meta) => {
-                    let circuit = CircuitData::load_for_chip(&meta.id)
-                        .unwrap_or_else(|| CircuitData::empty(meta.tier));
-                    // Its ALUs run inside it, their chips' circuits from the store.
-                    let vm = circuit.vm_with(&CircuitData::load_for_chip, 1);
-                    *entry = Some(Installed::new(meta, circuit, vm));
-                }
-                None => *entry = None,
-            }
-        }
     }
 
     /// Which sides a digital cable reaches now.
