@@ -27,7 +27,7 @@ use std::collections::HashMap;
 
 use yog_api::BlockPos;
 use yog_api::Schema;
-use yog_script_native::YsBoardFaceRoles;
+use yog_script_native::{YsBoardFaceRoles, YsBoardWireRouting};
 
 use crate::cables;
 use crate::chip::{ChipMeta, CircuitData};
@@ -40,6 +40,8 @@ mod protocol;
 mod server;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wire_routing_tests;
 
 pub use protocol::{BoardFrame, BoardView, BusView, ChipView, Request, SideView, send};
 pub use server::{forget_in, load, nested_wires, restore, save, setup, tick};
@@ -108,23 +110,42 @@ pub struct Wire {
 }
 
 impl Wire {
-    /// Changes a connection only if the lifted wire still exists. Keep a
-    /// single driver per sink and clear inputs that become outputs.
+    /// Resolve the first persisted driver using borrowed pin identity.
+    pub(crate) fn driver<'a>(wires: &'a [Wire], node: Node, name: &str) -> Option<&'a Wire> {
+        let index = YsBoardWireRouting::new().ys_FindDriver(wires.len() as i64, |index| {
+            let to = &wires[index as usize].to;
+            to.node == node && to.name == name
+        });
+        usize::try_from(index)
+            .ok()
+            .and_then(|index| wires.get(index))
+    }
+
+    /// Apply the same authored edit policy on the server and optimistic UI.
     pub(crate) fn install(self, wires: &mut Vec<Wire>, lifted: Option<&Pin>) -> bool {
-        if let Some(old) = lifted {
-            if !wires.iter().any(|w| w.from == self.from && &w.to == old) {
-                return false;
-            }
-            if old == &self.to {
-                return true;
-            }
+        let routing = YsBoardWireRouting::new();
+        let decision = routing.ys_Plan(
+            lifted.is_some(),
+            lifted == Some(&self.to),
+            wires.len() as i64,
+            |index| {
+                let wire = &wires[index as usize];
+                wire.from == self.from && Some(&wire.to) == lifted
+            },
+        );
+        match decision {
+            YsBoardWireRouting::k_Unchanged => return true,
+            YsBoardWireRouting::k_Replace => {}
+            _ => return false,
         }
-        wires.retain(|w| {
-            &w.to != lifted.unwrap_or(&self.to)
-                && w.to != self.to
-                && !(self.to.node == Node::Out
-                    && w.from.node == Node::In
-                    && w.from.name == self.to.name)
+        wires.retain(|wire| {
+            routing.ys_Preserves(
+                Some(&wire.to) == lifted,
+                wire.to == self.to,
+                self.to.node == Node::Out,
+                wire.from.node == Node::In,
+                wire.from.name == self.to.name,
+            )
         });
         wires.push(self);
         true
@@ -219,10 +240,7 @@ impl Board {
     }
 
     pub(super) fn side_is_output(&self, side: &str) -> bool {
-        self.saved
-            .wires
-            .iter()
-            .any(|w| w.to.node == Node::Out && w.to.name == side)
+        Wire::driver(&self.saved.wires, Node::Out, side).is_some()
     }
 
     pub(super) fn active(&self, slot: u8) -> Option<&Installed> {
@@ -435,11 +453,9 @@ impl Board {
     /// own steps, no tick lost waiting on either side of them.
     pub(super) fn tick(&mut self, alu: &AluId, deadline: std::time::Instant) {
         let max = self.saved.tier.max_chips();
-        let incoming = |wires: &[Wire], levels: &HashMap<Pin, u8>, to: &Pin| {
-            wires
-                .iter()
-                .find(|w| &w.to == to)
-                .and_then(|w| levels.get(&w.from))
+        let incoming = |wires: &[Wire], levels: &HashMap<Pin, u8>, node: Node, name: &str| {
+            Wire::driver(wires, node, name)
+                .and_then(|wire| levels.get(&wire.from))
                 .copied()
                 .unwrap_or(0)
         };
@@ -459,7 +475,8 @@ impl Board {
                     incoming(
                         &self.saved.wires,
                         &before,
-                        &Pin::new(Node::Chip(slot as u8), &port.label),
+                        Node::Chip(slot as u8),
+                        &port.label,
                     ),
                 ));
             }
@@ -483,7 +500,7 @@ impl Board {
         let mut driven = Vec::new();
         for (i, &side) in SIDES.iter().enumerate() {
             if roles.ys_IsOutput(i as i32) {
-                let level = incoming(&self.saved.wires, &levels, &Pin::new(Node::Out, side));
+                let level = incoming(&self.saved.wires, &levels, Node::Out, side);
                 if let Some(error) = yog_script_native::ys_WriteAnalogSide(
                     cables::ANALOG,
                     &alu.dimension,

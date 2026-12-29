@@ -112,7 +112,7 @@ fn pressed(g: &Graph, view: &BoardView, x: f32, y: f32) -> Drag {
             from: p.pin,
             lifted: None,
         },
-        Some(p) if p.usable => match view.wires.iter().find(|w| w.to == p.pin) {
+        Some(p) if p.usable => match Wire::driver(&view.wires, p.pin.node, &p.pin.name) {
             Some(w) => Drag::FromSource {
                 from: w.from.clone(),
                 lifted: Some(p.pin),

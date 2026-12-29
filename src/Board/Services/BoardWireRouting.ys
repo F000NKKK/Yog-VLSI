@@ -1,0 +1,36 @@
+/// Shared connection policy for the editor and server board. Pin identity
+/// belongs to the host; the authored service decides which connection wins.
+public sealed class BoardWireRouting {
+    public const i32 Reject = 0;
+    public const i32 Unchanged = 1;
+    public const i32 Replace = 2;
+
+    /// A persisted sink takes the first matching wire, even if its source
+    /// does not produce a level. Later duplicates cannot drive it.
+    public readonly i64 FindDriver(i64 count, Func<i64, bool> matches) {
+        for (let mut index = 0i64; index < count; index += 1i64) {
+            if (matches(index)) {
+                return index;
+            }
+        }
+        return -1i64;
+    }
+
+    /// Reject a stale lift before changing either destination. Dropping
+    /// a valid lifted wire back on its original sink leaves the graph intact.
+    public readonly i32 Plan(bool lifted, bool sameSink, i64 count, Func<i64, bool> matchesLifted) {
+        if (!lifted) {
+            return Replace;
+        }
+        if (FindDriver(count, matchesLifted) < 0i64) {
+            return Reject;
+        }
+        return sameSink ? Unchanged : Replace;
+    }
+
+    /// Replacing a sink also removes its old driver. Making a physical
+    /// input face an output removes every wire sourced by that input.
+    public readonly bool Preserves(bool oldSink, bool newSink, bool targetOutput,
+        bool sourceInput, bool sameFace) =>
+        !oldSink && !newSink && !(targetOutput && sourceInput && sameFace);
+}
