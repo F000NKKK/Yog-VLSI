@@ -27,7 +27,7 @@ use std::collections::HashMap;
 
 use yog_api::BlockPos;
 use yog_api::Schema;
-use yog_script_native::{YsBoardFaceRoles, YsBoardWireRouting};
+use yog_script_native::{YsBoardBusTopology, YsBoardFaceRoles, YsBoardWireRouting};
 
 use crate::cables;
 use crate::chip::{ChipMeta, CircuitData};
@@ -179,7 +179,7 @@ pub(super) struct Saved {
 }
 
 /// Rows a bus node shows until it's pulled open.
-pub(super) const BUS_ROWS: u16 = 4;
+pub(super) const BUS_ROWS: u16 = YsBoardBusTopology::k_DefaultRows as u16;
 
 /// A chip sitting in a slot.
 pub(super) struct Installed {
@@ -273,23 +273,31 @@ impl Board {
 
     /// How many channels of a bus this ALU's tier sees.
     pub(super) fn bus_channels(&self) -> u16 {
-        (self.saved.tier.digital_channels() as u16 * 4).min(cables::BUS_CHANNELS)
+        YsBoardBusTopology::ys_Channels(
+            self.saved.tier.digital_channels() as i32,
+            i32::from(cables::BUS_CHANNELS),
+        ) as u16
     }
 
     /// The channel (0-based) a pin of bus `side` names, if the bus is there and the tier sees it.
     pub(super) fn bus_channel(&self, side: u8, name: &str) -> Option<u8> {
         let n: u16 = name.parse().ok()?;
-        (self.is_bus(side as usize) && (1..=self.bus_channels()).contains(&n))
-            .then(|| (n - 1) as u8)
+        u8::try_from(YsBoardBusTopology::ys_PhysicalIndex(
+            self.is_bus(side as usize),
+            i32::from(self.bus_channels()),
+            i32::from(n),
+        ))
+        .ok()
     }
 
     pub(super) fn bus_rows(&self, side: u8) -> u16 {
-        self.saved
+        let rows = self
+            .saved
             .bus_rows
             .iter()
             .find(|(s, _)| *s == side)
-            .map_or(BUS_ROWS, |(_, r)| *r)
-            .clamp(1, self.bus_channels())
+            .map_or(BUS_ROWS, |(_, r)| *r);
+        YsBoardBusTopology::ys_VisibleRows(i32::from(rows), i32::from(self.bus_channels())) as u16
     }
 
     pub(super) fn is_source(&self, pin: &Pin) -> bool {
@@ -409,31 +417,48 @@ impl Board {
             }
         }
         for (i, side) in SIDES.iter().enumerate().filter(|(i, _)| self.is_bus(*i)) {
-            let shown = (1..=self.bus_rows(i as u8)).map(|n| n.to_string());
-            let wired = self
-                .saved
-                .wires
-                .iter()
-                .filter(|w| w.from.node == Node::Bus(i as u8))
-                .map(|w| w.from.name.clone());
-            for name in shown.chain(wired) {
-                if let Some(ch) = self.bus_channel(i as u8, &name) {
-                    let at = cables::beside(alu.xyz(), side);
-                    levels.insert(
-                        Pin::new(Node::Bus(i as u8), name),
-                        yog_script_native::ys_ReadBusLevel(
-                            cables::DIGITAL,
-                            &alu.dimension,
-                            at.x,
-                            at.y,
-                            at.z,
-                            ch,
-                        ),
-                    );
-                }
-            }
+            let at = cables::beside(alu.xyz(), side);
+            self.sample_bus_sources(i as u8, |pin, channel| {
+                levels.insert(
+                    pin,
+                    yog_script_native::ys_ReadBusLevel(
+                        cables::DIGITAL,
+                        &alu.dimension,
+                        at.x,
+                        at.y,
+                        at.z,
+                        channel,
+                    ),
+                );
+            });
         }
         levels
+    }
+
+    /// Keep persisted labels byte-for-byte, parsing only wired labels. The
+    /// authored topology owns the sequence and the physical channel range.
+    fn sample_bus_sources(&self, side: u8, mut emit: impl FnMut(Pin, u8)) {
+        let wires = &self.saved.wires;
+        YsBoardBusTopology::new().ys_Sample(
+            i32::from(self.bus_rows(side)),
+            i32::from(self.bus_channels()),
+            wires.len() as i64,
+            |index| {
+                let from = &wires[index as usize].from;
+                if from.node != Node::Bus(side) {
+                    return 0;
+                }
+                i32::from(from.name.parse::<u16>().unwrap_or(0))
+            },
+            |channel, index| {
+                let name = if index < 0 {
+                    (channel + 1).to_string()
+                } else {
+                    wires[index as usize].from.name.clone()
+                };
+                emit(Pin::new(Node::Bus(side), name), channel as u8);
+            },
+        );
     }
 
     /// One server tick: every wire carries its source's level into the

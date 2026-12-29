@@ -11,7 +11,7 @@ public sealed class GraphBusLayout {
         _rows = rows;
     }
 
-    public i32 Rows => _channels <= 0 ? 0 : _rows < 1 ? 1 : _rows > _channels ? _channels : _rows;
+    public i32 Rows => BoardBusTopology.VisibleRows(_rows, _channels);
     public f32 Height => GraphRowLayout.HeaderHeight + (f32)Rows * GraphRowLayout.RowHeight + BottomInset + GripHeight;
 
     public readonly i32 Resize(f32 grabbedWorldY, f32 worldY) {

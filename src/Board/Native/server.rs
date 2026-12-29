@@ -11,7 +11,7 @@ use crate::vm::NestedPin;
 use std::collections::HashMap;
 use yog_api::sync::{LazyLock, Mutex};
 use yog_api::{BlockPos, EventPhase, Registry};
-use yog_script_native::YsBoardTickSchedule;
+use yog_script_native::{YsBoardBusTopology, YsBoardTickSchedule};
 
 pub(super) static BOARDS: LazyLock<Mutex<HashMap<AluId, Board>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -32,7 +32,10 @@ pub(super) fn nested_pin(pin: &Pin) -> Option<NestedPin> {
         // A bus pin is its channel's number, from 1.
         Node::Bus(side) => NestedPin::Bus {
             side,
-            channel: pin.name.parse::<u16>().ok()?.checked_sub(1)?,
+            channel: u16::try_from(YsBoardBusTopology::ys_NestedIndex(i32::from(
+                pin.name.parse::<u16>().ok()?,
+            )))
+            .ok()?,
         },
     })
 }

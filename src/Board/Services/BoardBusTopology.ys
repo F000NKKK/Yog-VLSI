@@ -1,0 +1,36 @@
+/// The common physical channel and visible-row contract of a board bus.
+/// The host decodes persisted pin labels without changing their identity;
+/// both canonical and aliased wires are sampled in their original order.
+public sealed class BoardBusTopology {
+    public const i32 DefaultRows = 4;
+
+    public static i32 Channels(i32 tierChannels, i32 capacity) =>
+        Math.Min(tierChannels * 4, capacity);
+
+    public static i32 VisibleRows(i32 rows, i32 channels) =>
+        channels <= 0 ? 0 : Math.Clamp(rows, 1, channels);
+
+    public static i32 PhysicalIndex(bool present, i32 channels, i32 number) =>
+        present && number >= 1 && number <= channels ? number - 1 : -1;
+
+    // Nested designs can retain channels beyond an installed board's tier.
+    public static i32 NestedIndex(i32 number) =>
+        number >= 1 && number <= 65535 ? number - 1 : -1;
+
+    /// Canonical displayed rows first, then all valid wired labels in save
+    /// order, including repeated aliases and channels outside the view.
+    /// A negative wire index identifies a canonical displayed row.
+    public readonly void Sample(i32 rows, i32 channels, i64 wireCount,
+        Func<i64, i32> wireNumber, Action<i32, i64> emit) {
+        let visible = VisibleRows(rows, channels);
+        for (let mut channel = 0; channel < visible; channel += 1) {
+            emit(channel, -1i64);
+        }
+        for (let mut wire = 0i64; wire < wireCount; wire += 1i64) {
+            let channel = PhysicalIndex(true, channels, wireNumber(wire));
+            if (channel >= 0) {
+                emit(channel, wire);
+            }
+        }
+    }
+}

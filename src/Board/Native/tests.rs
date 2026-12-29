@@ -530,3 +530,76 @@ fn generated_face_roles_preserve_all_saved_topologies_and_clear_after_edits() {
     assert_eq!(view.sides[0].side, "U");
     assert!(!view.sides[0].output);
 }
+
+#[test]
+fn physical_bus_sampling_preserves_order_labels_and_nested_channels() {
+    let labels = [
+        "0", "1", "+1", "0001", "2", "32", "33", "64", "96", "128", "192", "255", "256", "257",
+        "65535", "65536", "", " 1", "1 ", "-0", "١", "１", "1\0",
+    ];
+    for tier in Tier::ALL {
+        let capacity = (tier.digital_channels() as u16 * 4).min(cables::BUS_CHANNELS);
+        let mut b = Board::new(tier);
+        assert_eq!(b.bus_channels(), capacity);
+        for side in 0..6u8 {
+            b.cables = [None; 6];
+            b.cables[side as usize] = Some(cables::DIGITAL);
+            let wrong_side = (side + 1) % 6;
+            b.saved.wires = labels
+                .iter()
+                .flat_map(|label| {
+                    [
+                        Node::Bus(wrong_side),
+                        Node::Chip(0),
+                        Node::Bus(side),
+                        Node::Bus(side),
+                    ]
+                    .into_iter()
+                    .map(move |node| Wire {
+                        from: Pin::new(node, *label),
+                        to: Pin::new(Node::Out, "N"),
+                    })
+                })
+                .collect();
+            for rows in [0, 1, 4, capacity, capacity + 1, u16::MAX] {
+                b.saved.bus_rows = vec![(side, rows), (side, 2)];
+                let expected_rows = rows.clamp(1, capacity);
+                assert_eq!(b.bus_rows(side), expected_rows);
+                let expected: Vec<_> = (1..=expected_rows)
+                    .map(|n| n.to_string())
+                    .chain(
+                        b.saved
+                            .wires
+                            .iter()
+                            .filter(|w| w.from.node == Node::Bus(side))
+                            .map(|w| w.from.name.clone()),
+                    )
+                    .filter_map(|name| {
+                        let n: u16 = name.parse().ok()?;
+                        (1..=capacity)
+                            .contains(&n)
+                            .then(|| (Pin::new(Node::Bus(side), name), (n - 1) as u8))
+                    })
+                    .collect();
+                let mut actual = Vec::new();
+                b.sample_bus_sources(side, |pin, channel| actual.push((pin, channel)));
+                assert_eq!(actual, expected, "{tier:?}/{side}/{rows}");
+            }
+            for label in labels {
+                let number = label.parse::<u16>().ok();
+                let expected = number
+                    .filter(|n| (1..=capacity).contains(n))
+                    .map(|n| (n - 1) as u8);
+                assert_eq!(b.bus_channel(side, label), expected);
+                assert_eq!(b.bus_channel(wrong_side, label), None);
+                assert_eq!(b.bus_channel(255, label), None);
+                assert_eq!(
+                    server::nested_pin(&Pin::new(Node::Bus(side), label)),
+                    number
+                        .and_then(|n| n.checked_sub(1))
+                        .map(|channel| crate::vm::NestedPin::Bus { side, channel })
+                );
+            }
+        }
+    }
+}
