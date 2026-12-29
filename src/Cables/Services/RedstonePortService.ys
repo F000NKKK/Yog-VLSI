@@ -22,7 +22,7 @@ mod RedstonePortService {
     }
 
     // Vanilla redstone intensity is a nibble, regardless of bus storage.
-    public static u8 SignalLevel(u8 level) => (i32)level > 15 ? (u8)15 : level;
+    public static u8 SignalLevel(u8 level) => Math.Min(level, 15u8);
 
     // Keep the historical port-prefix rule; state text is absent when the
     // dimension cannot be queried. The content ID is supplied by the caller.

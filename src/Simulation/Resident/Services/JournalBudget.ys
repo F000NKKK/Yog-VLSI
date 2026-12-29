@@ -8,7 +8,7 @@ public sealed class JournalBudget {
 
     public JournalBudget(u64 frameWords, u32 tierSteps) {
         _wordLimit = frameWords;
-        _stepLimit = tierSteps < 32u32 ? 32u32 : tierSteps;
+        _stepLimit = Math.Max(tierSteps, 32u32);
     }
 
     public u64 Words => _words;

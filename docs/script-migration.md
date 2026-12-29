@@ -3578,3 +3578,18 @@ u8, ChipSim и reusable scratch. Признак подключённого сл�
 с native, 540 сверок и 3 восстановления после отказа.
 Генерация структуры: 349 исходников, 103 target, 6 экранов,
 0 ручных import snapshots. Minecraft не запускался.
+
+### Общие беззнаковые ограничения диапазона
+
+`System.Math.Min/Max/Clamp` поддерживают точные `u8/u32/u64` в SDK
+(Loader 5efa20a). `NestedFaceLevels` кодирует те же шесть nibble в
+порядке N S E W U D через `Math.Min(level, 15u8)`, `RedstonePortService`
+использует тот же примитив на границе vanilla, `JournalBudget` сохраняет
+минимум 32 через `Math.Max`. Нативный вывод вызывает `std::cmp::min/max`,
+без новых объектов, копий или конвертации unsigned в signed; JVM сохраняет
+нормализованные примитивные значения. Границы протокола остаются в домене.
+
+Проверка фактического authored-кода: `run-nested-face-encoding-jvm-local.sh`
+и `run-journal-budget-jvm-local.sh` (67 072 кадра и 393 216 записей);
+существующие native-тесты проверяют каждый байт порта, кодирование граней
+и лимиты журнала.
