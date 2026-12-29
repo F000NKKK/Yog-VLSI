@@ -38,12 +38,12 @@ jobs:
       # uses an owned history exchange during recovery, and returns a
       # checked immutable fingerprint record from synchronous callbacks.
       # It also uses the generated host-owned mod root (no authored lib.rs)
-      # and shared saturating integer math for resident journal accounting.
+      # and shared integer math and native Vector3 for journal and lighting.
       # Use the exact source SDK until an equivalent Loader SDK is released.
       - uses: actions/checkout@v7
         with:
           repository: F000NKKK/Yog-Mod-Loader
-          ref: 5efa20ad296b0ae7e7d50f424aa8dbfeea1740a9
+          ref: e98c554dc31b1d186d726826e744b99affd3aa8e
           path: toolchain/Yog-Mod-Loader
       - name: Validate source layout and registration comparison
         run: |
