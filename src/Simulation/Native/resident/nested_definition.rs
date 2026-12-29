@@ -141,7 +141,7 @@ impl NestedDefinition {
     }
 
     fn capture_child(frame: &mut Vec<i32>, owner: i32, child: &NestedChip) -> Option<()> {
-        if child.left != child.budget || child.settled_on.is_some() {
+        if child.left != child.budget || child.settled_on.sample().is_some() {
             return None;
         }
         let vm = child.sim.resident_vm()?;

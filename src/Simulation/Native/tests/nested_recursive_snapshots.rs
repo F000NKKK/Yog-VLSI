@@ -56,7 +56,7 @@ fn wrapper(child_vm: RedstoneVM, budget: u32) -> RedstoneVM {
         budget,
         sim: ChipSim::new(child_vm, ins, outs, None),
         left: budget,
-        settled_on: None,
+        settled_on: Default::default(),
     };
     let pin = |label: &str| NestedPin::Chip {
         slot: 9,

@@ -109,7 +109,7 @@ impl NestedProof {
             let alu = vm.nested.get(&index)?;
             for (child, &pending) in alu.chips.iter().zip(&alu.pending) {
                 let child_vm = child.sim.resident_vm()?;
-                let settled_on = child.settled_on.as_deref().unwrap_or_default();
+                let settled_on = child.settled_on.sample().unwrap_or_default();
                 let state_words = i32::try_from(child_vm.active.len()).ok()?.checked_mul(8)?;
                 tree.push(
                     6i32.checked_add(i32::try_from(settled_on.len()).ok()?)?
@@ -118,7 +118,7 @@ impl NestedProof {
                 tree.extend([
                     i32::try_from(child.left).ok()?,
                     i32::from(pending),
-                    i32::from(child.settled_on.is_some()),
+                    i32::from(child.settled_on.sample().is_some()),
                     i32::try_from(settled_on.len()).ok()?,
                 ]);
                 tree.extend(settled_on.iter().copied().map(i32::from));

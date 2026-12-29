@@ -1,6 +1,7 @@
 //! Nested ALUs: a board of chips inside a cell, run as part of the
 //! circuit around it.
 
+use super::settled_sample::SettledSample;
 use super::{CellMap, FACES, FastMap, FastSet, PortMode, RedstoneVM};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -43,7 +44,7 @@ pub struct NestedChip {
     /// Steps it has left this tick.
     pub(super) left: u32,
     /// Settled with these inputs: nothing to do until they change.
-    pub(super) settled_on: Option<Vec<u8>>,
+    pub(super) settled_on: SettledSample,
 }
 
 impl NestedChip {
@@ -67,7 +68,7 @@ impl NestedChip {
             budget,
             sim,
             left: budget,
-            settled_on: None,
+            settled_on: SettledSample::default(),
         }
     }
 }
@@ -114,6 +115,8 @@ pub struct NestedAlu {
     pub(super) board: Board,
     pub(super) levels: Vec<u8>,
     pub(super) scratch: Vec<u8>,
+    /// Storage for child indices whose outputs are published together.
+    pub(super) stepped_scratch: Vec<usize>,
     /// The chips to look at next run: what they read changed, or they
     /// haven't settled. (`levels` holds every chip's outputs from its first run.)
     pub(super) pending: Vec<bool>,
@@ -177,6 +180,7 @@ impl NestedAlu {
             primed: false,
             levels,
             scratch: Vec::new(),
+            stepped_scratch: Vec::new(),
             read_now: Vec::new(),
             changed: Vec::new(),
             last: None,
@@ -207,12 +211,14 @@ impl NestedAlu {
             self.set_level(FACES + k, self.read_now[k]);
         }
         // What the chips that stepped put out now.
-        for ci in self.step_chips() {
+        let stepped = self.step_chips();
+        for &ci in &stepped {
             for k in 0..self.board.chip_outs[ci].len() {
                 let level = self.chips[ci].sim.output_at(k);
                 self.set_level(self.board.chip_outs[ci][k], level);
             }
         }
+        self.recycle_steps(stepped);
         self.drive_buses(buses);
         // Settled: no chip left to look at.
         self.stable = !self.pending.iter().any(|&p| p);
@@ -241,9 +247,11 @@ impl NestedAlu {
             levels,
             pending,
             scratch: ins,
+            stepped_scratch,
             ..
         } = self;
-        let mut stepped = Vec::new();
+        let mut stepped = std::mem::take(stepped_scratch);
+        debug_assert!(stepped.is_empty());
         let policy = YsNestedChildStepPolicy::new();
         for (ci, (c, srcs)) in chips.iter_mut().zip(&board.chip_ins).enumerate() {
             let was_pending = pending[ci];
@@ -259,7 +267,7 @@ impl NestedAlu {
                     **pending = false;
                     ins.clear();
                     ins.extend(srcs.iter().map(|&s| level_of(levels, s)));
-                    c.settled_on.as_deref() == Some(&ins[..])
+                    c.settled_on.sample() == Some(&ins[..])
                 },
                 || {
                     let (c, ins, _) = &mut *state.borrow_mut();
@@ -280,11 +288,21 @@ impl NestedAlu {
             *pending = outcome.ys_Pending();
             if outcome.ys_Stepped() {
                 c.left = outcome.ys_Left() as u32;
-                c.settled_on = outcome.ys_Settled().then(|| ins.clone());
+                if outcome.ys_Settled() {
+                    c.settled_on.remember(ins);
+                } else {
+                    c.settled_on.invalidate();
+                }
                 stepped.push(ci);
             }
         }
         stepped
+    }
+
+    /// Reclaim the publication buffer only after the detached run completes.
+    pub(super) fn recycle_steps(&mut self, mut stepped: Vec<usize>) {
+        stepped.clear();
+        self.stepped_scratch = stepped;
     }
 
     /// Onto a bus only where there is one; what changed, noted.

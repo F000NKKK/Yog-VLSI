@@ -98,6 +98,7 @@ mod items;
 mod nested;
 mod pistons;
 pub(crate) mod resident;
+mod settled_sample;
 mod step;
 mod wire;
 

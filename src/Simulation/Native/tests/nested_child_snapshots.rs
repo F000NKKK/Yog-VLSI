@@ -104,7 +104,7 @@ fn child(slot: u8, budget: u32, kind: u32, warm: bool) -> NestedChip {
         budget,
         sim: ChipSim::new(vm, ins, outs, None), // actual VM backend, never table
         left: budget,
-        settled_on: None,
+        settled_on: Default::default(),
     }
 }
 
@@ -276,7 +276,7 @@ fn child_frame(out: &mut Vec<u8>, owner: u32, child: &mut NestedChip) {
 }
 
 pub(super) fn child_state(out: &mut Vec<u8>, child: &mut NestedChip, pending: bool) {
-    let settled = child.settled_on.as_deref();
+    let settled = child.settled_on.sample();
     let inputs = settled.unwrap_or_default();
     let vm = child.sim.vm_mut();
     word(out, (4 + inputs.len() + 2 + vm.active.len() * 8) as u32);
