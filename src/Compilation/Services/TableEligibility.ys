@@ -1,0 +1,54 @@
+/// Select the execution mode from authoritative circuit topology. The
+/// callback reads one active block's canonical code without copying cells.
+public sealed class TableEligibility {
+    public const i32 Eligible = 0;
+    public const i32 NestedAlu = 1;
+    public const i32 Observer = 2;
+    public const i32 Pistons = 3;
+    public const i32 Items = 4;
+    public const i32 Button = 5;
+
+    public readonly i32 Check(bool hasNested, i64 count, Func<i64, i32> blockAt) {
+        if (hasNested) {
+            return NestedAlu;
+        }
+        for (let mut index = 0i64; index < count; index += 1i64) {
+            let kind = BlockCode.Kind(blockAt(index));
+            if (kind == BlockCode.Observer) {
+                return Observer;
+            }
+            if (kind == BlockCode.Piston || kind == BlockCode.PistonHead ||
+                kind == BlockCode.Slime || kind == BlockCode.Honey) {
+                return Pistons;
+            }
+            if (kind == BlockCode.Container || kind == BlockCode.Hopper ||
+                kind == BlockCode.Dropper) {
+                return Items;
+            }
+            if (kind == BlockCode.Button) {
+                return Button;
+            }
+            if (kind == BlockCode.Alu || kind == BlockCode.Bus) {
+                return NestedAlu;
+            }
+        }
+        return Eligible;
+    }
+
+    /// The fixed resident backend requires at least one dynamic mechanism.
+    /// These kinds always reject table compilation, so no second scan is needed.
+    public readonly bool SupportsInventoryResident(bool hasNested, i64 count, Func<i64, i32> blockAt) {
+        if (hasNested) {
+            return false;
+        }
+        for (let mut index = 0i64; index < count; index += 1i64) {
+            let kind = BlockCode.Kind(blockAt(index));
+            if (kind == BlockCode.Piston || kind == BlockCode.PistonHead ||
+                kind == BlockCode.Container || kind == BlockCode.Hopper ||
+                kind == BlockCode.Dropper) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

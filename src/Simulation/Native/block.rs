@@ -1,6 +1,7 @@
 //! The blocks a chip's world is built of, and which way they face.
 
 use yog_api::Schema;
+use yog_script_native::YsBlockCode;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BlockType {
@@ -102,52 +103,88 @@ pub enum BlockType {
 }
 
 impl BlockType {
+    /// Canonical kind shared with Yog Script. No state-bit encoding is
+    /// necessary for a topology-only classification.
+    #[inline]
+    pub(super) fn kind(self) -> i32 {
+        match self {
+            Self::Air => YsBlockCode::k_Air,
+            Self::Solid => YsBlockCode::k_Solid,
+            Self::Transparent => YsBlockCode::k_Transparent,
+            Self::RedstoneWire => YsBlockCode::k_Wire,
+            Self::RedstoneTorch { .. } => YsBlockCode::k_Torch,
+            Self::Repeater { .. } => YsBlockCode::k_Repeater,
+            Self::Comparator { .. } => YsBlockCode::k_Comparator,
+            Self::RedstoneLamp => YsBlockCode::k_Lamp,
+            Self::RedstoneBlock => YsBlockCode::k_RedstoneBlock,
+            Self::Lever { .. } => YsBlockCode::k_Lever,
+            Self::Button { .. } => YsBlockCode::k_Button,
+            Self::PressurePlate { .. } => YsBlockCode::k_PressurePlate,
+            Self::Observer { .. } => YsBlockCode::k_Observer,
+            Self::TargetBlock { .. } => YsBlockCode::k_Target,
+            Self::Source { .. } => YsBlockCode::k_Source,
+            Self::Slime => YsBlockCode::k_Slime,
+            Self::Honey => YsBlockCode::k_Honey,
+            Self::Immovable => YsBlockCode::k_Immovable,
+            Self::Piston { .. } => YsBlockCode::k_Piston,
+            Self::PistonHead { .. } => YsBlockCode::k_PistonHead,
+            Self::Container { .. } => YsBlockCode::k_Container,
+            Self::Hopper { .. } => YsBlockCode::k_Hopper,
+            Self::Dropper { .. } => YsBlockCode::k_Dropper,
+            Self::Port(_) => YsBlockCode::k_Port,
+            Self::Alu => YsBlockCode::k_Alu,
+            Self::Cable => YsBlockCode::k_Cable,
+            Self::RedstonePort { .. } => YsBlockCode::k_RedstonePort,
+            Self::Bus => YsBlockCode::k_Bus,
+        }
+    }
+
     /// A number for the block: the same for equal blocks, different for
     /// different ones — what a fingerprint takes (cheaper than hashing it).
     pub(super) fn code(self) -> u64 {
         let f = |d: Facing| d.index() as u64;
         let b = |v: bool| v as u64;
-        match self {
-            Self::Air => 0,
-            Self::Solid => 1,
-            Self::Transparent => 2,
-            Self::RedstoneWire => 3,
-            Self::RedstoneTorch { lit, attach } => 4 | b(lit) << 8 | f(attach) << 9,
+        let state = match self {
+            Self::RedstoneTorch { lit, attach } => b(lit) << 8 | f(attach) << 9,
             Self::Repeater {
                 delay_ticks,
                 facing,
-            } => 5 | u64::from(delay_ticks) << 8 | f(facing) << 16,
-            Self::Comparator { mode, facing } => 6 | (mode as u64) << 8 | f(facing) << 9,
-            Self::RedstoneLamp => 7,
-            Self::RedstoneBlock => 8,
-            Self::Lever { on, attach } => 9 | b(on) << 8 | f(attach) << 9,
-            Self::Button { pressed, attach } => 10 | b(pressed) << 8 | f(attach) << 9,
-            Self::PressurePlate { power } => 11 | u64::from(power) << 8,
-            Self::Observer { facing } => 12 | f(facing) << 8,
-            Self::TargetBlock { power } => 13 | u64::from(power) << 8,
-            Self::Source { power } => 14 | u64::from(power) << 8,
-            Self::Slime => 15,
-            Self::Honey => 16,
-            Self::Immovable => 17,
+            } => u64::from(delay_ticks) << 8 | f(facing) << 16,
+            Self::Comparator { mode, facing } => (mode as u64) << 8 | f(facing) << 9,
+            Self::Lever { on, attach } => b(on) << 8 | f(attach) << 9,
+            Self::Button { pressed, attach } => b(pressed) << 8 | f(attach) << 9,
+            Self::PressurePlate { power }
+            | Self::TargetBlock { power }
+            | Self::Source { power } => u64::from(power) << 8,
+            Self::Observer { facing } | Self::Hopper { facing } => f(facing) << 8,
             Self::Piston {
                 facing,
                 sticky,
                 extended,
-            } => 18 | f(facing) << 8 | b(sticky) << 12 | b(extended) << 13,
-            Self::PistonHead { facing, sticky } => 19 | f(facing) << 8 | b(sticky) << 12,
+            } => f(facing) << 8 | b(sticky) << 12 | b(extended) << 13,
+            Self::PistonHead { facing, sticky } => f(facing) << 8 | b(sticky) << 12,
             Self::Container {
                 slots,
                 solid,
                 partner,
-            } => 20 | u64::from(slots) << 8 | b(solid) << 16 | partner.map_or(7, f) << 17,
-            Self::Hopper { facing } => 21 | f(facing) << 8,
-            Self::Dropper { facing, triggered } => 22 | f(facing) << 8 | b(triggered) << 12,
-            Self::Port(mode) => 23 | (mode as u64) << 8,
-            Self::Alu => 24,
-            Self::Cable => 25,
-            Self::RedstonePort { output } => 26 | b(output) << 8,
-            Self::Bus => 27,
-        }
+            } => u64::from(slots) << 8 | b(solid) << 16 | partner.map_or(7, f) << 17,
+            Self::Dropper { facing, triggered } => f(facing) << 8 | b(triggered) << 12,
+            Self::Port(mode) => (mode as u64) << 8,
+            Self::RedstonePort { output } => b(output) << 8,
+            Self::Air
+            | Self::Solid
+            | Self::Transparent
+            | Self::RedstoneWire
+            | Self::RedstoneLamp
+            | Self::RedstoneBlock
+            | Self::Slime
+            | Self::Honey
+            | Self::Immovable
+            | Self::Alu
+            | Self::Cable
+            | Self::Bus => 0,
+        };
+        self.kind() as u64 | state
     }
 }
 

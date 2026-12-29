@@ -4,8 +4,10 @@
 use std::cell::RefCell;
 
 use super::grid::cell_at_mut;
-use super::{BlockType, FNV_OFFSET, RedstoneVM};
-use yog_script_native::{YsCircuitFingerprint, YsSimulationSettleLoop, YsSimulationStepSchedule};
+use super::{FNV_OFFSET, RedstoneVM};
+use yog_script_native::{
+    YsCircuitFingerprint, YsSimulationSettleLoop, YsSimulationStepSchedule, YsTableEligibility,
+};
 
 impl RedstoneVM {
     /// A new server tick: every nested ALU's chips get their tier's steps
@@ -126,25 +128,20 @@ impl RedstoneVM {
     /// whose next step is its cells' business — no items or randomness, no
     /// observers (they count steps), no pistons, no ALUs inside.
     pub(crate) fn tabulable(&self) -> Result<(), &'static str> {
-        if !self.nested.is_empty() {
-            return Err("it holds ALUs");
+        let reason = YsTableEligibility::new().ys_Check(
+            !self.nested.is_empty(),
+            self.active.len() as i64,
+            |index| self.get(self.active[index as usize]).block.kind(),
+        );
+        match reason {
+            YsTableEligibility::k_Eligible => Ok(()),
+            YsTableEligibility::k_NestedAlu => Err("it holds ALUs"),
+            YsTableEligibility::k_Observer => Err("an observer"),
+            YsTableEligibility::k_Pistons => Err("pistons"),
+            YsTableEligibility::k_Items => Err("items"),
+            YsTableEligibility::k_Button => Err("a button"),
+            _ => unreachable!("checked table eligibility outcome"),
         }
-        for &i in &self.active {
-            match self.get(i).block {
-                BlockType::Observer { .. } => return Err("an observer"),
-                BlockType::Piston { .. }
-                | BlockType::PistonHead { .. }
-                | BlockType::Slime
-                | BlockType::Honey => return Err("pistons"),
-                BlockType::Container { .. }
-                | BlockType::Hopper { .. }
-                | BlockType::Dropper { .. } => return Err("items"),
-                BlockType::Button { .. } => return Err("a button"),
-                BlockType::Alu | BlockType::Bus => return Err("it holds ALUs"),
-                _ => {}
-            }
-        }
-        Ok(())
     }
 
     /// Test projection of the two fingerprints used by historical native oracles.

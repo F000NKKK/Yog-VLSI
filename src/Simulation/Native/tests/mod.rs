@@ -399,3 +399,5 @@ mod nested_alu_run_host_tests;
 
 #[path = "../../Tests/nested_slot_propagation_host_tests.rs"]
 mod nested_slot_propagation_host_tests;
+
+mod table_eligibility_tests;

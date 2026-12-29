@@ -1,6 +1,6 @@
 // Canonical native block fingerprint encoding. Keep transport bits here,
 // not in simulation rules. These values match Rust BlockType::code().
-public class BlockCode {
+public sealed class BlockCode {
     public const i32 Air = 0;
     public const i32 Solid = 1;
     public const i32 Transparent = 2;

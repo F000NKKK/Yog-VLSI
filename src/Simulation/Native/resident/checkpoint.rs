@@ -25,18 +25,11 @@ fn cell_words(cell: &Cell) -> Option<[i32; 8]> {
 }
 
 pub(crate) fn supports_installed(vm: &RedstoneVM) -> bool {
-    vm.tabulable().is_err()
-        && vm.nested.is_empty()
-        && vm.active.iter().any(|&index| {
-            matches!(
-                vm.get(index).block,
-                BlockType::Piston { .. }
-                    | BlockType::PistonHead { .. }
-                    | BlockType::Container { .. }
-                    | BlockType::Hopper { .. }
-                    | BlockType::Dropper { .. }
-            )
-        })
+    yog_script_native::YsTableEligibility::new().ys_SupportsInventoryResident(
+        !vm.nested.is_empty(),
+        vm.active.len() as i64,
+        |index| vm.get(vm.active[index as usize]).block.kind(),
+    )
 }
 
 pub(crate) fn inventory_checkpoint(vm: &RedstoneVM) -> Option<Vec<i32>> {
