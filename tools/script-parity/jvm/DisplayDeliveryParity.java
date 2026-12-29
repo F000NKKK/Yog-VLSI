@@ -1,5 +1,7 @@
 package vlsi.parity;
 
+import dev.yog.bus.YogTypes.BlockPos;
+import dev.yog.bus.YogTypes.Point;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -24,7 +26,7 @@ public final class DisplayDeliveryParity {
                             if(publish) expected.add(Long.toUnsignedString(Long.compareUnsigned(tick,shown)>=0?tick-shown:0));
                         }
                         var trace=new ArrayList<String>();
-                        boolean actual=service.Deliver("overworld",dimension,x,y,z,size,px,py,pz,shown,
+                        boolean actual=service.Deliver("overworld",dimension,new BlockPos(x,y,z),size,new Point(px,py,pz),shown,
                             ()->{trace.add("read");return same;},
                             age->trace.add(Long.toUnsignedString(age)));
                         if(actual!=publish || !trace.equals(expected)) throw new AssertionError("case "+cases+": "+trace+" != "+expected);

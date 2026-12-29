@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use yog_api::{BlockPos, Point};
 use yog_script_native::YsDisplayDeliveryService;
 
 #[test]
@@ -42,13 +43,13 @@ fn frame_delivery_matches_the_historical_visibility_ledger_and_age() {
                             let actual = service.ys_Deliver(
                                 "overworld",
                                 viewer_dim,
-                                x,
-                                y,
-                                z,
+                                BlockPos::new(x, y, z),
                                 i32::from(size),
-                                px,
-                                py,
-                                pz,
+                                Point {
+                                    x: px,
+                                    y: py,
+                                    z: pz,
+                                },
                                 shown,
                                 || {
                                     trace.borrow_mut().push(None);

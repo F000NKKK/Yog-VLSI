@@ -11,12 +11,12 @@ public sealed class DisplayDeliveryService {
     }
 
     public readonly bool Deliver(string dimension, string viewerDimension,
-            i32 x, i32 y, i32 z, i32 size, f64 viewerX, f64 viewerY, f64 viewerZ,
+            BlockPos origin, i32 size, Point viewer,
             u64 shownAt, Func<bool> hasVersion, Action<u64> publish) {
         let half = (f64)size / 2.0;
-        let dx = viewerX - (f64)x;
-        let dy = viewerY - ((f64)y + half);
-        let dz = viewerZ - (f64)z;
+        let dx = viewer.X - (f64)origin.X;
+        let dy = viewer.Y - ((f64)origin.Y + half);
+        let dz = viewer.Z - (f64)origin.Z;
         let reach = (f64)ViewDistance + (f64)size;
         if (dimension != viewerDimension || dx * dx + dy * dy + dz * dz > reach * reach) {
             return false;

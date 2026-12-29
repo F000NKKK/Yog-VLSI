@@ -297,13 +297,9 @@ fn send(n: u64) {
             if delivery.ys_Deliver(
                 dim,
                 &info.dimension,
-                *x,
-                *y,
-                *z,
+                BlockPos::new(*x, *y, *z),
                 i32::from(d.size),
-                info.pos.x,
-                info.pos.y,
-                info.pos.z,
+                info.pos,
                 d.shown_at,
                 || {
                     sent.get(id.get_or_init(|| (player.clone(), key.clone())))
