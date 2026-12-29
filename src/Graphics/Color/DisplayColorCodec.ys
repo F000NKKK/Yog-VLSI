@@ -1,0 +1,7 @@
+using Yog.Graphics;
+
+// Convert the display register to reusable, unquantized channels.
+public sealed class DisplayColorCodec {
+    public static DecodedRgb332 Decode(u8 packed) => new DecodedRgb332(
+        Rgb332.Red(packed), Rgb332.Green(packed), Rgb332.Blue(packed));
+}

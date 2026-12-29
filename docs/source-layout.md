@@ -48,8 +48,8 @@
 собственными слотами `Cell?[]`, явными преобразованиями unsigned → signed
 передачей истории через `Memory.Replace` и возвратом точных неизменяемых
 record из нативных callback, а также общей целочисленной арифметикой
-`System.Math.SaturatingAdd`.
-Исходный Loader: `541fe73935ef18cfd2f43f81ffb29cd0026e76d0`.
+`System.Math.SaturatingAdd` и общим RGB332-кодеком `Yog.Graphics.Rgb332`.
+Исходный Loader: `4e37d3b7929eac41911de3e2978f4c46e059d166`.
 Выпущенный beta.16 содержит автоматические импорты, но не умеет
 генерировать управляемый смешанный корень. Для этой редакции нужен
 указанный source SDK; его typed Script callback передаётся в
