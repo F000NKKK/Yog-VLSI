@@ -1,0 +1,28 @@
+/// Ordered stepping of child circuits against one frozen board sample.
+/// The host owns physical inputs, simulations and reusable buffers.
+public sealed class NestedChildBatch {
+    /// A rejected attempt stops the batch before committing that child's result.
+    /// The caller publishes output slots only after a successful batch.
+    public readonly bool Run(i64 children, i64 inputGroups,
+        Func<i64, NestedChildOutcome> attempt, Action<i64, bool> updatePending,
+        Action<i64, i64> updateBudget, Action<i64> remember,
+        Action<i64> invalidate, Action<i64> append) {
+        for (let mut child = 0i64; child < children && child < inputGroups; child += 1i64) {
+            let outcome = attempt(child);
+            if (!outcome.Success) {
+                return false;
+            }
+            updatePending(child, outcome.Pending);
+            if (outcome.Stepped) {
+                updateBudget(child, outcome.Left);
+                if (outcome.Settled) {
+                    remember(child);
+                } else {
+                    invalidate(child);
+                }
+                append(child);
+            }
+        }
+        return true;
+    }
+}

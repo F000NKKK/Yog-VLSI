@@ -7,8 +7,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use yog_api::Schema;
 use yog_script_native::{
-    YsNestedAluRun, YsNestedBusDrive, YsNestedBusDriveRoute, YsNestedChildStepPolicy,
-    YsNestedSlotPropagation,
+    YsNestedAluRun, YsNestedBusDrive, YsNestedBusDriveRoute, YsNestedChildBatch,
+    YsNestedChildOutcome, YsNestedChildStepPolicy, YsNestedSlotPropagation,
 };
 
 /// A pin of a nested ALU's board: a side as a source (`In`) or a sink
@@ -73,6 +73,38 @@ impl NestedChip {
             left: budget,
             settled_on: SettledSample::default(),
         }
+    }
+
+    /// Physical sample/input/advance adapter for the shared child policy.
+    fn attempt(
+        &mut self,
+        srcs: &[Option<usize>],
+        levels: &[u8],
+        ins: &mut Vec<u8>,
+        pending: &mut bool,
+    ) -> YsNestedChildOutcome {
+        let was_pending = *pending;
+        let left = self.left;
+        let state = RefCell::new((self, ins, pending));
+        YsNestedChildStepPolicy::new().ys_Run(
+            was_pending,
+            i64::from(left),
+            || {
+                let (c, ins, pending) = &mut *state.borrow_mut();
+                **pending = false;
+                ins.clear();
+                ins.extend(srcs.iter().map(|&s| level_of(levels, s)));
+                c.settled_on.sample() == Some(&ins[..])
+            },
+            || {
+                let (c, ins, _) = &mut *state.borrow_mut();
+                for (k, &level) in ins.iter().enumerate() {
+                    c.sim.set_input_at(k, level);
+                }
+                true
+            },
+            |budget| i64::from(state.borrow_mut().0.sim.settle(budget as u32)),
+        )
     }
 }
 
@@ -301,50 +333,29 @@ impl NestedAlu {
         } = self;
         let mut stepped = std::mem::take(stepped_scratch);
         debug_assert!(stepped.is_empty());
-        let policy = YsNestedChildStepPolicy::new();
-        for (ci, (c, srcs)) in chips.iter_mut().zip(&board.chip_ins).enumerate() {
-            let was_pending = pending[ci];
-            let left = c.left;
-            // Each synchronous callback borrows the same child and sample
-            // only for its operation, without retaining a reference.
-            let state = RefCell::new((c, &mut *ins, &mut pending[ci]));
-            let outcome = policy.ys_Run(
-                was_pending,
-                i64::from(left),
-                || {
-                    let (c, ins, pending) = &mut *state.borrow_mut();
-                    **pending = false;
-                    ins.clear();
-                    ins.extend(srcs.iter().map(|&s| level_of(levels, s)));
-                    c.settled_on.sample() == Some(&ins[..])
-                },
-                || {
-                    let (c, ins, _) = &mut *state.borrow_mut();
-                    for (k, &level) in ins.iter().enumerate() {
-                        c.sim.set_input_at(k, level);
-                    }
-                    true
-                },
-                |budget| i64::from(state.borrow_mut().0.sim.settle(budget as u32)),
-            );
-            // Native ChipSim::settle is bounded by the budget (JVM can report
-            // a rejected operation). No state is committed for a failure.
-            assert!(
-                outcome.ys_Success(),
-                "native child exceeded its step budget"
-            );
-            let (c, ins, pending) = state.into_inner();
-            *pending = outcome.ys_Pending();
-            if outcome.ys_Stepped() {
-                c.left = outcome.ys_Left() as u32;
-                if outcome.ys_Settled() {
-                    c.settled_on.remember(ins);
-                } else {
-                    c.settled_on.invalidate();
-                }
-                stepped.push(ci);
-            }
-        }
+        let children = chips.len();
+        // These callbacks borrow physical state only for their own operation;
+        // the generated batch controls all traversal and result commits.
+        let state = RefCell::new((chips, ins, pending));
+        let success = YsNestedChildBatch::new().ys_Run(
+            children as i64,
+            board.chip_ins.len() as i64,
+            |child| {
+                let child = child as usize;
+                let (chips, ins, pending) = &mut *state.borrow_mut();
+                chips[child].attempt(&board.chip_ins[child], levels, ins, &mut pending[child])
+            },
+            |child, pending| state.borrow_mut().2[child as usize] = pending,
+            |child, left| state.borrow_mut().0[child as usize].left = left as u32,
+            |child| {
+                let (chips, ins, _) = &mut *state.borrow_mut();
+                chips[child as usize].settled_on.remember(ins);
+            },
+            |child| state.borrow_mut().0[child as usize].settled_on.invalidate(),
+            |child| stepped.push(child as usize),
+        );
+        // Native ChipSim::settle is bounded by the budget.
+        assert!(success, "native child exceeded its step budget");
         stepped
     }
 

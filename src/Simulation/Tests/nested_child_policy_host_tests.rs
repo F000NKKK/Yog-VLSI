@@ -312,3 +312,135 @@ fn actual_child_preserves_cache_on_skip_and_retires_it_only_after_unsettled_step
     assert_eq!(alu.chips[0].settled_on.sample().unwrap().as_ptr(), pointer);
     alu.recycle_steps(stepped);
 }
+
+#[test]
+fn child_batch_preserves_zip_truncation_and_deferred_publication() {
+    for groups in [0, 1, 2, 3, 4] {
+        let mut actual = warmed_leaf();
+        let chip = actual.chips[0].clone();
+        let input = actual.board.chip_ins[0].clone();
+        actual.chips.extend([chip.clone(), chip]);
+        actual.board.chip_ins = vec![input; groups];
+        actual.pending = vec![true; 3];
+        for child in &mut actual.chips {
+            child.settled_on.invalidate();
+        }
+        let mut expected = actual.clone();
+        let levels = actual.levels.clone();
+        let stepped = actual.step_chips();
+        assert_eq!(stepped, previous(&mut expected));
+        assert_eq!(stepped, (0..groups.min(3)).collect::<Vec<_>>());
+        assert_eq!(actual.pending, expected.pending);
+        assert_eq!(actual.levels, levels);
+        assert_eq!(actual.scratch, expected.scratch);
+        for (a, b) in actual.chips.iter().zip(&expected.chips) {
+            assert_eq!(a.left, b.left);
+            assert_eq!(a.settled_on.sample(), b.settled_on.sample());
+        }
+        actual.recycle_steps(stepped);
+    }
+}
+
+#[test]
+fn generated_child_batch_commits_only_successful_attempts_in_order() {
+    use yog_script_native::{YsNestedChildBatch, YsNestedChildOutcome};
+    // Trace fields: child and operation (attempt, pending, budget, remember,
+    // invalidate, append). Distinct child results cover all three branches.
+    let complete = [
+        (0, 0),
+        (0, 1),
+        (1, 0),
+        (1, 1),
+        (1, 2),
+        (1, 3),
+        (1, 5),
+        (2, 0),
+        (2, 1),
+        (2, 2),
+        (2, 4),
+        (2, 5),
+        (3, 0),
+    ];
+    // Child 3 rejects; child 4 is never attempted.
+    for failure in 0..=complete.len() {
+        let trace = RefCell::new(Vec::new());
+        let mark = |child, phase| {
+            let mut trace = trace.borrow_mut();
+            if trace.len() == failure {
+                panic!("injected callback failure");
+            }
+            trace.push((child, phase));
+        };
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            YsNestedChildBatch::new().ys_Run(
+                5,
+                5,
+                |child| {
+                    mark(child, 0);
+                    match child {
+                        0 => YsNestedChildOutcome::new(true, false, true, false, 0),
+                        1 => YsNestedChildOutcome::new(true, true, false, true, 17),
+                        2 => YsNestedChildOutcome::new(true, true, true, false, 0),
+                        3 => YsNestedChildOutcome::new(false, true, true, true, -1),
+                        _ => panic!("a later child was attempted after rejection"),
+                    }
+                },
+                |child, pending| {
+                    mark(child, 1);
+                    assert_eq!(pending, child != 1);
+                },
+                |child, left| {
+                    mark(child, 2);
+                    assert_eq!(left, if child == 1 { 17 } else { 0 });
+                },
+                |child| mark(child, 3),
+                |child| mark(child, 4),
+                |child| mark(child, 5),
+            )
+        }));
+        assert_eq!(*trace.borrow(), complete[..failure]);
+        if failure == complete.len() {
+            assert!(matches!(result, Ok(false)));
+        } else {
+            assert!(result.is_err());
+        }
+    }
+    let trace = RefCell::new(Vec::new());
+    let result = YsNestedChildBatch::new().ys_Run(
+        5,
+        2,
+        |child| {
+            trace.borrow_mut().push((child, 0));
+            YsNestedChildOutcome::new(true, false, false, false, 0)
+        },
+        |child, _| trace.borrow_mut().push((child, 1)),
+        |_, _| panic!("unstepped child committed a budget"),
+        |_| panic!("unstepped child remembered a sample"),
+        |_| panic!("unstepped child invalidated a sample"),
+        |_| panic!("unstepped child was published"),
+    );
+    assert!(result);
+    assert_eq!(*trace.borrow(), [(0, 0), (0, 1), (1, 0), (1, 1)]);
+}
+
+#[test]
+fn child_batch_native_sampling_failure_preserves_completed_prefix() {
+    let mut actual = warmed_leaf();
+    let chip = actual.chips[0].clone();
+    let input = actual.board.chip_ins[0].clone();
+    actual.chips.extend([chip.clone(), chip]);
+    actual.board.chip_ins = vec![input.clone(), vec![Some(actual.levels.len())], input];
+    actual.pending = vec![true; 3];
+    for child in &mut actual.chips {
+        child.settled_on.invalidate();
+    }
+    let before = actual.levels.clone();
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| actual.step_chips()));
+    assert!(result.is_err());
+    assert_eq!(actual.pending, [false, false, true]);
+    assert_eq!(actual.chips[0].settled_on.sample(), Some([0u8].as_slice()));
+    assert!(actual.chips[1].settled_on.sample().is_none());
+    assert!(actual.chips[2].settled_on.sample().is_none());
+    assert_eq!(actual.levels, before);
+    assert_eq!(actual.stepped_scratch.capacity(), 0);
+}
