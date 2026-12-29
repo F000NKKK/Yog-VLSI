@@ -245,9 +245,7 @@ pub fn tick() {
                 // Joined to cables written into the world while the server was down.
                 yog_script_native::ys_RefreshAround(
                     dim,
-                    pos.x,
-                    pos.y,
-                    pos.z,
+                    pos,
                     crate::content::Blocks::ANALOG_CABLE,
                     crate::content::Blocks::DIGITAL_CABLE,
                 );

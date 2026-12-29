@@ -1,133 +1,85 @@
 // Port direction owns the vanilla redstone boundary. Pipes supplies the
 // output level lazily so an input port never queries its own cable.
 mod RedstonePortService {
-    // Unknown face names have always been handled as the downward face.
-    public static i32 SideIndex(string side) {
-        if (side == "N") {
-            return 0;
-        }
-        if (side == "S") {
-            return 1;
-        }
-        if (side == "E") {
-            return 2;
-        }
-        if (side == "W") {
-            return 3;
-        }
-        if (side == "U") {
-            return 4;
-        }
-        return 5;
-    }
-
-    // Vanilla redstone intensity is a nibble, regardless of bus storage.
-    public static u8 SignalLevel(u8 level) => Math.Min(level, 15u8);
-
     // Keep the historical port-prefix rule; state text is absent when the
     // dimension cannot be queried. The content ID is supplied by the caller.
-    public static bool IsPort(string dimension, i32 x, i32 y, i32 z, string prefix) {
-        let state = new World(dimension).State(new BlockPos(x, y, z));
+    public static bool IsPort(string dimension, BlockPos position, string prefix) {
+        let state = new World(dimension).State(position);
         return state != null && state.StartsWith(prefix);
     }
 
-    // Match the exact block ID before its first property bracket. Return
-    // the positional index in the caller's two capability choices, or -1.
-    public static i32 CableIndex(string dimension, i32 x, i32 y, i32 z, string first, string second) {
-        let state = new World(dimension).State(new BlockPos(x, y, z));
-        if (state == null) {
-            return -1;
-        }
-        let matchesFirst = state.StartsWith(first);
-        let matchesSecond = state.StartsWith(second);
-        if (!matchesFirst && !matchesSecond) {
-            return -1;
-        }
-        let mut end = state.IndexOf("[");
-        if (end < 0) {
-            end = state.Length;
-        }
-        if (matchesFirst && end == first.Length) {
-            return 0;
-        }
-        if (matchesSecond && end == second.Length) {
-            return 1;
-        }
-        return -1;
-    }
-
-    public static u8 ReadInput(string dimension, i32 x, i32 y, i32 z, bool output) {
+    public static u8 ReadInput(string dimension, BlockPos position, bool output) {
         if (output) {
             return 0;
         }
-        return (u8)(new World(dimension).RedstonePower(new BlockPos(x, y, z)) ?? 0);
+        return (u8)(new World(dimension).RedstonePower(position) ?? 0);
     }
 
-    public static void ClearInput(string dimension, i32 x, i32 y, i32 z, bool output) {
+    public static void ClearInput(string dimension, BlockPos position, bool output) {
         if (!output) {
-            new World(dimension).SetRedstoneOutput(new BlockPos(x, y, z), 0);
+            new World(dimension).SetRedstoneOutput(position, 0);
         }
     }
 
     /// Publish raw world power, including the zero sent by an output port.
     /// The provider owns its signal semantics; do not apply the ALU clamp.
-    public static void UpdateInput(string dimension, i32 x, i32 y, i32 z, bool output, string capability, u8 channel) {
-        let power = ReadInput(dimension, x, y, z, output);
-        YogPipes.Emit(capability, new PipePos(dimension, x, y, z), channel, power);
+    public static void UpdateInput(string dimension, BlockPos position, bool output, string capability, u8 channel) {
+        let power = ReadInput(dimension, position, output);
+        YogPipes.Emit(capability, new PipePos(dimension, position.X, position.Y, position.Z), channel, power);
     }
 
     /// Release the old channel when the port configuration changes.
-    public static void ClearChannel(string dimension, i32 x, i32 y, i32 z, string capability, u8 channel) {
-        YogPipes.Emit(capability, new PipePos(dimension, x, y, z), channel, (u8)0);
+    public static void ClearChannel(string dimension, BlockPos position, string capability, u8 channel) {
+        YogPipes.Emit(capability, new PipePos(dimension, position.X, position.Y, position.Z), channel, (u8)0);
     }
 
-    public static void WriteOutput(string dimension, i32 x, i32 y, i32 z, bool output, string capability, u8 channel) {
+    public static void WriteOutput(string dimension, BlockPos position, bool output, string capability, u8 channel) {
         if (output) {
-            let level = CableNetworkService.ReadBusLevel(capability, dimension, new BlockPos(x, y, z), channel);
-            new World(dimension).SetRedstoneOutput(new BlockPos(x, y, z), (i32)level);
+            let level = CableNetworkService.ReadBusLevel(capability, dimension, position, channel);
+            new World(dimension).SetRedstoneOutput(position, (i32)level);
         }
     }
 
     /// The service owns refresh-before-emit and the persisted channel mapping.
     /// The host supplies only the snapshot and whether it is first observed.
-    public static void TickPortInput(string dimension, i32 x, i32 y, i32 z, bool output, i32 storedChannel, bool firstSeen, string analogBlock, string digitalBlock, string analog, string digital, i32 capacity, i32 sideChannel) {
+    public static void TickPortInput(string dimension, BlockPos position, bool output, i32 storedChannel, bool firstSeen, string analogBlock, string digitalBlock, string analog, string digital, i32 capacity, i32 sideChannel) {
         if (firstSeen) {
-            CableRefresh.RefreshAround(dimension, x, y, z, analogBlock, digitalBlock);
+            CableNetworkService.RefreshAround(dimension, position, analogBlock, digitalBlock);
         }
         let link = new RedstonePortLink(storedChannel);
         let channel = (u8)link.Index(capacity, sideChannel);
         if (link.Digital) {
-            UpdateInput(dimension, x, y, z, output, digital, channel);
+            UpdateInput(dimension, position, output, digital, channel);
         } else {
-            UpdateInput(dimension, x, y, z, output, analog, channel);
+            UpdateInput(dimension, position, output, analog, channel);
         }
     }
 
     /// Keep vanilla output lazy and derive the bus address in YS.
-    public static void TickPortOutput(string dimension, i32 x, i32 y, i32 z, bool output, i32 storedChannel, string analog, string digital, i32 capacity, i32 sideChannel) {
+    public static void TickPortOutput(string dimension, BlockPos position, bool output, i32 storedChannel, string analog, string digital, i32 capacity, i32 sideChannel) {
         if (!output) { return; }
         let link = new RedstonePortLink(storedChannel);
         let channel = (u8)link.Index(capacity, sideChannel);
         if (link.Digital) {
-            WriteOutput(dimension, x, y, z, output, digital, channel);
+            WriteOutput(dimension, position, output, digital, channel);
         } else {
-            WriteOutput(dimension, x, y, z, output, analog, channel);
+            WriteOutput(dimension, position, output, analog, channel);
         }
     }
 
     /// The host callback atomically replaces the stored configuration and
     /// returns the previous channel, or -1 when no port was registered.
     /// The order is observable: clear world output, replace, clear old link.
-    public static void ConfigurePort(string dimension, i32 x, i32 y, i32 z, bool output, Func<i32> replace, string analog, string digital, i32 capacity, i32 sideChannel) {
-        ClearInput(dimension, x, y, z, output);
+    public static void ConfigurePort(string dimension, BlockPos position, bool output, Func<i32> replace, string analog, string digital, i32 capacity, i32 sideChannel) {
+        ClearInput(dimension, position, output);
         let oldChannel = replace();
         if (oldChannel < 0) { return; }
         let link = new RedstonePortLink(oldChannel);
         let channel = (u8)link.Index(capacity, sideChannel);
         if (link.Digital) {
-            ClearChannel(dimension, x, y, z, digital, channel);
+            ClearChannel(dimension, position, digital, channel);
         } else {
-            ClearChannel(dimension, x, y, z, analog, channel);
+            ClearChannel(dimension, position, analog, channel);
         }
     }
 }

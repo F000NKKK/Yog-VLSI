@@ -106,9 +106,7 @@ pub(super) fn cases() {
             let mut actual = BTreeMap::new();
             yog_script_native::ys_VisitNamedNetworks(
                 &dim,
-                AROUND_BASE.x,
-                AROUND_BASE.y,
-                AROUND_BASE.z,
+                AROUND_BASE,
                 ANALOG,
                 DIGITAL,
                 CAPABILITY,

@@ -1,7 +1,7 @@
 use std::{ffi::c_void, ptr, sync::Mutex};
 use yog_abi::{
-    status, YogApi, YogBus, YogBytes, YogGfxApi, YogHandlerFn, YogReply, YogStatus, YogStr,
-    ABI_VERSION,
+    ABI_VERSION, YogApi, YogBus, YogBytes, YogGfxApi, YogHandlerFn, YogReply, YogStatus, YogStr,
+    status,
 };
 use yog_api::{BlockPos, Message, Registry, Schema, Service};
 use yog_pipes::PipePos;
@@ -343,9 +343,7 @@ fn main() {
             assert_eq!(old_calls.len(), usize::from(ids.contains(&block)));
             let actual = ys_RefreshCable(
                 dim,
-                -30_000_000,
-                -64,
-                30_000_000,
+                BlockPos::new(-30_000_000, -64, 30_000_000),
                 block,
                 ids[0],
                 ids[1],
@@ -377,9 +375,7 @@ fn main() {
         for block in [ids[0], ids[1], ids[2], "minecraft:stone", "minecraft:air"] {
             let expected = ys_RefreshCable(
                 dim,
-                -30_000_000,
-                -64,
-                30_000_000,
+                BlockPos::new(-30_000_000, -64, 30_000_000),
                 block,
                 ids[0],
                 ids[1],
@@ -388,9 +384,7 @@ fn main() {
             let refresh_frames = std::mem::take(&mut *CALLS.lock().unwrap());
             let actual = ys_RemoveEditorBlock(
                 dim,
-                -30_000_000,
-                -64,
-                30_000_000,
+                BlockPos::new(-30_000_000, -64, 30_000_000),
                 block,
                 ids[0],
                 ids[1],

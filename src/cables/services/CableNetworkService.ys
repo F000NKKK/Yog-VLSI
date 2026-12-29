@@ -1,5 +1,28 @@
-/// Physical cable networks: discovery, channel I/O and adjacent analog faces.
+/// Physical cable networks: discovery, topology repair and channel I/O.
 mod CableNetworkService {
+    // Unknown face names have always been handled as the downward face.
+    public static i32 SideIndex(string side) {
+        if (side == "N") {
+            return 0;
+        }
+        if (side == "S") {
+            return 1;
+        }
+        if (side == "E") {
+            return 2;
+        }
+        if (side == "W") {
+            return 3;
+        }
+        if (side == "U") {
+            return 4;
+        }
+        return 5;
+    }
+
+    // Vanilla redstone intensity is a nibble, regardless of bus storage.
+    public static u8 SignalLevel(u8 level) => Math.Min(level, 15u8);
+
     /// Missing provider, operation error and absent network are distinct from
     /// a present network ID, including zero and the full unsigned range.
     public static u64? NetworkId(string capability, string dimension, BlockPos position) {
@@ -19,7 +42,7 @@ mod CableNetworkService {
     }
 
     public static string? WriteBusLevel(string capability, string dimension, BlockPos position, u8 channel, u8 level) {
-        let reply = YogPipes.Emit(capability, new PipePos(dimension, position.X, position.Y, position.Z), channel, RedstonePortService.SignalLevel(level));
+        let reply = YogPipes.Emit(capability, new PipePos(dimension, position.X, position.Y, position.Z), channel, SignalLevel(level));
         if (reply == null) {
             return "Yog Pipes isn't loaded";
         }
@@ -30,15 +53,82 @@ mod CableNetworkService {
         if (!analog) {
             return 0;
         }
-        let offset = new CableFaceOffset(RedstonePortService.SideIndex(side));
+        let offset = new CableFaceOffset(SideIndex(side));
         return ReadBusLevel(capability, dimension, new BlockPos(position.X + offset.X, position.Y + offset.Y, position.Z + offset.Z), channel);
     }
 
     public static string? WriteAnalogSide(string capability, string dimension, BlockPos position, string side, bool analog, u8 channel, u8 level) {
-        let offset = new CableFaceOffset(RedstonePortService.SideIndex(side));
+        let offset = new CableFaceOffset(SideIndex(side));
         if (!analog) {
             return null;
         }
         return WriteBusLevel(capability, dimension, new BlockPos(position.X + offset.X, position.Y + offset.Y, position.Z + offset.Z), channel, level);
+    }
+
+    // Match the exact block ID before its first property bracket. Return
+    // the positional index in the caller's two capability choices, or -1.
+    public static i32 CableIndex(string dimension, BlockPos position, string first, string second) {
+        let state = new World(dimension).State(position);
+        if (state == null) {
+            return -1;
+        }
+        let matchesFirst = state.StartsWith(first);
+        let matchesSecond = state.StartsWith(second);
+        if (!matchesFirst && !matchesSecond) {
+            return -1;
+        }
+        let mut end = state.IndexOf("[");
+        if (end < 0) {
+            end = state.Length;
+        }
+        if (matchesFirst && end == first.Length) {
+            return 0;
+        }
+        if (matchesSecond && end == second.Length) {
+            return 1;
+        }
+        return -1;
+    }
+
+    public static string? RefreshCable(string dimension, BlockPos position, string block, string analog, string digital, string port) {
+        if (block != analog && block != digital && block != port) {
+            return null;
+        }
+        let reply = YogPipes.Refresh(new PipePos(dimension, position.X, position.Y, position.Z));
+        if (reply == null) {
+            return "Yog Pipes isn't loaded";
+        }
+        return reply.ErrorOrNull();
+    }
+
+    /// Programmatic world edits bypass Pipes' player-place/break events.
+    /// Remove first, then invalidate the old cable or endpoint's topology.
+    public static string? RemoveEditorBlock(string dimension, BlockPos position, string block, string analog, string digital, string port, string air) {
+        new World(dimension).SetBlock(position, air);
+        return RefreshCable(dimension, position, block, analog, digital, port);
+    }
+
+    /// Rejoin the center and each real adjacent cable, in face order.
+    /// The provider's refresh errors have always been best-effort here.
+    public static void RefreshAround(string dimension, BlockPos position, string analog, string digital) {
+        YogPipes.Refresh(new PipePos(dimension, position.X, position.Y, position.Z));
+        for (let mut face = 0; face < 6; face += 1) {
+            let offset = new CableFaceOffset(face);
+            let at = new BlockPos(position.X + offset.X, position.Y + offset.Y, position.Z + offset.Z);
+            if (CableIndex(dimension, at, analog, digital) >= 0) {
+                YogPipes.Refresh(new PipePos(dimension, at.X, at.Y, at.Z));
+            }
+        }
+    }
+
+    public static void VisitNamedNetworks(string dimension, BlockPos position, string analogBlock, string digitalBlock, string capability, Action<u64> visit) {
+        for (let mut face = 0; face < 6; face += 1) {
+            let offset = new CableFaceOffset(face);
+            let at = new BlockPos(position.X + offset.X, position.Y + offset.Y, position.Z + offset.Z);
+            if (CableIndex(dimension, at, analogBlock, digitalBlock) == 0) {
+                let network = NetworkId(capability, dimension, at);
+                if (network != null) { visit(network); }
+            }
+        }
     }
 }

@@ -782,7 +782,7 @@ other business/transport outcomes match. This explicitly does not claim
 physical Minecraft behavior or publication against an older Loader.
 
 The editor's placement and removal passes now call authored
-`CableRefresh.ys` for exactly the analog cable, digital cable and Redstone
+`CableNetworkService.ys` for exactly the analog cable, digital cable and Redstone
 Port IDs. No additional queries for unrelated blocks. Native Rust only
 displays the returned warning; original published Pipes export remains intact.
 The native pipe-import probe covers eligible, unrelated, lookalike block IDs and
@@ -794,7 +794,7 @@ Rust side methods are removed. A missing or digital cached connection
 performs no provider call; the board still sees zero for unavailable analog
 input. Rust retains only the original warning boundary.
 
-Center-and-neighbor refresh is now the authored `CableRefresh.RefreshAround`
+Center-and-neighbor refresh is now the authored `CableNetworkService.RefreshAround`
 operation used by board, display and first-seen port paths. It preserves
 best-effort refresh errors and the original face order; no Rust refresh loop
 remains. The native redstone probe exercises all 64 neighbor patterns and

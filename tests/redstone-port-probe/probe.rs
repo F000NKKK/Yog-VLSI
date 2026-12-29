@@ -404,14 +404,7 @@ fn around_cases() {
             }
             let old = drain();
             assert_eq!(old.len(), 7 + mask.count_ones() as usize);
-            ys_RefreshAround(
-                &dim,
-                AROUND_BASE.x,
-                AROUND_BASE.y,
-                AROUND_BASE.z,
-                ANALOG,
-                DIGITAL,
-            );
+            ys_RefreshAround(&dim, AROUND_BASE, ANALOG, DIGITAL);
             assert_eq!(drain(), old, "{dim}");
             cases += 1;
         }
@@ -447,7 +440,7 @@ fn state_cases(p: BlockPos) {
             let previous =
                 yog_api::event::block::state(dim, p).is_some_and(|s| s.starts_with(prefix));
             assert_eq!(drain(), vec![Call::State(dim.into(), p)]);
-            assert_eq!(ys_IsPort(dim, p.x, p.y, p.z, prefix), previous);
+            assert_eq!(ys_IsPort(dim, p, prefix), previous);
             assert_eq!(drain(), vec![Call::State(dim.into(), p)]);
             cases += 1;
         }
@@ -465,10 +458,7 @@ fn state_cases(p: BlockPos) {
                 })
                 .map_or(-1, |index| index as i32);
             assert_eq!(drain(), vec![Call::State(dim.into(), p)]);
-            assert_eq!(
-                ys_CableIndex(dim, p.x, p.y, p.z, choices[0], choices[1]),
-                previous
-            );
+            assert_eq!(ys_CableIndex(dim, p, choices[0], choices[1]), previous);
             assert_eq!(drain(), vec![Call::State(dim.into(), p)]);
             cases += 1;
         }
@@ -659,8 +649,7 @@ fn service_cases(p: BlockPos) {
                     let _ = yog_pipes::emit(cap.into(), pos(), ch, power);
                     let old = drain();
                     ys_TickPortInput(
-                        dim, p.x, p.y, p.z, output, stored, first, ANALOG, DIGITAL, CAP_A, CAP_D,
-                        256, 0,
+                        dim, p, output, stored, first, ANALOG, DIGITAL, CAP_A, CAP_D, 256, 0,
                     );
                     assert_eq!(
                         drain(),
@@ -676,7 +665,7 @@ fn service_cases(p: BlockPos) {
                     yog_api::event::block::set_redstone_output(dim, p, i32::from(level));
                 }
                 let old = drain();
-                ys_TickPortOutput(dim, p.x, p.y, p.z, output, stored, CAP_A, CAP_D, 256, 0);
+                ys_TickPortOutput(dim, p, output, stored, CAP_A, CAP_D, 256, 0);
                 assert_eq!(drain(), old, "output service {dim}:{output}:{stored}");
                 ticks += 1;
             }
@@ -693,9 +682,7 @@ fn service_cases(p: BlockPos) {
                 let mut replacements = 0;
                 ys_ConfigurePort(
                     dim,
-                    p.x,
-                    p.y,
-                    p.z,
+                    p,
                     output,
                     || {
                         replacements += 1;
@@ -747,7 +734,7 @@ fn main() {
                 yog_api::event::block::redstone_power(dim, p).unwrap_or(0)
             };
             let old_calls = drain();
-            assert_eq!(ys_ReadInput(dim, p.x, p.y, p.z, output), old);
+            assert_eq!(ys_ReadInput(dim, p, output), old);
             assert_eq!(old, if output { 0 } else { expected });
             assert_eq!(drain(), old_calls);
             assert_eq!(old_calls.len(), usize::from(!output));
@@ -755,7 +742,7 @@ fn main() {
                 yog_api::event::block::set_redstone_output(dim, p, 0);
             }
             let old_calls = drain();
-            ys_ClearInput(dim, p.x, p.y, p.z, output);
+            ys_ClearInput(dim, p, output);
             assert_eq!(drain(), old_calls);
             assert_eq!(old_calls.len(), usize::from(!output));
             checks += 1;
@@ -796,7 +783,7 @@ fn main() {
                     assert!(
                         matches!(old.last(),Some(Call::PipeEmit(_,_,_,ch,level,_)) if *ch==channel && *level==power)
                     );
-                    ys_UpdateInput(dim, p.x, p.y, p.z, output, capability, channel);
+                    ys_UpdateInput(dim, p, output, capability, channel);
                     assert_eq!(drain(), old, "input {dim}:{output}:{capability}:{channel}");
                     if output {
                         let level = yog_pipes::level(capability.into(), pos(), channel)
@@ -806,12 +793,12 @@ fn main() {
                     }
                     let old = drain();
                     assert_eq!(old.len(), if output { 2 } else { 0 });
-                    ys_WriteOutput(dim, p.x, p.y, p.z, output, capability, channel);
+                    ys_WriteOutput(dim, p, output, capability, channel);
                     assert_eq!(drain(), old, "output {dim}:{output}:{capability}:{channel}");
                     let _ = yog_pipes::emit(capability.into(), pos(), channel, 0);
                     let old = drain();
                     assert_eq!(old.len(), 1);
-                    ys_ClearChannel(dim, p.x, p.y, p.z, capability, channel);
+                    ys_ClearChannel(dim, p, capability, channel);
                     assert_eq!(drain(), old, "reset {dim}:{capability}:{channel}");
                     cases += 1;
                 }

@@ -320,9 +320,7 @@ fn place_blocks(circuit: &CircuitData, at: &dyn Fn(u32, u32, u32) -> BlockPos) {
         let pos = at(block.x, block.y, block.z);
         if let Some(e) = yog_script_native::ys_RefreshCable(
             DIMENSION_ID,
-            pos.x,
-            pos.y,
-            pos.z,
+            pos,
             block.id(),
             Blocks::ANALOG_CABLE,
             Blocks::DIGITAL_CABLE,
@@ -528,9 +526,7 @@ fn clear_room_blocks(lo: BlockPos, hi: BlockPos) {
         let id = yog_api::split_state(&state).0;
         if let Some(e) = yog_script_native::ys_RemoveEditorBlock(
             DIMENSION_ID,
-            pos.x,
-            pos.y,
-            pos.z,
+            pos,
             id,
             Blocks::ANALOG_CABLE,
             Blocks::DIGITAL_CABLE,

@@ -53,10 +53,18 @@ for name in script.get("files", {}):
     require(p.is_file() and p.is_relative_to(src), f"stale script target: {name}")
 require(not script.get("imports"), "VLSI must use automatic exports, not manual import snapshots")
 require(not (src / "cables/services/PipeExports.ys").exists(), "obsolete manually declared Pipes exports")
-for filename in ("BusReader.ys", "BusWriter.ys", "AnalogSideIo.ys"):
+for filename in ("BusReader.ys", "BusWriter.ys", "AnalogSideIo.ys",
+                 "CableRefresh.ys", "NamedPortDiscovery.ys"):
     require(not (src / "cables/services" / filename).exists(),
             f"fragmented cable network service: {filename}")
 require(not (src / "cables/models/PipePosition.ys").exists(), "obsolete duplicate Pipes wire record")
+for filename in ("CableNetworkService.ys", "RedstonePortService.ys"):
+    service = (src / "cables/services" / filename).read_text()
+    require(not re.search(r"\bi32 x, i32 y, i32 z\b", service),
+            f"world coordinates must use the SDK BlockPos: {filename}")
+network = (src / "cables/services/CableNetworkService.ys").read_text()
+require("RedstonePortService." not in network,
+        "physical cable networks must not depend on the Redstone Port service")
 require(not any('TryImport("yog-pipes:' in p.read_text() for p in src.rglob("*.ys")),
         "Pipes must use the generated dependency contract")
 require("yog-pipes" in manifest.get("dependencies", {}).get("exports", {}),

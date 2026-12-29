@@ -369,9 +369,7 @@ impl Board {
         if !self.cables_known {
             yog_script_native::ys_RefreshAround(
                 &alu.dimension,
-                alu.x,
-                alu.y,
-                alu.z,
+                BlockPos::new(alu.x, alu.y, alu.z),
                 crate::content::Blocks::ANALOG_CABLE,
                 crate::content::Blocks::DIGITAL_CABLE,
             );

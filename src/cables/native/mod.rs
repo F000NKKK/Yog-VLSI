@@ -106,9 +106,7 @@ pub fn set_redstone_port(dimension: &str, pos: BlockPos, port: RedstonePort) {
     let mut pending = Some(port);
     yog_script_native::ys_ConfigurePort(
         dimension,
-        pos.x,
-        pos.y,
-        pos.z,
+        pos,
         output,
         || {
             PORTS
@@ -138,9 +136,7 @@ pub fn port_names() -> HashMap<(String, u64), String> {
     for ((dim, x, y, z), name) in ports {
         yog_script_native::ys_VisitNamedNetworks(
             &dim,
-            x,
-            y,
-            z,
+            BlockPos::new(x, y, z),
             Blocks::ANALOG_CABLE,
             Blocks::DIGITAL_CABLE,
             ANALOG,
@@ -177,14 +173,8 @@ pub fn beside(pos: (i32, i32, i32), side: &str) -> BlockPos {
 
 /// The cable network next to an ALU side: (capability, cable position).
 pub fn cable_at(dim: &str, pos: BlockPos) -> Option<&'static str> {
-    let index = yog_script_native::ys_CableIndex(
-        dim,
-        pos.x,
-        pos.y,
-        pos.z,
-        Blocks::ANALOG_CABLE,
-        Blocks::DIGITAL_CABLE,
-    );
+    let index =
+        yog_script_native::ys_CableIndex(dim, pos, Blocks::ANALOG_CABLE, Blocks::DIGITAL_CABLE);
     [ANALOG, DIGITAL].get(usize::try_from(index).ok()?).copied()
 }
 
@@ -296,7 +286,8 @@ fn ports(check: bool) -> Vec<(Key, RedstonePort)> {
     }
     all.into_iter()
         .filter(|((dim, x, y, z), _)| {
-            let there = yog_script_native::ys_IsPort(dim, *x, *y, *z, Blocks::REDSTONE_PORT);
+            let there =
+                yog_script_native::ys_IsPort(dim, BlockPos::new(*x, *y, *z), Blocks::REDSTONE_PORT);
             if !there {
                 forget_port(dim, BlockPos::new(*x, *y, *z));
             }
@@ -315,9 +306,7 @@ pub fn tick_inputs() {
         let first = PORTS_SEEN.lock().insert((dim.clone(), x, y, z));
         yog_script_native::ys_TickPortInput(
             &dim,
-            x,
-            y,
-            z,
+            BlockPos::new(x, y, z),
             port.output,
             i32::from(port.channel),
             first,
@@ -337,9 +326,7 @@ pub fn tick_outputs() {
     for ((dim, x, y, z), port) in ports(false) {
         yog_script_native::ys_TickPortOutput(
             &dim,
-            x,
-            y,
-            z,
+            BlockPos::new(x, y, z),
             port.output,
             i32::from(port.channel),
             ANALOG,
