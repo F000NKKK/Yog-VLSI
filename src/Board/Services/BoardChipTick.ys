@@ -1,0 +1,15 @@
+/// Every enabled chip receives the same pre-step board snapshot before any
+/// chip advances. The host owns the physical VM and its deadline.
+public sealed class BoardChipTick {
+    public const i32 Inputs = 0;
+    public const i32 Settle = 1;
+
+    public readonly void Run(i32 slots, Action<i32, i32> visit) {
+        for (let mut slot = 0; slot < slots; slot += 1) {
+            visit(Inputs, slot);
+        }
+        for (let mut slot = 0; slot < slots; slot += 1) {
+            visit(Settle, slot);
+        }
+    }
+}

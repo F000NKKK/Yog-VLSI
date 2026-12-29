@@ -35,6 +35,9 @@ use crate::content::Tier;
 use crate::vm::{PortMode, RedstoneVM};
 
 mod chip_simulation;
+mod chip_tick;
+#[cfg(test)]
+mod chip_tick_tests;
 mod face_roles;
 mod protocol;
 mod server;
@@ -119,6 +122,13 @@ impl Wire {
         usize::try_from(index)
             .ok()
             .and_then(|index| wires.get(index))
+    }
+
+    fn incoming_level(wires: &[Wire], levels: &HashMap<Pin, u8>, node: Node, name: &str) -> u8 {
+        Self::driver(wires, node, name)
+            .and_then(|wire| levels.get(&wire.from))
+            .copied()
+            .unwrap_or(0)
     }
 
     /// Apply the same authored edit policy on the server and optimistic UI.
@@ -452,55 +462,16 @@ impl Board {
     /// output sides the same tick — a signal crosses an ALU in the chips'
     /// own steps, no tick lost waiting on either side of them.
     pub(super) fn tick(&mut self, alu: &AluId, deadline: std::time::Instant) {
-        let max = self.saved.tier.max_chips();
-        let incoming = |wires: &[Wire], levels: &HashMap<Pin, u8>, node: Node, name: &str| {
-            Wire::driver(wires, node, name)
-                .and_then(|wire| levels.get(&wire.from))
-                .copied()
-                .unwrap_or(0)
-        };
-
-        // In: the sides' inputs and the other chips' outputs, into each chip.
         let roles = face_roles::project(&self.saved.wires);
         let before = self.sources(alu, &roles);
-        let mut inputs = Vec::new();
-        for (slot, chip) in self.chips.iter().enumerate().take(max) {
-            let Some(chip) = chip else { continue };
-            for port in chip.circuit.ports.iter().filter(|p| p.dir.inputs()) {
-                inputs.push((
-                    slot,
-                    port.x,
-                    port.y,
-                    port.z,
-                    incoming(
-                        &self.saved.wires,
-                        &before,
-                        Node::Chip(slot as u8),
-                        &port.label,
-                    ),
-                ));
-            }
-        }
-        for (slot, x, y, z, level) in inputs {
-            if let Some(chip) = &mut self.chips[slot] {
-                chip.sim.set_input(x, y, z, level);
-            }
-        }
-
-        // The chips settle with them: as many steps as they need, up to
-        // their tier's — they answer this tick.
-        for chip in self.chips.iter_mut().take(max).flatten() {
-            chip.sim.new_tick();
-            chip.sim
-                .settle_until(chip.meta.tier.steps_per_tick(), deadline);
-        }
+        self.advance_chips(&before, deadline);
 
         // Out: what they put out now, through the output sides.
         let mut levels = self.sources(alu, &roles);
         let mut driven = Vec::new();
         for (i, &side) in SIDES.iter().enumerate() {
             if roles.ys_IsOutput(i as i32) {
-                let level = incoming(&self.saved.wires, &levels, Node::Out, side);
+                let level = Wire::incoming_level(&self.saved.wires, &levels, Node::Out, side);
                 if let Some(error) = yog_script_native::ys_WriteAnalogSide(
                     cables::ANALOG,
                     &alu.dimension,
