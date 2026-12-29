@@ -3271,3 +3271,46 @@ checkpoint и wire-format не меняются. Цена оптимизации
 0 ручных import snapshots. Реально установленный Java backend:
 2592 inventory и 3600 nested сравнений с native, 540 явных
 reconciliation, 3 восстановления после сбоя. Minecraft не запускался.
+
+### Авторская инициализация модификации
+
+В `Infrastructure/Lifecycle/Lifecycle.ys` добавлен `Initialize`:
+13 именованных операций в исходном порядке (начальный лог, Script
+providers, workbench, ALU, board, port, display UI, display controller,
+editor, commands, cables, server lifecycle, ready). Rust сохраняет
+только привязку реальных операций SDK через краткоживущие замыкания
+и один `RefCell<&mut Registry>` на стеке. Генератор выпускает прямые
+`impl FnMut()` вызовы без боксов; mutable borrow живёт только во время
+одной операции. При unwind последующие операции не запускаются.
+Тесты сбоев во всех 13 позициях и обычная последовательность
+прошли на реальном generated Rust в Debug и отдельно с opt-level=3.
+Старый server Tick/Started/Saving сохранён.
+
+Две настоящие Linux-библиотеки, собранные из baseline
+`0e13c296480347f2e689b9ca7ace9e3ff7120a9c` и новой редакции одним
+source SDK `f8e4f577800ade42d307b924132c790563711ebf`, проверяются
+через `tests/check-registration.py --sdk <Loader> --baseline <old>
+--candidate <new> --offline`. Отдельный процесс загружает каждую
+библиотеку и вызывает реальный экспорт `yog_mod_register` с
+типизированным SDK ABI. Сравнение: все четыре комбинации
+`YOG_VLSI_SCRIPT_PORT/DISPLAY`; побайтно одинаковый порядок и
+содержимое записей (195/197/197/199, суммарно 788), 69–73 подписки
+в зависимости от флагов, 14 providers и дескрипторов, 38 регистраций
+контента, 3 команды и ровно два ожидаемых лога. Хост принимает
+декодированные content/command/descriptor кадры; ни одного
+дублированного render/input для opt-in экранов. Это регистрацию
+проверяет, но callbacks игры не исполняет и Minecraft не запускает.
+
+Из 194 сгенерированных native файлов изменились только
+`Lifecycle.g.rs` и его map; 72 JVM и 26 generated resource/content/UI
+файлов совпадают побайтно с baseline. Полный host: 254 прошли,
+75 отдельно ignored. Реальный Java backend: 2592 inventory,
+3600 nested, 540 reconciliation, 3 восстановления после сбоя.
+Проверка проекта: 338 исходников, 97 targets, 6 экранов, 0 import
+snapshots; строгий Clippy и форматирование.
+
+`src/lib.rs` пока остаётся авторским Rust-мостом, а не реализацией
+порядка. Перед переходом на смешанный generated root необходимо
+сохранить единственного владельца условно регистрируемых Script
+экранов, пути native-модулей и публичный `vm` API. Перемещение файла
+без этой проверки не считается завершением миграции.

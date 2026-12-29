@@ -39,26 +39,29 @@ yog_api::resources!();
 // `crate::content` — ids and definitions of content/ blocks and items.
 yog_api::content!();
 
+use std::cell::RefCell;
 use yog_api::{Mod, Registry, info};
 
 pub struct YogVlsi;
 
 impl Mod for YogVlsi {
     fn register(registry: &mut Registry) {
-        info!("[yog-vlsi] initializing VLSI microchip system...");
-        yog_script_native::register(registry);
-        workbench::setup(registry);
-        alu::setup(registry);
-        board::setup(registry);
-        port::setup(registry);
-        ui::display::setup(registry);
-        display::register(registry);
-        editor::register(registry);
-        commands::register(registry);
-        cables::register(registry);
-
-        lifecycle(registry);
-        info!("[yog-vlsi] ready.");
+        let registry = RefCell::new(registry);
+        yog_script_native::ys_Initialize(
+            || info!("[yog-vlsi] initializing VLSI microchip system..."),
+            || yog_script_native::register(&mut registry.borrow_mut()),
+            || workbench::setup(&mut registry.borrow_mut()),
+            || alu::setup(&mut registry.borrow_mut()),
+            || board::setup(&mut registry.borrow_mut()),
+            || port::setup(&mut registry.borrow_mut()),
+            || ui::display::setup(&mut registry.borrow_mut()),
+            || display::register(&mut registry.borrow_mut()),
+            || editor::register(&mut registry.borrow_mut()),
+            || commands::register(&mut registry.borrow_mut()),
+            || cables::register(&mut registry.borrow_mut()),
+            || lifecycle(&mut registry.borrow_mut()),
+            || info!("[yog-vlsi] ready."),
+        );
     }
 }
 
