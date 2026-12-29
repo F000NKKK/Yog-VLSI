@@ -243,16 +243,14 @@ public sealed class NestedAluSystem {
             let own = _children[child].Inspect();
             let subtree = resident ? _children[child].InspectResidentSubtree() : _children[child].InspectSubtree(in channels);
             words.Add(own.Length);
-            for (let mut i = 0; i < own.Length; i += 1) { words.Add(own[i]); }
+            words.AddRange(in own);
             words.Add(subtree.Length);
-            for (let mut i = 0; i < subtree.Length; i += 1) { words.Add(subtree[i]); }
+            words.AddRange(in subtree);
         }
     }
 
     private readonly i32[] Detach(in List<i32> words) {
-        let mut result = new i32[words.Count];
-        for (let mut i = 0; i < result.Length; i += 1) { result[i] = words[i]; }
-        return result;
+        return words.ToArray();
     }
 
     public readonly bool Unstable(i32 rank) =>

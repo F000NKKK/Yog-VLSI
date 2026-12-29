@@ -5,6 +5,8 @@ import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Random;
+import vlsi.parity.NestedChipFrameScript.NestedChipFrame;
 import vlsi.parity.RedstoneWorkspaceScript.RedstoneWorkspace;
 
 /** Native settle and complete diagnostic tree, including nested VM budgets. */
@@ -64,7 +66,63 @@ public final class NestedRecursiveParity {
         return depth;
     }
 
+    // Frame slicing owns the storage, independently of the caller's backing
+    // packet. Header failures must not replace a previously decoded frame.
+    private static void checkDetachedFrames() {
+        var random = new Random(0x564c5349L);
+        var decoded = new NestedChipFrame();
+        int rejected = 0;
+        for (int n = 0; n < 1024; n++) {
+            int offset = n % 8;
+            int count = n % 17;
+            int alus = n % 5;
+            int routes = alus == 0 ? 0 : 7 * (n % 11);
+            int descendants = alus == 0 ? 0 : n % 23;
+            int end = offset + 11 + count * 9 + alus + routes + descendants;
+            int[] packet = new int[end + n % 4];
+            for (int i = 0; i < packet.length; i++) packet[i] = random.nextInt();
+            int[] header = {n, n, 8, count, 0, 0, alus == 0 ? n % 2 : 0,
+                            alus == 0 ? (n / 5) % 2 : 0, alus, routes, descendants};
+            System.arraycopy(header, 0, packet, offset, header.length);
+            int at = offset + header.length;
+            int[][] expected = new int[5][];
+            int[] lengths = {count, count * 8, alus, routes, descendants};
+            for (int i = 0; i < lengths.length; i++) {
+                expected[i] = Arrays.copyOfRange(packet, at, at + lengths[i]);
+                at += lengths[i];
+            }
+            equal(end, decoded.Read(packet, offset), "detached frame end");
+            equal(n, decoded.Budget, "detached frame budget");
+            equal(8, decoded.Size, "detached frame size");
+            equal(header[6], decoded.HasTicked ? 1 : 0, "detached frame clock");
+            equal(header[7], decoded.Quiet ? 1 : 0, "detached frame quiet");
+            equal(0, decoded.Inputs.length, "detached input count");
+            equal(0, decoded.Outputs.length, "detached output count");
+            int[][] actual = {decoded.Indices, decoded.Cells, decoded.Alus, decoded.Routes, decoded.Descendants};
+            // Each invalid header is checked before any field or storage is replaced.
+            int[] truncated = Arrays.copyOf(packet, end - 1);
+            equal(-1, decoded.Read(truncated, offset), "truncated frame");
+            equal(-1, decoded.Read(packet, -1), "negative frame offset");
+            rejected += 2;
+            for (int field : new int[]{1, 3, 4, 5, 6, 7, 8, 9, 10}) {
+                int[] damaged = packet.clone();
+                damaged[offset + field] = -1;
+                equal(-1, decoded.Read(damaged, offset), "invalid header " + field);
+                rejected++;
+            }
+            Arrays.fill(packet, 0);
+            int[][] retained = {decoded.Indices, decoded.Cells, decoded.Alus, decoded.Routes, decoded.Descendants};
+            for (int i = 0; i < lengths.length; i++) {
+                if (actual[i] != retained[i]) throw new AssertionError("invalid header replaced storage");
+                words(expected[i], retained[i], "detached frame segment " + i);
+            }
+            equal(n, decoded.Budget, "retained frame budget");
+        }
+        System.out.println("Detached frame slicing: 1024 frames, " + rejected + " rejected headers");
+    }
+
     public static void main(String[] args) throws Exception {
+        checkDetachedFrames();
         ByteBuffer input = ByteBuffer.wrap(Files.readAllBytes(Path.of(args[0]))).order(ByteOrder.LITTLE_ENDIAN);
         equal(0x52534c56, input.getInt(), "magic");
         equal(1, input.getInt(), "version");

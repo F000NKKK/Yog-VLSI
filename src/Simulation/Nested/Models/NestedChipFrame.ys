@@ -21,10 +21,9 @@ public sealed class NestedChipFrame {
             return -1;
         }
         let mut start = offset + 11;
-        for (let mut i = 0; i < Indices.Length; i += 1) {
-            Indices[i] = frame[start + i]; }
+        Array.Copy(in frame, start, ref Indices, 0, Indices.Length);
         start += Indices.Length;
-        for (let mut i = 0; i < Cells.Length; i += 1) { Cells[i] = frame[start + i]; }
+        Array.Copy(in frame, start, ref Cells, 0, Cells.Length);
         start += Cells.Length;
         if (!ReadPorts(in frame, start)) { return -1; }
         start += Inputs.Length + Outputs.Length;
@@ -70,11 +69,11 @@ public sealed class NestedChipFrame {
     }
 
     private i32 ReadConnections(in i32[] frame, i32 offset) {
-        for (let mut i = 0; i < Alus.Length; i += 1) { Alus[i] = frame[offset + i]; }
+        Array.Copy(in frame, offset, ref Alus, 0, Alus.Length);
         let mut start = offset + Alus.Length;
-        for (let mut i = 0; i < Routes.Length; i += 1) { Routes[i] = frame[start + i]; }
+        Array.Copy(in frame, start, ref Routes, 0, Routes.Length);
         start += Routes.Length;
-        for (let mut i = 0; i < Descendants.Length; i += 1) { Descendants[i] = frame[start + i]; }
+        Array.Copy(in frame, start, ref Descendants, 0, Descendants.Length);
         return start + Descendants.Length;
     }
 

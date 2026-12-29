@@ -1,3 +1,5 @@
+using System.Linq;
+
 // One child circuit and its independent native-tier budget. A parent run
 // samples inputs for every child before any child executes.
 public sealed class NestedChipInstance {
@@ -67,8 +69,7 @@ public sealed class NestedChipInstance {
         _sources = new i32[_inputs.Length];
         _sample = new i32[_inputs.Length];
         _settledOn = new i32[_inputs.Length];
-        for (let mut i = 0; i < _inputs.Length; i += 1) {
-            _sources[i] = -1; }
+        Array.Fill(ref _sources, -1);
     }
 
     public i32 InputCount => _inputs.Length;
@@ -94,10 +95,9 @@ public sealed class NestedChipInstance {
 
     private readonly bool SettledOnSample() {
         if (!_settled) { return false; }
-        for (let mut port = 0; port < _sample.Length; port += 1) {
-            if (_sample[port] != _settledOn[port]) { return false; }
-        }
-        return true;
+        let sample = _sample;
+        let settledOn = _settledOn;
+        return sample.SequenceEqual(in settledOn);
     }
 
     public bool Run() {
@@ -131,9 +131,7 @@ public sealed class NestedChipInstance {
     private i64 Advance(i64 budget) => (i64)_workspace.SettleFixedSteps((i32)budget);
 
     private void RememberSample() {
-        for (let mut port = 0; port < _sample.Length; port += 1) {
-            _settledOn[port] = _sample[port];
-        }
+        Array.Copy(in _sample, ref _settledOn, _sample.Length);
     }
 
     // The parent publishes output slots only after every child has run.
@@ -157,11 +155,11 @@ public sealed class NestedChipInstance {
         reply[1] = _pending ? 1 : 0;
         reply[2] = _settled ? 1 : 0;
         reply[3] = _settled ? _settledOn.Length : 0;
-        for (let mut i = 0; i < reply[3]; i += 1) { reply[4 + i] = _settledOn[i]; }
+        Array.Copy(in _settledOn, 0, ref reply, 4, reply[3]);
         let start = 4 + reply[3];
         reply[start] = _workspace.IsQuiet ? 1 : 0;
         reply[start + 1] = _workspace.HasTicked ? 1 : 0;
-        for (let mut i = 0; i < state.Length; i += 1) { reply[start + i + 2] = state[i]; }
+        Array.Copy(in state, 0, ref reply, start + 2, state.Length);
         return reply;
     }
 
