@@ -54,11 +54,11 @@ public sealed class InventoryCheckpoint {
         for (let mut i = 0; i < count; i += 1) {
             let at = 9 + i * 9;
             indices[i] = frame[at];
-            for (let mut f = 0; f < 8; f += 1) { cells[i * 8 + f] = frame[at + f + 1]; }
+            Array.Copy(in frame, at + 1, ref cells, i * 8, 8);
         }
         let start = 9 + count * 9;
-        for (let mut i = 0; i < capacities; i += 1) { dictionary[i] = frame[start + i]; }
-        for (let mut i = 0; i < items.Length; i += 1) { items[i] = frame[start + capacities + i]; }
+        Array.Copy(in frame, start, ref dictionary, 0, capacities);
+        Array.Copy(in frame, start + capacities, ref items, 0, items.Length);
         // Bit patterns, not signed arithmetic; preserve the complete LCG.
         RandomState = (i64)(((u64)(i64)frame[8] << 32) | ((u64)(i64)frame[7] & 4294967295u64));
         Size = frame[3]; Quiet = frame[1] == 1; HasTicked = frame[2] == 1;

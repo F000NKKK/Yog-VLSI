@@ -69,9 +69,7 @@ public sealed class InventoryStorage {
         let total = slots.Length / 2;
         let capacityCount = capacities.Length;
         let mut capacity = new i32[capacityCount];
-        for (let mut i = 0; i < capacityCount; i += 1) {
-            capacity[i] = capacities[i];
-        }
+        Array.Copy(in capacities, ref capacity, capacityCount);
         let mut items = new i32[total];
         let mut quantities = new i32[total];
         for (let mut i = 0; i < total; i += 1) {
