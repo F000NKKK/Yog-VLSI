@@ -1,0 +1,51 @@
+/// Controls exact VM stabilization and timer-only fast-forwarding.
+/// Native callbacks operate on the authoritative circuit and clock.
+public sealed class SimulationSettleLoop {
+    private readonly u32 _budget;
+    private readonly bool _quiet;
+    private readonly bool _traced;
+
+    public SimulationSettleLoop(u32 budget, bool quiet, bool traced) {
+        _budget = budget;
+        _quiet = quiet;
+        _traced = traced;
+    }
+
+    /// The full u32 step budget is represented exactly by an i64.
+    /// Capture occurs before the first step, even at zero budget, unless quiet.
+    public readonly i64 Run(Func<CircuitFingerprint> capture, Action step,
+        Action markQuiet, Func<bool> idle, Func<i64> minTimer, Action<i64> countDown) {
+        if (_quiet) { return 0i64; }
+        let initial = capture();
+        let mut beforeFull = initial.Full;
+        let mut beforeUntimed = initial.Untimed;
+        let limit = (i64)_budget;
+        let mut done = 0i64;
+        while (done < limit) {
+            done += 1i64;
+            step();
+            let now = capture();
+            if (now.Full == beforeFull) {
+                markQuiet();
+                return done;
+            }
+            beforeFull = now.Full;
+            if (!_traced && now.Untimed == beforeUntimed && idle()) {
+                let timer = minTimer();
+                let skip = timer > 0i64 ? timer - 1i64 : 0i64;
+                let remaining = limit - done;
+                let count = skip < remaining ? skip : remaining;
+                if (count > 0i64) {
+                    countDown(count);
+                    done += count;
+                    let counted = capture();
+                    beforeFull = counted.Full;
+                }
+            }
+            // Compare against the actual step's untimed state, not the
+            // fingerprint sampled after a timer-only fast-forward.
+            beforeUntimed = now.Untimed;
+        }
+        return done;
+    }
+}

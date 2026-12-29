@@ -379,3 +379,6 @@ mod fingerprint_tests;
 
 #[path = "../../Tests/simulation_step_host_tests.rs"]
 mod simulation_step_host_tests;
+
+#[path = "../../Tests/simulation_settle_host_tests.rs"]
+mod simulation_settle_host_tests;

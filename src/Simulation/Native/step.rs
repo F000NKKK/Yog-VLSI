@@ -1,8 +1,10 @@
 //! Settling and stepping: a step is one redstone tick; settling steps
 //! until nothing changes, skipping the ticks only timers count down.
 
+use std::cell::RefCell;
+
 use super::{BlockType, FNV_OFFSET, RedstoneVM};
-use yog_script_native::{YsCircuitFingerprint, YsSimulationStepSchedule};
+use yog_script_native::{YsCircuitFingerprint, YsSimulationSettleLoop, YsSimulationStepSchedule};
 
 impl RedstoneVM {
     /// A new server tick: every nested ALU's chips get their tier's steps
@@ -46,38 +48,27 @@ impl RedstoneVM {
         budget: u32,
         mut after: Option<&mut dyn FnMut(&RedstoneVM)>,
     ) -> u32 {
-        // Settled and its inputs as they were: the step would change nothing.
-        if self.quiet {
-            return 0;
-        }
-        let (mut before, mut before_untimed) = self.state_parts();
-        let mut n = 0;
-        while n < budget {
-            n += 1;
-            self.step();
-            if let Some(f) = after.as_mut() {
-                f(self);
-            }
-            let (now, untimed) = self.state_parts();
-            if now == before {
-                // Not while a nested ALU's chip waits for its next tick's steps.
-                self.quiet = self.nested.values().all(|a| a.stable);
-                return n;
-            }
-            // Only timers moved, and nothing waits to run: the next steps
-            // till a timer runs out do the same — count them down at once.
-            before = now;
-            if after.is_none() && untimed == before_untimed && self.idle_but_timers() {
-                let k = self.min_timer().saturating_sub(1).min(budget - n);
-                if k > 0 {
-                    self.count_down(k);
-                    n += k;
-                    before = self.state();
+        let settle = YsSimulationSettleLoop::new(budget, self.quiet, after.is_some());
+        // The callbacks borrow the same authoritative VM for one operation
+        // at a time; no owned state or callback escapes the synchronous call.
+        let vm = RefCell::new(self);
+        settle.ys_Run(
+            || vm.borrow().state_fingerprint(),
+            || {
+                let mut vm = vm.borrow_mut();
+                vm.step();
+                if let Some(trace) = after.as_mut() {
+                    trace(&vm);
                 }
-            }
-            before_untimed = untimed;
-        }
-        budget
+            },
+            || {
+                let mut vm = vm.borrow_mut();
+                vm.quiet = vm.nested.values().all(|alu| alu.stable);
+            },
+            || vm.borrow().idle_but_timers(),
+            || i64::from(vm.borrow().min_timer()),
+            |count| vm.borrow_mut().count_down(count as u32),
+        ) as u32
     }
 
     /// Nothing but timers would move: no ALU, reader or channel waiting.
@@ -159,12 +150,8 @@ impl RedstoneVM {
         Ok(())
     }
 
-    /// A fingerprint of every cell's state (block, levels, timers).
-    pub(super) fn state(&self) -> u64 {
-        self.state_parts().0
-    }
-
-    /// [`state`](Self::state), and the same without the timers.
+    /// Test projection of the two fingerprints used by historical native oracles.
+    #[cfg(test)]
     pub(super) fn state_parts(&self) -> (u64, u64) {
         let fingerprint = self.state_fingerprint();
         (

@@ -35,12 +35,13 @@ jobs:
         with:
           toolchain: "1.100.0"
       # The project imports typed Rust contracts, owns nullable class slots
-      # and uses an owned history exchange during recovery.
+      # uses an owned history exchange during recovery, and returns a
+      # checked immutable fingerprint record from synchronous callbacks.
       # Use the exact source SDK until an equivalent Loader SDK is released.
       - uses: actions/checkout@v7
         with:
           repository: F000NKKK/Yog-Mod-Loader
-          ref: 286e7f8d7055bf6f30314ec44cec969b14935cf1
+          ref: c149c5f53809678560f400e63add73411ef85f6b
           path: toolchain/Yog-Mod-Loader
       - name: Validate source layout
         run: python3 tests/check-source-layout.py
