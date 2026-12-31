@@ -17,7 +17,11 @@
 //! The server keeps every Display's GPU; what one shows goes to the players
 //! near it, who draw it on its front face (`client`).
 
-use std::{cell::OnceCell, collections::HashMap};
+use std::{
+    cell::OnceCell,
+    collections::HashMap,
+    sync::atomic::{AtomicU64, Ordering},
+};
 use yog_api::sync::{LazyLock, Mutex};
 
 use yog_api::Schema;
@@ -35,8 +39,16 @@ const DEFAULT_SIZE: u16 = 8;
 /// The biggest picture, in blocks a side.
 pub const MAX_SIZE: u16 = 1024;
 /// Server → client: what a Display shows.
-// The dimension is part of the v2 frame identity. Do not decode a v1 payload as v2.
-const FRAME_CHANNEL: &str = "yog-vlsi:display_frame_v2";
+// A v3 frame carries both the server session and the display incarnation.
+const FRAME_CHANNEL: &str = "yog-vlsi:display_frame_v3";
+static FRAME_EPOCH: LazyLock<(u64, u64)> = LazyLock::new(|| uuid::Uuid::new_v4().as_u64_pair());
+static NEXT_INSTANCE: AtomicU64 = AtomicU64::new(1);
+
+fn next_instance() -> u64 {
+    NEXT_INSTANCE
+        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+        .expect("display instance IDs exhausted")
+}
 
 /// (dimension, x, y, z).
 pub type Key = cables::Key;
@@ -67,6 +79,9 @@ pub struct Display {
     shown_at: u64,
     #[data(skip)]
     shown_version: u64,
+    /// A runtime incarnation, never persisted in the world save.
+    #[data(skip)]
+    instance: u64,
 }
 
 impl Display {
@@ -79,18 +94,26 @@ impl Display {
             gpu: Gpu::default(),
             shown_at: 0,
             shown_version: 0,
+            instance: next_instance(),
         }
+    }
+
+    fn delivery_stamp(&self) -> (u64, u64, u16, Facing) {
+        (self.instance, self.gpu.version, self.size, self.facing)
     }
 }
 
 static DISPLAYS: LazyLock<Mutex<HashMap<Key, Display>>> = LazyLock::new(Default::default);
-/// What each player was last sent of each Display: its version.
-static SENT: LazyLock<Mutex<HashMap<(String, Key), u64>>> = LazyLock::new(Default::default);
+/// What each player was last sent: incarnation, frame version and geometry.
+static SENT: LazyLock<Mutex<HashMap<(String, Key), (u64, u64, u16, Facing)>>> =
+    LazyLock::new(Default::default);
 static TICKS: Mutex<u64> = Mutex::new(0);
 
 /// What a client is sent: a Display and what it shows.
 #[derive(Debug, Clone, Schema)]
 pub struct Frame {
+    pub epoch: (u64, u64),
+    pub instance: u64,
     pub dimension: String,
     pub pos: (i32, i32, i32),
     pub facing: Facing,
@@ -305,10 +328,12 @@ fn send(n: u64) {
                 d.shown_at,
                 || {
                     sent.get(id.get_or_init(|| (player.clone(), key.clone())))
-                        == Some(&d.gpu.version)
+                        == Some(&d.delivery_stamp())
                 },
                 |age| {
                     let frame = Frame {
+                        epoch: *FRAME_EPOCH,
+                        instance: d.instance,
                         dimension: dim.clone(),
                         pos: (*x, *y, *z),
                         facing: d.facing,
@@ -323,7 +348,7 @@ fn send(n: u64) {
             ) {
                 sent.insert(
                     id.into_inner().expect("delivery checked the ledger"),
-                    d.gpu.version,
+                    d.delivery_stamp(),
                 );
             }
         }
@@ -350,7 +375,14 @@ const STORE_KEY: &str = "displays";
 
 pub fn load() {
     let saved: Vec<(Key, Display)> = crate::saved::load(STORE_KEY);
-    *DISPLAYS.lock() = saved.into_iter().collect();
+    *DISPLAYS.lock() = saved
+        .into_iter()
+        .map(|(key, mut display)| {
+            display.instance = next_instance();
+            (key, display)
+        })
+        .collect();
+    SENT.lock().clear();
     *TICKS.lock() = 0;
 }
 
@@ -430,6 +462,8 @@ fn broken(e: &yog_api::event::block::Break, part: bool) {
             yog_api::event::player::give_item(&e.player_name, Blocks::DISPLAY, 1u32);
         }
         let gone = Frame {
+            epoch: *FRAME_EPOCH,
+            instance: d.instance,
             dimension: key.0.clone(),
             pos: (key.1, key.2, key.3),
             facing: d.facing,
@@ -452,6 +486,22 @@ mod client;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn display_identity_is_runtime_only_and_part_of_delivery_stamp() {
+        let first = Display::new(Facing::N);
+        let mut second = first.clone();
+        second.instance = next_instance();
+        assert_ne!(first.instance, second.instance);
+        assert_ne!(first.delivery_stamp(), second.delivery_stamp());
+        let one = yog_api::yog_data::to_bytes(&first);
+        let two = yog_api::yog_data::to_bytes(&second);
+        assert_eq!(one, two);
+        let decoded = yog_api::yog_data::read_bytes::<Display>(&one).unwrap();
+        assert_eq!(decoded.instance, 0);
+        assert_eq!(decoded.gpu.version, first.gpu.version);
+        assert_eq!(decoded.size, first.size);
+    }
 
     #[test]
     fn the_picture_goes_right_and_up_from_the_display() {

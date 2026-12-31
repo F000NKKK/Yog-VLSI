@@ -10,6 +10,8 @@ fn key(dimension: &str) -> Key {
 
 fn frame(size: u16, version: u64) -> Frame {
     Frame {
+        epoch: (1, 2),
+        instance: 1,
         dimension: OVERWORLD.into(),
         pos: (1, 2, 3),
         facing: Facing::N,
@@ -113,7 +115,100 @@ fn wire_frame_keeps_dimension_identity() {
     original.dimension = NETHER.into();
     let encoded = yog_api::yog_data::to_bytes(&original);
     let decoded = yog_api::yog_data::read_bytes::<Frame>(&encoded).unwrap();
+    assert_eq!(decoded.epoch, original.epoch);
+    assert_eq!(decoded.instance, original.instance);
     assert_eq!(decoded.dimension, NETHER);
     assert_eq!(decoded.pos, original.pos);
     assert_eq!(decoded.version, original.version);
+}
+
+#[test]
+fn a_new_incarnation_replaces_equal_version_and_ignores_old_frames() {
+    let mut cache = DisplayFrames::default();
+    let now = Instant::now();
+    let mut original = frame(8, 41);
+    original.ops = vec![gpu::Op::Pixel {
+        x: 1,
+        y: 1,
+        color: 3,
+    }];
+    cache.receive(original.clone(), now);
+    let mut replacement = original.clone();
+    replacement.instance += 1;
+    replacement.ops = vec![gpu::Op::Pixel {
+        x: 2,
+        y: 2,
+        color: 5,
+    }];
+    cache.visible.get_mut(&key(OVERWORLD)).unwrap().texture = Some(Texture { handle: 19 });
+    cache.receive(replacement.clone(), now + Duration::from_secs(1));
+    let shown = &cache.visible[&key(OVERWORLD)];
+    assert_eq!(shown.frame.ops, replacement.ops);
+    assert_eq!(shown.frame.instance, replacement.instance);
+    assert_eq!(shown.texture.unwrap().handle, 19);
+    assert!(shown.drawn.is_none());
+    original.version += 1;
+    cache.receive(original.clone(), now);
+    original.size = 0;
+    cache.receive(original, now);
+    assert_eq!(cache.visible[&key(OVERWORLD)].frame.ops, replacement.ops);
+    assert!(cache.retired.is_empty());
+}
+
+#[test]
+fn tombstone_prevents_resurrection_until_fresh_incarnation() {
+    let mut cache = DisplayFrames::default();
+    let now = Instant::now();
+    let mut old = frame(8, 16);
+    cache.receive(old.clone(), now);
+    let mut gone = old.clone();
+    gone.size = 0;
+    cache.receive(gone.clone(), now);
+    cache.receive(old.clone(), now);
+    old.version += 1;
+    cache.receive(old.clone(), now);
+    assert!(cache.visible.is_empty());
+    assert!(cache.has_cached_frames());
+    old.instance += 1;
+    old.version = 0;
+    cache.receive(old.clone(), now);
+    cache.receive(gone, now);
+    assert_eq!(cache.visible[&key(OVERWORLD)].frame.instance, old.instance);
+    let mut stale_version = old.clone();
+    old.version = 2;
+    cache.receive(old.clone(), now);
+    stale_version.version = 1;
+    cache.receive(stale_version, now);
+    assert_eq!(cache.visible[&key(OVERWORLD)].frame.version, 2);
+    old.size = 0;
+    cache.receive(old, now);
+    cache.expire(now + FORGET_AFTER);
+    assert!(!cache.has_cached_frames());
+}
+
+#[test]
+fn new_server_epoch_releases_old_textures_and_accepts_reused_counter() {
+    let mut cache = DisplayFrames::default();
+    let now = Instant::now();
+    let mut old = frame(8, 100);
+    old.instance = 100;
+    cache.receive(old, now);
+    cache.visible.get_mut(&key(OVERWORLD)).unwrap().texture = Some(Texture { handle: 7 });
+    let mut next = frame(8, 0);
+    next.epoch = (3, 4);
+    cache.receive(next.clone(), now);
+    assert_eq!(cache.visible[&key(OVERWORLD)].frame.epoch, next.epoch);
+    assert_eq!(cache.visible[&key(OVERWORLD)].frame.instance, 1);
+    assert_eq!(
+        cache.retired.iter().map(|t| t.handle).collect::<Vec<_>>(),
+        vec![7]
+    );
+    next.size = 0;
+    cache.receive(next.clone(), now);
+    assert!(cache.has_cached_frames());
+    cache.retain_dimension(None);
+    assert!(!cache.has_cached_frames());
+    next.size = 8;
+    cache.receive(next, now);
+    assert!(cache.visible.contains_key(&key(OVERWORLD)));
 }

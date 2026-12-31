@@ -175,7 +175,7 @@ pub fn register(registry: &mut Registry) {
     });
     registry.on::<yog_api::event::client::game::Tick, _>(|_, _| {
         // Clear an old world even when no world-render callbacks are issued.
-        let has_frames = !SHOWN.lock().visible.is_empty();
+        let has_frames = SHOWN.lock().has_cached_frames();
         if has_frames && local_state().is_none() {
             SHOWN.lock().retain_dimension(None);
         }
