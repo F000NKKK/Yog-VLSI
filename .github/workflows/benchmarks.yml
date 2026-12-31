@@ -40,11 +40,11 @@ jobs:
       # It also uses the generated host-owned mod root (no authored lib.rs)
       # and shared integer math and native Vector3 for journal and lighting.
       # Pin the source SDK used by CI for canonical BlockPos/Point and
-      # readonly dependency records (Loader 0.7.0-beta.19).
+      # readonly dependency records, including loans through authored classes.
       - uses: actions/checkout@v7
         with:
           repository: F000NKKK/Yog-Mod-Loader
-          ref: ec18ab3dc0fc0bedef076b351101dc0c476a6647
+          ref: 1afcde23e46724b6ce20fc73608f1ee89d3d8287
           path: toolchain/Yog-Mod-Loader
       - name: Validate source layout and registration comparison
         run: |
@@ -57,5 +57,7 @@ jobs:
           toolchain/Yog-Mod-Loader/rust/target/debug/yog-script-compiler check
           python3 tests/check-source-layout.py --generated
           cargo test --manifest-path obj/Cargo.toml --locked --lib
+      - name: Compare native display and cable bus ABI
+        run: python3 tests/run-native-probe.py --sdk toolchain/Yog-Mod-Loader --probe redstone-port --profile debug
       - name: Smoke-test benchmark harness without timing
         run: toolchain/Yog-Mod-Loader/rust/target/debug/yog-script-compiler bench --test

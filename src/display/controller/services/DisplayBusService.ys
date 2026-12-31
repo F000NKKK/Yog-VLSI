@@ -1,32 +1,45 @@
-/// Reads the real Pipes bus, dispatches one GPU register write on a toggle
-/// transition, and only then acknowledges the value on the final channel.
-mod DisplayBusService {
-    public static string? TickDisplayBus(string capability, string dimension, BlockPos position,
-            i32 storedChannel, i32 capacity, i32 width,
+/// The display bus protocol owns channel bounds and register delivery order.
+/// The GPU and its persisted toggle remain owned by the display controller.
+public sealed class DisplayBusService {
+    public const i32 Width = 18;
+    private const i32 RegisterOffset = 8;
+    private const i32 ToggleOffset = 16;
+    private const i32 AcknowledgeOffset = 17;
+    private readonly string _capability;
+    private readonly i32 _capacity;
+
+    public DisplayBusService(string capability, i32 capacity) {
+        _capability = capability;
+        _capacity = capacity;
+    }
+
+    public readonly i32 FirstChannel(i32 storedChannel) {
+        return storedChannel < 1 ? 1 :
+            (storedChannel > _capacity - Width + 1 ? _capacity - Width + 1 : storedChannel);
+    }
+
+    public readonly string? Tick(string dimension, BlockPos position, i32 storedChannel,
             bool previous, Action<u8, u8, bool> writeRegister) {
-        let start = storedChannel < 1 ? 0 :
-            (storedChannel > capacity - width + 1 ? capacity - width : storedChannel - 1);
+        let start = FirstChannel(storedChannel) - 1;
         let address = new PipePos(dimension, position.X, position.Y, position.Z);
-        let toggle = ReadDisplayBit(capability, address, start + 16);
+        let toggle = ReadBit(address, start + ToggleOffset);
         if (toggle != previous) {
-            let data = ReadDisplayByte(capability, address, start);
-            let register = ReadDisplayByte(capability, address, start + 8);
+            let data = ReadByte(address, start);
+            let register = ReadByte(address, start + RegisterOffset);
             writeRegister(register, data, toggle);
         }
-        return CableNetworkService.WriteLevel(capability, address,
-            (u8)(start + 17), toggle ? (u8)15 : (u8)0);
+        return CableNetworkService.WriteLevel(_capability, address,
+            (u8)(start + AcknowledgeOffset), toggle ? (u8)15 : (u8)0);
     }
 
-    private static bool ReadDisplayBit(string capability, in PipePos position,
-            i32 channel) {
-        return CableNetworkService.ReadLevel(capability, position, (u8)channel) > (u8)0;
+    private readonly bool ReadBit(in PipePos position, i32 channel) {
+        return CableNetworkService.ReadLevel(_capability, position, (u8)channel) > (u8)0;
     }
 
-    private static u8 ReadDisplayByte(string capability, in PipePos position,
-            i32 start) {
+    private readonly u8 ReadByte(in PipePos position, i32 start) {
         let mut value = 0;
         for (let mut bit = 0; bit < 8; bit += 1) {
-            if (ReadDisplayBit(capability, position, start + bit)) {
+            if (ReadBit(position, start + bit)) {
                 value |= 1 << bit;
             }
         }

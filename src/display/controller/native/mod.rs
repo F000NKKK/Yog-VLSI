@@ -33,7 +33,7 @@ use crate::content::Blocks;
 use crate::gpu::{Gpu, Op};
 
 /// Channels a Display takes, from its first.
-pub const CHANNELS: u16 = 18;
+pub const CHANNELS: u16 = yog_script_native::YsDisplayBusService::k_Width as u16;
 /// Size, in blocks, a new Display shows its picture at.
 const DEFAULT_SIZE: u16 = 8;
 /// The biggest picture, in blocks a side.
@@ -108,6 +108,9 @@ static DISPLAYS: LazyLock<Mutex<HashMap<Key, Display>>> = LazyLock::new(Default:
 static SENT: LazyLock<Mutex<HashMap<(String, Key), (u64, u64, u16, Facing)>>> =
     LazyLock::new(Default::default);
 static TICKS: Mutex<u64> = Mutex::new(0);
+static BUS: LazyLock<yog_script_native::YsDisplayBusService> = LazyLock::new(|| {
+    yog_script_native::YsDisplayBusService::new(cables::DIGITAL, i32::from(cables::BUS_CHANNELS))
+});
 
 /// What a client is sent: a Display and what it shows.
 #[derive(Debug, Clone, Schema)]
@@ -139,7 +142,7 @@ pub fn configure(dim: &str, pos: BlockPos, size: u16, channel: u16) -> Result<()
     let Some(d) = displays.get_mut(&(dim.to_string(), pos.x, pos.y, pos.z)) else {
         return Ok(());
     };
-    d.channel = channel.clamp(1, cables::BUS_CHANNELS - CHANNELS + 1);
+    d.channel = BUS.ys_FirstChannel(i32::from(channel)) as u16;
     let size = size.clamp(1, MAX_SIZE);
     if size == d.size {
         return Ok(());
@@ -275,13 +278,10 @@ pub fn tick() {
                     crate::content::Blocks::DIGITAL_CABLE,
                 );
             }
-            if let Some(error) = yog_script_native::ys_TickDisplayBus(
-                cables::DIGITAL,
+            if let Some(error) = BUS.ys_Tick(
                 dim,
                 pos,
                 i32::from(d.channel),
-                i32::from(cables::BUS_CHANNELS),
-                i32::from(CHANNELS),
                 d.toggle,
                 |register, data, toggle| {
                     d.gpu.write_register(register, data);

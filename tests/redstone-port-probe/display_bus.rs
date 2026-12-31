@@ -63,16 +63,19 @@ fn previous(dimension: &str, position: BlockPos, stored: u16, old: bool) -> Opti
     .err()
 }
 
-fn compare(dimension: &str, position: BlockPos, stored: u16, old: bool) {
+fn compare(
+    service: &yog_script_native::YsDisplayBusService,
+    dimension: &str,
+    position: BlockPos,
+    stored: u16,
+    old: bool,
+) {
     let expected_error = previous(dimension, position, stored, old);
     let expected = drain();
-    let actual_error = yog_script_native::ys_TickDisplayBus(
-        CAPABILITY,
+    let actual_error = service.ys_Tick(
         dimension,
         position,
         i32::from(stored),
-        i32::from(CAPACITY),
-        i32::from(WIDTH),
         old,
         |register, data, toggle| {
             CALLS
@@ -90,13 +93,22 @@ fn compare(dimension: &str, position: BlockPos, stored: u16, old: bool) {
 }
 
 pub(super) fn cases(position: BlockPos) {
+    let service = yog_script_native::YsDisplayBusService::new(CAPABILITY, i32::from(CAPACITY));
+    assert_eq!(
+        yog_script_native::YsDisplayBusService::k_Width,
+        i32::from(WIDTH)
+    );
     let mut count = 0;
     for stored in [0, 1, 2, 128, 239, 240, u16::MAX] {
+        assert_eq!(
+            service.ys_FirstChannel(i32::from(stored)),
+            i32::from(base(stored)) + 1
+        );
         for (data, register) in [(0, 0), (255, 255), (165, 90), (1, 128), (128, 1), (85, 170)] {
             for toggle in [0, 1] {
                 for old in [false, true] {
                     let dimension = format!("display:{}:{data}:{register}:{toggle}", base(stored));
-                    compare(&dimension, position, stored, old);
+                    compare(&service, &dimension, position, stored, old);
                     count += 1;
                 }
             }
@@ -112,7 +124,7 @@ pub(super) fn cases(position: BlockPos) {
             "玩家🌍",
         ] {
             for old in [false, true] {
-                compare(dimension, position, stored, old);
+                compare(&service, dimension, position, stored, old);
                 count += 1;
             }
         }
