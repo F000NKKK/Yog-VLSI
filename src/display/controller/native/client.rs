@@ -1,11 +1,10 @@
 //! Drawing what the server sends on the Displays' faces.
-use std::collections::HashMap;
 use std::time::{Duration, Instant};
 use yog_api::sync::{LazyLock, Mutex};
 use yog_api::yog_ids::time::TICKS_PER_SECOND;
 
 use yog_api::gfx_core::{DataType, DrawMode};
-use yog_api::gfx_gl::{Attrib, Buffer, ShaderProgram, Texture, VertexArray};
+use yog_api::gfx_gl::{Attrib, Buffer, ShaderProgram, VertexArray};
 
 /// A vertex: position (3 floats), then its picture's uv (2): bytes per
 /// vertex, and where the uv starts.
@@ -15,25 +14,13 @@ const FLOAT: u32 = std::mem::size_of::<f32>() as u32;
 use yog_api::{GfxContext, Registry};
 
 use super::{FRAME_CHANNEL, Facing, Frame};
-use crate::gpu;
 
-/// A Display not heard of for this long is dropped (out of range, or
-/// in another dimension).
-const FORGET_AFTER: Duration = Duration::from_secs(3);
+mod frames;
+use crate::gpu;
+use frames::DisplayFrames;
+
 /// How often a turning picture is drawn again.
 const REDRAW_EVERY: Duration = Duration::from_millis(33);
-
-struct Shown {
-    frame: Frame,
-    heard: Instant,
-    /// When it was shown, by this clock.
-    since: Instant,
-    spins: bool,
-    texture: Option<Texture>,
-    /// The picture's width over its height.
-    aspect: f32,
-    drawn: Option<Instant>,
-}
 
 struct Gl {
     program: ShaderProgram,
@@ -41,10 +28,7 @@ struct Gl {
     vbo: Buffer,
 }
 
-/// What each display shows, by its block position.
-type ShownAt = HashMap<(i32, i32, i32), Shown>;
-
-static SHOWN: LazyLock<Mutex<ShownAt>> = LazyLock::new(Default::default);
+static SHOWN: LazyLock<Mutex<DisplayFrames>> = LazyLock::new(Default::default);
 static GL: Mutex<Option<Gl>> = Mutex::new(None);
 
 const VERT: &str = "#version 330 core
@@ -65,42 +49,7 @@ color = texture(screen, v_uv);
 }";
 
 fn received(frame: Frame) {
-    let mut shown = SHOWN.lock();
-    let key = frame.pos;
-    if frame.size == 0 {
-        shown.remove(&key);
-        return;
-    }
-    let now = Instant::now();
-    match shown.get_mut(&key) {
-        Some(s)
-            if s.frame.version == frame.version
-                && s.frame.size == frame.size
-                && s.frame.facing == frame.facing =>
-        {
-            s.heard = now
-        }
-        _ => {
-            let since = now - Duration::from_millis(frame.age * 50);
-            let spins = frame
-                .ops
-                .iter()
-                .any(|op| matches!(op, gpu::Op::Draw(d) if d.spin != [0; 3]));
-            let texture = shown.remove(&key).and_then(|s| s.texture);
-            shown.insert(
-                key,
-                Shown {
-                    frame,
-                    heard: now,
-                    since,
-                    spins,
-                    texture,
-                    aspect: 1.0,
-                    drawn: None,
-                },
-            );
-        }
-    }
+    SHOWN.lock().receive(frame, Instant::now());
 }
 
 /// The picture's corner (bottom left) and its sides (right, `width`
@@ -126,14 +75,13 @@ fn quad(
 fn render(gfx: &GfxContext) {
     let mut shown = SHOWN.lock();
     let now = Instant::now();
-    shown.retain(|_, s| {
-        let keep = now - s.heard < FORGET_AFTER;
-        if !keep && let Some(t) = s.texture.take() {
-            gfx.delete_texture(t);
-        }
-        keep
-    });
-    if shown.is_empty() {
+    shown.expire(now);
+    // Texture handles must be deleted on the graphics thread, even if the
+    // last display was removed by a packet before this render.
+    for texture in shown.retired.drain(..) {
+        gfx.delete_texture(texture);
+    }
+    if shown.visible.is_empty() {
         return;
     }
     let mut gl = GL.lock();
@@ -162,13 +110,17 @@ fn render(gfx: &GfxContext) {
     gl.program.uniform_1i(gfx, "screen", 0);
     gfx.set_depth(true, true);
     gfx.set_blend(false, 0, 0);
-    for s in shown.values_mut() {
+    for s in shown.visible.values_mut() {
         let stale = match s.drawn {
             None => true,
             Some(at) => s.spins && now - at >= REDRAW_EVERY,
         };
         if stale {
-            let ticks = (now - s.since).as_secs_f32() * TICKS_PER_SECOND as f32;
+            let ticks = s.frame.age as f32
+                + now
+                    .saturating_duration_since(s.heard_at_creation)
+                    .as_secs_f32()
+                    * TICKS_PER_SECOND as f32;
             let (w, h, pixels) = gpu::render(&s.frame.ops, ticks);
             if let Some(t) = s.texture.take() {
                 gfx.delete_texture(t);
