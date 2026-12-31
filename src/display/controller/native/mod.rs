@@ -35,7 +35,8 @@ const DEFAULT_SIZE: u16 = 8;
 /// The biggest picture, in blocks a side.
 pub const MAX_SIZE: u16 = 1024;
 /// Server → client: what a Display shows.
-const FRAME_CHANNEL: &str = "yog-vlsi:display_frame";
+// The dimension is part of the v2 frame identity. Do not decode a v1 payload as v2.
+const FRAME_CHANNEL: &str = "yog-vlsi:display_frame_v2";
 
 /// (dimension, x, y, z).
 pub type Key = cables::Key;
@@ -90,6 +91,7 @@ static TICKS: Mutex<u64> = Mutex::new(0);
 /// What a client is sent: a Display and what it shows.
 #[derive(Debug, Clone, Schema)]
 pub struct Frame {
+    pub dimension: String,
     pub pos: (i32, i32, i32),
     pub facing: Facing,
     /// 0: it's gone.
@@ -307,6 +309,7 @@ fn send(n: u64) {
                 },
                 |age| {
                     let frame = Frame {
+                        dimension: dim.clone(),
                         pos: (*x, *y, *z),
                         facing: d.facing,
                         size: d.size,
@@ -427,6 +430,7 @@ fn broken(e: &yog_api::event::block::Break, part: bool) {
             yog_api::event::player::give_item(&e.player_name, Blocks::DISPLAY, 1u32);
         }
         let gone = Frame {
+            dimension: key.0.clone(),
             pos: (key.1, key.2, key.3),
             facing: d.facing,
             size: 0,

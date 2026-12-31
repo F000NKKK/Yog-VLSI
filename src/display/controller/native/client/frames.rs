@@ -5,7 +5,7 @@ use std::{
 };
 use yog_api::gfx_gl::Texture;
 
-use super::Frame;
+use super::{Frame, Key};
 use crate::gpu;
 
 const FORGET_AFTER: Duration = Duration::from_secs(3);
@@ -22,13 +22,18 @@ pub(super) struct Shown {
 
 #[derive(Default)]
 pub(super) struct DisplayFrames {
-    pub(super) visible: HashMap<(i32, i32, i32), Shown>,
+    pub(super) visible: HashMap<Key, Shown>,
     pub(super) retired: Vec<Texture>,
 }
 
 impl DisplayFrames {
     pub(super) fn receive(&mut self, frame: Frame, now: Instant) {
-        let key = frame.pos;
+        let key = (
+            frame.dimension.clone(),
+            frame.pos.0,
+            frame.pos.1,
+            frame.pos.2,
+        );
         if frame.size == 0 {
             self.remove(key);
             return;
@@ -60,10 +65,22 @@ impl DisplayFrames {
         );
     }
 
-    fn remove(&mut self, key: (i32, i32, i32)) {
+    fn remove(&mut self, key: Key) {
         if let Some(texture) = self.visible.remove(&key).and_then(|shown| shown.texture) {
             self.retired.push(texture);
         }
+    }
+
+    /// World rendering must never use another dimension's coordinates. The
+    /// next periodic refresh will restore pictures when the player returns.
+    pub(super) fn retain_dimension(&mut self, dimension: Option<&str>) {
+        self.visible.retain(|key, shown| {
+            let keep = dimension == Some(key.0.as_str());
+            if !keep && let Some(texture) = shown.texture.take() {
+                self.retired.push(texture);
+            }
+            keep
+        });
     }
 
     pub(super) fn expire(&mut self, now: Instant) {

@@ -13,7 +13,7 @@ const UV_OFFSET: u32 = 3 * FLOAT;
 const FLOAT: u32 = std::mem::size_of::<f32>() as u32;
 use yog_api::{GfxContext, Registry};
 
-use super::{FRAME_CHANNEL, Facing, Frame};
+use super::{FRAME_CHANNEL, Facing, Frame, Key};
 
 mod frames;
 use crate::gpu;
@@ -72,8 +72,20 @@ fn quad(
     }
 }
 
+fn local_state() -> Option<yog_api::core::LocalState> {
+    yog_api::call(&yog_api::event::client::local::State {}).flatten()
+}
+
 fn render(gfx: &GfxContext) {
     let mut shown = SHOWN.lock();
+    if !shown.visible.is_empty() {
+        // The SDK call enters the host. Do not hold the cache lock across it,
+        // and avoid a host call in every frame when no displays are visible.
+        drop(shown);
+        let state = local_state();
+        shown = SHOWN.lock();
+        shown.retain_dimension(state.as_ref().map(|state| state.dimension.as_str()));
+    }
     let now = Instant::now();
     shown.expire(now);
     // Texture handles must be deleted on the graphics thread, even if the
@@ -160,6 +172,14 @@ pub fn register(registry: &mut Registry) {
         if let Ok(frame) = yog_api::yog_data::read_bytes::<Frame>(&ev.payload) {
             received(frame);
         }
+    });
+    registry.on::<yog_api::event::client::game::Tick, _>(|_, _| {
+        // Clear an old world even when no world-render callbacks are issued.
+        let has_frames = !SHOWN.lock().visible.is_empty();
+        if has_frames && local_state().is_none() {
+            SHOWN.lock().retain_dimension(None);
+        }
+        true
     });
     registry.on_world_render(render);
 }
