@@ -825,9 +825,9 @@ dependencies = [
 
 [[package]]
 name = "yog-api"
-version = "0.110.11"
+version = "0.110.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c6840327a13cc321c378adf0a1e928667e2bc0931f8e0630bb85cd348c06d954"
+checksum = "c0216bd976c9e5c15a4ebae1d4d1242a37f73bd82bde832df457933412192166"
 dependencies = [
  "ctor",
  "substrate-data",
@@ -1023,9 +1023,9 @@ dependencies = [
 
 [[package]]
 name = "yog-gfx"
-version = "0.39.3"
+version = "0.39.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4e718a64634146358970c2d67f7bc46e0a265cb996230dc16f9f7314c515afb1"
+checksum = "441e36f6f2f0dc838915a68109da0b91829fbbf00026141249304de63331cf02"
 dependencies = [
  "substrate-data",
  "yog-abi",
@@ -1082,9 +1082,9 @@ dependencies = [
 
 [[package]]
 name = "yog-kit"
-version = "0.21.6"
+version = "0.21.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "88bd6368c76f08fa7497686fca8a9d3df4021849e093fc88e198fe6a04eaf5f8"
+checksum = "3a8d383391c6513af35da774a8cd85dc8d27477a5bb2594b94c2c04ad5cabe1f"
 dependencies = [
  "yog-api",
  "yog-sync",
@@ -1139,7 +1139,7 @@ dependencies = [
 
 [[package]]
 name = "yog-script-native"
-version = "0.64.12"
+version = "0.64.13"
 dependencies = [
  "yog-api",
  "yog-di",

@@ -127,8 +127,8 @@ target = "jvm"
 base64 = "0.22"
 miniz_oxide = "0.8"
 uuid = { version = "1", features = ["v4"] }
-yog-api = "0.110.11"
-yog-kit = "0.21.6"
+yog-api = "0.110.12"
+yog-kit = "0.21.7"
 
 [dependencies.exports]
 yog-pipes = "0.15.0"
