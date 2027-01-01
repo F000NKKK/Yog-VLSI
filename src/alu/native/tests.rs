@@ -487,3 +487,53 @@ fn screen_generation_wrap_accepts_zero_and_rejects_the_previous_frame() {
     assert_eq!(graph.close(), Some(0));
     assert_eq!(graph.open(), 1);
 }
+
+#[test]
+fn camera_grid_and_fit_match_previous_canvas_coordinates() {
+    // Includes both sides of the detail threshold, nonzero origins and
+    // negative pans. Exact order matters to recorded draw commands.
+    let mut cases = 0;
+    for zoom in [0.4f32, 0.59999996, 0.6, 0.6000001, 0.75, 1.0, 1.2345, 3.0] {
+        for pan in [-40.0f32, -19.875, -0.0, 0.0, 0.125, 19.875, 40.0, 1024.5] {
+            for origin in [-9.75f32, 0.0, 0.25, 45.0] {
+                let origin = Vec2::new(origin, -origin);
+                let end = origin + Vec2::new(83.5, 69.25);
+                let camera = Camera::new(zoom, Vec2::new(pan, -pan));
+                let step = zoom * 10.0;
+                let mut expected = Vec::new();
+                if step >= 6.0 {
+                    let mut x = origin.x + pan.rem_euclid(step);
+                    while x < end.x {
+                        let mut y = origin.y + (-pan).rem_euclid(step);
+                        while y < end.y {
+                            expected.push((x.to_bits(), y.to_bits()));
+                            y += step;
+                        }
+                        x += step;
+                    }
+                }
+                let mut actual = Vec::new();
+                camera.ys_VisitGrid(origin, end, |p| {
+                    actual.push((p.x.to_bits(), p.y.to_bits()));
+                });
+                assert_eq!(actual, expected);
+                cases += 1;
+            }
+        }
+    }
+    assert_eq!(cases, 256);
+    for width in [0.0f32, 10.0, 100.0, 1000.0] {
+        for height in [0.0f32, 10.0, 100.0, 1000.0] {
+            let viewport = Vec2::new(width, height);
+            for right in [0.0f32, 30.0, 500.0, 2000.0] {
+                for bottom in [0.0f32, 30.0, 500.0, 2000.0] {
+                    let expected = (width / right).min(height / bottom).clamp(0.4, 1.0);
+                    let actual = Camera::ys_Fitted(viewport, Vec2::new(right, bottom));
+                    assert!(actual.ys_Zoom().to_bits() == expected.to_bits()
+                        || actual.ys_Zoom().is_nan() && expected.is_nan());
+                    assert_eq!(actual.ys_Pan(), Vec2::ZERO);
+                }
+            }
+        }
+    }
+}

@@ -9,6 +9,8 @@ fn main() {
     };
     let sources = [
         "GraphCamera.ys",
+        "GraphWireCurve.ys",
+        "GraphWireTrace.ys",
         "GraphPositionIndex.ys",
         "GraphColumnLayout.ys",
         "GraphColumnGeometry.ys",

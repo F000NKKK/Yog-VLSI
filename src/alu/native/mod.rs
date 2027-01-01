@@ -135,8 +135,6 @@ const PIN_NAME_CUT: f32 = 5.0;
 /// The game font's line height at scale 1.
 const TEXT_H: f32 = 8.0;
 /// The grid's spacing, in the graph's own units, and the closest it's drawn.
-const GRID_STEP: f32 = 10.0;
-const MIN_GRID_PX: f32 = 6.0;
 /// What a turn of the wheel zooms by.
 const ZOOM_STEP: f32 = 1.15;
 /// Where the pointer is while it's off the graph.

@@ -51,3 +51,30 @@ fn generated_wire_curve_matches_each_original_canvas_sample() {
         }
     }
 }
+
+#[test]
+fn generated_wire_stroke_visits_exact_original_rectangles() {
+    for x1 in [-1000.0, -0.0, 0.0, 10.0, 100.0, 5000.0] {
+        for x2 in [-1000.0, -0.0, 0.0, 10.0, 100.0, 5000.0] {
+            for y1 in [-50.0, 0.0, 100.0] {
+                for y2 in [-50.0, 0.0, 100.0] {
+                    let model = YsGraphWireCurve::new(Vec2::new(x1, y1), Vec2::new(x2, y2));
+                    let (steps, sample) = reference(x1, y1, x2, y2);
+                    for width in [1.5, 3.0] {
+                        let h = width / 2.0;
+                        let mut count = 0;
+                        model.ys_VisitStroke(width, |min, max| {
+                            let (x, y) = sample(count);
+                            same(min.x, x - h);
+                            same(min.y, y - h);
+                            same(max.x, x + h);
+                            same(max.y, y + h);
+                            count += 1;
+                        });
+                        assert_eq!(count, steps + 1);
+                    }
+                }
+            }
+        }
+    }
+}

@@ -36,6 +36,17 @@ public sealed class GraphWireCurve {
         return new GraphWireTrace(_from.X + pull, _to.X - pull, steps);
     }
 
+    // Submit the stroke in Canvas order without materializing geometry.
+    public readonly void VisitStroke(f32 width, Action<Vector2, Vector2> visit) {
+        let trace = Resolve();
+        let half = width / 2.0f32;
+        for (let mut k = 0; k <= trace.Steps; k += 1) {
+            let at = Sample(trace, k);
+            visit(new Vector2(at.X - half, at.Y - half),
+                new Vector2(at.X + half, at.Y + half));
+        }
+    }
+
     public readonly Vector2 Sample(GraphWireTrace trace, i32 index) {
         let t = (f32)index / (f32)trace.Steps;
         let u = 1.0f32 - t;

@@ -10,8 +10,8 @@ use yog_script_native::YsGraphWireCurve;
 use super::chip_lookup::ChipLookup;
 use super::layout::{NodeAt, PinAt, layout};
 use super::{
-    BG, BORDER, Camera, Drag, EDGE, GRID, GRID_STEP, GRIP, Graph, HEAD_BUS, HEAD_CHIP, HEAD_IN,
-    HEAD_OUT, HEAD_SLEEPING, LABEL_INSET, MIN_GRID_PX, NODE, PIN_IN, PIN_OUT, PIN_RIM, SHADOW,
+    BG, BORDER, Camera, Drag, EDGE, GRID, GRIP, Graph, HEAD_BUS, HEAD_CHIP, HEAD_IN,
+    HEAD_OUT, HEAD_SLEEPING, LABEL_INSET, NODE, PIN_IN, PIN_OUT, PIN_RIM, SHADOW,
     TEXT, TEXT_DIM, TEXT_H, WIRE_GLOW, WIRE_NEW, level_color, shade,
 };
 use crate::board::{BoardView, ChipView, Node, Pin, Wire};
@@ -115,14 +115,9 @@ impl Clip<'_> {
     /// drawn as a run of small squares `width` across.
     fn trace(&self, (x1, y1): (f32, f32), (x2, y2): (f32, f32), color: u32, width: f32) {
         let curve = YsGraphWireCurve::new(Vec2::new(x1, y1), Vec2::new(x2, y2));
-        let trace = curve.ys_Resolve();
-        let steps = trace.ys_Steps();
-        let h = width / 2.0;
-        for k in 0..=steps {
-            let at = curve.ys_Sample(trace, k);
-            let (x, y) = (at.x, at.y);
-            self.rect(x - h, y - h, x + h, y + h, color);
-        }
+        curve.ys_VisitStroke(width, |min, max| {
+            self.rect(min.x, min.y, max.x, max.y, color);
+        });
     }
 }
 
@@ -168,27 +163,16 @@ fn fit(
     let whole = layout(view, edits, rect.w, Camera::ys_Default(), width_of);
     let right = whole.nodes.iter().map(|n| n.x + n.w).fold(rect.w, f32::max) + 2.0 * EDGE;
     let bottom = whole.nodes.iter().map(|n| n.y + n.h).fold(rect.h, f32::max) + 2.0 * EDGE;
-    let zoom = (rect.w / right)
-        .min(rect.h / bottom)
-        .clamp(Camera::k_MinimumZoom, 1.0);
-    Camera::new(zoom, Vec2::ZERO)
+    Camera::ys_Fitted(Vec2::new(rect.w, rect.h), Vec2::new(right, bottom))
 }
 
 /// A grid under it all, moving with the view.
 fn grid(c: &Clip<'_>, cam: Camera) {
-    let step = GRID_STEP * cam.ys_Zoom();
-    if step < MIN_GRID_PX {
-        return;
-    }
-    let mut x = c.bounds.x + cam.ys_Pan().x.rem_euclid(step);
-    while x < c.bounds.right() {
-        let mut y = c.bounds.y + cam.ys_Pan().y.rem_euclid(step);
-        while y < c.bounds.bottom() {
-            c.rect(x, y, x + 1.0, y + 1.0, GRID);
-            y += step;
-        }
-        x += step;
-    }
+    cam.ys_VisitGrid(
+        Vec2::new(c.bounds.x, c.bounds.y),
+        Vec2::new(c.bounds.right(), c.bounds.bottom()),
+        |at| c.rect(at.x, at.y, at.x + 1.0, at.y + 1.0, GRID),
+    );
 }
 
 /// Every wire but the one lifted off its pin: a glow under those carrying
