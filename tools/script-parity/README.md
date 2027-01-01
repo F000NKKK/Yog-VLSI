@@ -538,17 +538,14 @@ exclusion, lost reply, provider replacement, and corrupted proof.
 ## ALU graph camera
 
 The production camera in `src/alu/models/` is compiled to native Rust.
-To compare its other backend without launching Minecraft, emit the same
-authored camera files individually, compile with the actual Java API jar,
-then run the binary32 oracle:
+The JVM oracle uses the same authored camera files with the source SDK
+pinned by the native tests; no old registry compiler is needed.
+Run it without launching Minecraft:
 
 ```sh
-work=$(mktemp -d)
-cargo run --locked --manifest-path tools/script-parity/Cargo.toml \
-  --example emit_graph_camera -- "$work"
-"$JAVA_HOME/bin/javac" --release 17 -cp "$YOG_JAVA_API_JAR" \
-  -d "$work/classes" "$work/"*.java tools/script-parity/alu-camera/GraphCameraProbe.java
-"$JAVA_HOME/bin/java" -cp "$work/classes:$YOG_JAVA_API_JAR" GraphCameraProbe
+YOG_LOADER_SOURCE=/path/to/Yog-Mod-Loader \
+  YOG_JAVA_API_JAR=/path/to/yog-java-api.jar \
+  JAVA_HOME=/path/to/jdk21 tools/script-parity/run-alu-camera-local.sh
 ```
 
 The same deterministic 65,536 inputs are exercised by the native

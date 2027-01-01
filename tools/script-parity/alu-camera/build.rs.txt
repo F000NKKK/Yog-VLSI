@@ -1,0 +1,35 @@
+//! Compile the production camera with the source SDK used by the native tests.
+use std::{env, fs, path::PathBuf};
+use yog_script_build::{JvmBuild, build_jar};
+
+fn main() {
+    let args: Vec<PathBuf> = env::args_os().skip(1).map(PathBuf::from).collect();
+    let [root, api, javac, work] = args.as_slice() else {
+        panic!("mod, API jar, javac, work directory required")
+    };
+    let sources = ["GraphPoint.ys", "GraphCamera.ys"]
+        .into_iter()
+        .map(|name| {
+            (
+                name.to_owned(),
+                fs::read_to_string(root.join("src/alu/models").join(name)).unwrap(),
+            )
+        })
+        .collect::<Vec<_>>();
+    build_jar(
+        &sources,
+        &JvmBuild {
+            javac,
+            release: 17,
+            classpath: std::slice::from_ref(api),
+            package: "vlsi.parity",
+            work: &work.join("jvm"),
+            to_server: true,
+            files: None,
+            mod_id: "yog-vlsi",
+            content: &[],
+        },
+        &work.join("camera.jar"),
+    )
+    .unwrap_or_else(|e| panic!("{e:#?}"));
+}

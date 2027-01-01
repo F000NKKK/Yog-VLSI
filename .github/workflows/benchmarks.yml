@@ -91,6 +91,7 @@ jobs:
           tools/script-parity/run-port-codebehind-local.sh
           tools/script-parity/run-display-codebehind-local.sh
           tools/script-parity/run-alu-codebehind-local.sh
+          tools/script-parity/run-alu-camera-local.sh
       - name: Compare native display and cable bus ABI
         run: python3 tests/run-native-probe.py --sdk toolchain/Yog-Mod-Loader --probe redstone-port --profile debug
       - name: Smoke-test benchmark harness without timing
