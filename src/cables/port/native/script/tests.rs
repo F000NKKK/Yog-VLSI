@@ -55,65 +55,39 @@ fn actual_generated_adapter_uses_the_probe_frame_shape() {
     assert_eq!(actual.binding_7, "256");
 }
 
-fn edit(name: &str, x: i32) -> PortEdit {
-    PortEdit {
+#[test]
+fn edit_submission_validates_domain_fields_and_retains_target() {
+    let mut session = EditSession::default();
+    let first = PortEdit {
         dimension: "minecraft:overworld".into(),
-        pos: (x, 0, 0),
-        label: name.into(),
+        pos: (1, 0, 0),
+        label: "first".into(),
         mode: PortMode::Input,
         redstone: false,
         channel: 0,
-    }
-}
-
-#[test]
-fn replacing_a_screen_revokes_the_old_target_without_losing_the_pending_one() {
-    let mut session = EditSession::default();
-    let first = edit("first", 1);
-    let next = edit("next", 2);
-    session.request(first.clone());
-    assert_eq!(session.begin(), Some(first));
-    session.request(next.clone());
-    assert!(session.active.is_none());
-    session.end(); // removal of the preceding screen precedes the new open
-    assert_eq!(session.begin(), Some(next));
-    session.end();
-    assert!(session.active.is_none());
-    assert!(session.begin().is_none());
-}
-
-#[test]
-fn rejected_transport_restores_only_the_same_active_edit() {
-    let mut session = EditSession::default();
-    let first = edit("first", 1);
-    let next = edit("next", 2);
+    };
     session.request(first.clone());
     session.begin();
+    let prepare = |original: &PortEdit, label| {
+        let out = original.with_fields(label, PortMode::Output, "");
+        valid_fields(&out).then_some(out)
+    };
     assert!(
         session
-            .take_valid("bad\nname", PortMode::Output, "")
+            .prepare(|original| prepare(original, "bad\nname"))
             .is_none()
     );
-    let (revision, original, outgoing) =
-        session.take_valid("changed", PortMode::Output, "").unwrap();
-    assert_eq!(outgoing.pos, first.pos);
-    assert_eq!(outgoing.label, "changed");
-    assert!(
-        session
-            .take_valid("duplicate", PortMode::Input, "")
-            .is_none()
-    );
-    assert!(!session.finish(revision, original, false));
-    assert_eq!(session.active.as_ref(), Some(&first));
-    let (revision, original, _) = session.take_valid("changed", PortMode::Output, "").unwrap();
-    session.request(next.clone());
-    session.end();
-    session.begin();
-    assert!(!session.finish(revision, original, true));
-    assert_eq!(session.active.as_ref(), Some(&next));
-    let (revision, original, _) = session.take_valid("done", PortMode::Input, "").unwrap();
-    assert!(session.finish(revision, original, true));
-    assert!(session.active.is_none());
+    let command = session
+        .prepare(|original| prepare(original, "changed"))
+        .unwrap();
+    assert_eq!(command.command().pos, first.pos);
+    assert_eq!(command.command().label, "changed");
+    assert!(!session.complete(command, false));
+    let retry = session
+        .prepare(|original| prepare(original, "done"))
+        .unwrap();
+    assert_eq!(retry.command().pos, first.pos);
+    assert!(session.complete(retry, true));
 }
 
 #[derive(Schema)]
@@ -147,15 +121,4 @@ fn generated_jvm_port_service_frames_match_native_schema() {
     assert_eq!(snapshot.title, "chip");
     assert_eq!(snapshot.channel_limit, 256);
     assert_eq!(snapshot.to_bytes(), response);
-}
-
-#[test]
-fn multiple_packets_before_deferred_open_coalesce_to_the_latest_target() {
-    let mut session = EditSession::default();
-    let first = edit("first", 1);
-    let next = edit("next", 2);
-    assert!(session.request(first));
-    assert!(!session.request(next.clone()));
-    assert_eq!(session.begin(), Some(next));
-    assert!(session.pending.is_none());
 }

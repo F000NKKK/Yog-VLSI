@@ -9,6 +9,16 @@ public class Display {
         _model = move model;
     }
 
+    public void Opened() {
+        _model.Close();
+        _model.Apply(Begin());
+    }
+
+    public void Closed() {
+        _model.Close();
+        End();
+    }
+
     public void Done() {
         if (!_model.Ready) {
             return;
@@ -35,10 +45,16 @@ public class Display {
     }
 
     [Provide("yog-vlsi:script_display_load")]
-    public static bool Load(i32 size, i32 channel, i32 maxSize, i32 channels, i32 busChannels, string summaryFormat) {
+    public static bool Load(DisplaySnapshot snapshot) {
         let mut model = DisplayPresentationViewsScriptDisplayViewHost.Model;
-        return model.Load(size, channel, maxSize, channels, busChannels, summaryFormat);
+        return model.Apply(move snapshot);
     }
+
+    [Service("yog-vlsi:script_display_begin")]
+    private static extern DisplaySnapshot Begin();
+
+    [Service("yog-vlsi:script_display_end")]
+    private static extern bool End();
 
     [Service("yog-vlsi:script_display_commit")]
     public static extern bool Submit(i32 size, i32 channel);

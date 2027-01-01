@@ -10,10 +10,11 @@ fn main() {
     let sources = [
         (
             "DisplayBridge.ys",
-            "obj/generated/GeneratedYui56696577732f446973706c6179.yui.g.ys",
+            "obj/generated/GeneratedYui646973706c61792f70726573656e746174696f6e2f76696577732f7363726970742f446973706c6179.yui.g.ys",
         ),
         ("Display.ys", "src/display/presentation/views/script/Display.ys"),
         ("DisplayViewModel.ys", "src/display/presentation/view_models/DisplayViewModel.ys"),
+        ("DisplaySnapshot.ys", "src/display/presentation/view_models/DisplaySnapshot.ys"),
     ]
     .into_iter()
     .map(|(name, path)| {

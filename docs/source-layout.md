@@ -55,18 +55,17 @@ record из нативных callback, а также общей целочисл
 а жизненный цикл микросхем — заимствованные строковые параметры native-классов.
 Доставка кадров Display использует прямое преобразование i32 в f64 без
 промежуточного округления, а возраст кадра — общий Math.SaturatingSubtract.
-Для текущего Workbench требуется исходный SDK Loader
-`6542893fb273e2ec5b5da14dfce463dcf427a6e3`, поддерживающий
+Для текущих Workbench, Port и Display требуется исходный SDK Loader
+`64dc06a8f7715e187e719c8a0dba2e949fddc3a2`, поддерживающий
 генерируемый жизненный цикл YUI (`on_open`, `on_close`). CI закреплён
 на этом коммите. Предыдущий выпущенный beta.21 ещё не содержит этих хуков.
-Native API 0.110.7 и kit 0.21.1 остаются совместимыми с текущим Cargo.lock. Компилятор поддерживает
+Native API 0.110.9 и Kit 0.21.4 предоставляют общий EditSession<T> для Port и Display. Компилятор поддерживает
 канонические `BlockPos` и `Point`, а также передачу автоматически
 импортированных структур (например `PipePos`) по readonly-ссылкам. Корневой `Mod.ys` использует общие `ContainerBuilder`, `Registry`
 и `Scope`; последовательность регистрации компонентов находится в
 `Lifecycle.ys`. SDK автоматически извлекает типизированные контракты из реального дерева
 Rust-модулей и функций с `#[yog_api::script_export(ComponentHost)]`.
-Отдельных `native/exports.rs` и `native/entrypoint.rs` нет. Условные
-экраны Port, Display и Workbench сохраняют авторское владение через
+Отдельных `native/exports.rs` и `native/entrypoint.rs` нет. Экраны Port, Display и Workbench сохраняют авторское владение через
 `x:Registration="Manual"` и не регистрируются генератором повторно.
 
 ```sh

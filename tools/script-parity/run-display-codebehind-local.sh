@@ -24,5 +24,5 @@ TOML
 cp "$loader/rust/Cargo.lock" "$work/Cargo.lock"
 cp tools/script-parity/display-codebehind/build.rs.txt "$work/src/main.rs"
 cargo run --offline --quiet --manifest-path "$work/Cargo.toml" -- "$root" "$api" "$JAVA_HOME/bin/javac" "$work"
-"$JAVA_HOME/bin/javac" --release 17 -cp "$api:$work/display.jar" -d "$work/classes" tools/script-parity/display-codebehind/dev/yog/api/YogBus.java tools/script-parity/display-codebehind/Probe.java
+"$JAVA_HOME/bin/javac" --release 17 -cp "$api:$work/display.jar" -d "$work/classes" tools/script-parity/display-codebehind/dev/yog/YogBus.java tools/script-parity/display-codebehind/Probe.java
 "$JAVA_HOME/bin/java" -cp "$work/classes:$api:$work/display.jar" Probe

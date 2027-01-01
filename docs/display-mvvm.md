@@ -1,53 +1,50 @@
 # Display settings in Yog Script
 
-The existing Rust Display view remains the default until a real Minecraft
-client has been visually and interactively checked. The experimental view
-is authored in `src/display/presentation/views/script/Display.yui` (`x:Class="Display"`),
-`src/display/presentation/views/script/Display.ys` (typed code-behind screen actions and external service entry points) and
-`src/display/presentation/view_models/DisplayViewModel.ys` (editable properties and effective values).
-Yog CLI generates the Rust `obj/generated/display/presentation/views/script/Display.g.rs` adapter
-and the JVM bridge; these are not maintained by hand.
+The canonical `yog-vlsi:display` screen is authored in
+`src/display/presentation/views/script/Display.yui` and `Display.ys`.
+`DisplayViewModel.ys` owns editable properties and effective values.
+Yog generates both the Rust host adapter and JVM bridge. The old Rust
+DisplayVm and the experimental screen ID have been removed.
 
-## Opt in on a test client
+## Ownership and editing
 
-Build using Yog CLI 0.61.0 and Loader 0.7.0-beta.8. Start the **client**
-with `YOG_VLSI_SCRIPT_DISPLAY=1` and right-click a Display (or its picture)
-in a disposable test world. Without the variable, or if the script provider
-cannot load, the original Rust screen is used. Layout, static translated
-resource labels and skin remain the same. Native passes the localized
-dynamic channel summary template and channel/size constraints once per
-open. The model calculates the effective channel and formats the summary
-locally, without a separate native call for each property or keystroke.
-The code-behind sends only the effective numeric size and first channel on Done. Enter in either text box uses the same checked code-behind, with the exact submitted text. The existing native target, server checks, packet format and snapshot fields are unchanged.
+The native packet adapter uses the same generic Yog Kit `EditSession<T>`
+as Port. The latest pending target is consumed by the generated open hook;
+close revokes the active target; duplicate and stale submits cannot restore
+an obsolete target. The screen receives one typed DisplaySnapshot on open.
+The native adapter retains world identity and validates the outgoing packet;
+the model computes and formats presentation values without native calls
+per keystroke. Enter in either text box uses its actual submitted text.
 
-Both screens now normalize the first channel to
-`1..=BUS_CHANNELS - CHANNELS + 1` (currently 1..239, spanning 18 channels
-of the 256-channel bus). This fixes the unchecked addition in the old
-summary and keeps the displayed range consistent with native configuration.
-Size remains 1..MAX_SIZE (1024), with invalid size text falling back to
-the opened size and invalid channel text falling back to one. The native
-server checks the most recent opened target per player, exact Display
-block ID and current stored settings, rejecting mismatched or out-of-range
-submissions before configure. Break invalidates pending edits at the
-removed target; leave and world load clear pending entries. A successful
-validation consumes the edit. The existing channel-change behavior when
-a requested resize does not fit remains unchanged. Packet and persisted
-formats, geometry, GPU and rendering remain native and unchanged.
+The first channel is normalized to `1..=BUS_CHANNELS - CHANNELS + 1`
+(currently 1..239, spanning 18 channels of the 256-channel bus). Size
+remains 1..MAX_SIZE (1024). Invalid size falls back to the original size;
+invalid channel falls back to one. The server still validates the most
+recent target, exact block ID, current stored settings and ranges. Break,
+leave and world loading invalidate pending edits as before. The network
+and persisted formats, geometry, GPU and rendering remain unchanged.
 
 ## Verification
 
-Native tests in `src/display/presentation/native/tests.rs` cover actual packet schema
-roundtrip, normalization, rejected dimension/position/ranges, exact block ID,
-missing Display and changed stored settings. The generated native adapter
-frame is checked in `src/display/presentation/native/script/tests.rs`.
+Run the native host tests and the generated JVM fixture using the
+pinned source SDK and JDK 21:
 
-The test-only disposable Fabric/Minecraft server probe
-([instructions](../tests/fabric-resident-probe/README.md)) supports
-`VLSI_DISPLAY_MVVM_PROBE=1` alongside the existing Port and resident
-checks. It tests the actual generated typed bindings via native JNI on
-Minecraft 1.19.2: both TwoWay values, localized dynamic summary including
-каналы 239–256, invalid/overflow input, invalid load, reopen and Done
-rejected because no client edit is open.
+```sh
+export JAVA_HOME=/path/to/jdk21
+export YOG_LOADER_SOURCE=/path/to/Yog-Mod-Loader
+export YOG_SCRIPT_GENERATOR="$YOG_LOADER_SOURCE/rust/target/debug/yog-script-generator"
+export YOG_JAVA_API_JAR="$YOG_LOADER_SOURCE/java-api/build/libs/yog-java-api.jar"
+bash tools/script-parity/run-display-codebehind-local.sh
+```
+
+The JVM fixture uses the real SDK codec and a controlled transport. It
+checks typed frames, editing, bounds, rejected/accepted submit, duplicate
+submit, close and reopen. The Rust host tests validate the same frames
+and existing server packet rules. Registration checks enforce exactly one
+canonical Display and Port. A real rendered client still needs visual and
+interactive verification; these tests do not launch Minecraft.
+
+## Historical game evidence (before the canonical migration)
 
 Verified locally with real Rust 1.100, Yog CLI 0.61.0 and JDK 21:
 `yog check` generated six screens, 87 native tests passed (18 ignored),
@@ -72,34 +69,3 @@ authenticated CLI reload returned `yog-vlsi: ok` and the server logged
 `VLSI-DISPLAY-MVVM RELOAD PASS`, `VLSI-PORT-MVVM RELOAD PASS` and
 `VLSI-RESIDENT RELOAD PASS`. The lifecycle runner exited 0 after a
 graceful stop and all dimensions saved. No production runtime was changed.
-
-The current source SDK adds typed TextBox `on_submit` with operations
-4 (size) and 5 (channel): existing operations 1 (size change),
-2 (channel change) and 3 (Done), service addresses and snapshot field order
-are unchanged. The generated native adapter differs only in the two new
-TextSubmitted event routes/private dispatch methods and source-line comments.
-The current authored Display, ViewModel and generated bridge can be compiled
-with Java17 and executed on JDK21 with a controlled native boundary:
-
-```sh
-export JAVA_HOME=/path/to/jdk21
-export YOG_LOADER_SOURCE=/path/to/Yog-Mod-Loader
-export YOG_SCRIPT_GENERATOR="$YOG_LOADER_SOURCE/rust/target/debug/yog-script-generator"
-export YOG_JAVA_API_JAR="$YOG_LOADER_SOURCE/java-api/build/libs/yog-java-api.jar"
-bash tools/script-parity/run-display-codebehind-local.sh
-```
-
-This checks invalid load, TwoWay edits, localized summary, clamping,
-invalid/overflow strings, actual Enter payload, rejected/accepted commit,
-duplicate-submit guard and reopen. The controlled service records the exact
-generated numeric request and returns a chosen authority outcome; it does not
-contact Minecraft or modify world state. The earlier real-game probe
-evidence above refers to the previous revision; the revised game probe
-also exercises both submitted payloads when run against a matching build.
-
-Remaining gate: a real rendered client must verify appearance, actual
-successful submission and resize/no-room behavior, cancellation/reopen,
-live language switching, legitimate/stale/forged edit rejection against
-world state. These tests are not client gameplay, and no screenshot or
-successful client edit is claimed. Keep the existing default until that
-gate passes.

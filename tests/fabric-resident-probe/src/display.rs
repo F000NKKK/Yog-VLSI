@@ -3,6 +3,7 @@ use yog_api::Schema;
 
 #[derive(Schema)]
 struct Load {
+    present: bool,
     size: i32,
     channel: i32,
     max_size: i32,
@@ -31,6 +32,7 @@ fn load(size: i32, channel: i32, max_size: i32, channels: i32, bus_channels: i32
         "yog-vlsi",
         "script_display_load",
         &Load {
+            present: true,
             size,
             channel,
             max_size,
@@ -44,7 +46,7 @@ fn load(size: i32, channel: i32, max_size: i32, channels: i32, bus_channels: i32
 fn bind(operation: i32, text: &str) -> Option<BindingSnapshot> {
     yog_api::call_export(
         "yog-vlsi",
-        "yui/generatedyui56696577732f446973706c6179/bindings",
+        "yui/generatedyui646973706c61792f70726573656e746174696f6e2f76696577732f7363726970742f446973706c6179/bindings",
         &BindingRequest {
             operation,
             text: text.into(),

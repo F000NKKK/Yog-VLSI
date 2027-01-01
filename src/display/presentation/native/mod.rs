@@ -1,8 +1,6 @@
-//! The Display's screen (`display.yui`, this file is its code-behind):
+//! Native world target and packet validation for the authored Display view:
 //! right-click a Display (any block of its picture) to set its size and
 //! first bus channel.
-
-yog_api::ui_include!("display/presentation/views/native/display");
 
 mod script;
 
@@ -10,7 +8,6 @@ use std::collections::HashMap;
 use yog_api::Schema;
 use yog_api::sync::{LazyLock, Mutex};
 use yog_api::{BlockPos, EventPhase, Registry};
-use yog_kit::prelude::*;
 
 use crate::cables::BUS_CHANNELS;
 use crate::content::Blocks;
@@ -37,6 +34,7 @@ impl DisplayEdit {
         self.dimension == expected.dimension && self.pos == expected.pos
     }
 
+    #[cfg(test)]
     fn with_fields(&self, size: &str, channel: &str) -> Self {
         Self {
             size: size
@@ -54,6 +52,7 @@ impl DisplayEdit {
     }
 }
 
+#[cfg(test)]
 fn first_channel(channel: &str) -> u16 {
     channel
         .trim()
@@ -85,50 +84,13 @@ pub fn invalidate_pending(dimension: &str, pos: BlockPos) {
         .retain(|_, edit| edit.dimension != dimension || edit.pos != (pos.x, pos.y, pos.z));
 }
 
-#[derive(Default)]
-pub struct DisplayVm {
-    edit: Option<DisplayEdit>,
-    size: String,
-    channel: String,
-}
-
-impl ViewModel for DisplayVm {}
-
-impl DisplayVm {
-    fn load(&mut self, edit: DisplayEdit) {
-        self.size = edit.size.to_string();
-        self.channel = edit.channel.to_string();
-        self.edit = Some(edit);
-    }
-    fn first(&self) -> u16 {
-        first_channel(&self.channel)
-    }
-    /// What the channels from the first carry.
-    pub fn channels(&self) -> String {
-        let first = self.first();
-        Strings::screen_display_channels(first, first + CHANNELS - 1)
-    }
-    pub fn done(&mut self) {
-        if let Some(edit) = &self.edit {
-            let out = edit.with_fields(&self.size, &self.channel);
-            let bytes = yog_api::yog_data::to_bytes(&out);
-            yog_api::event::net::send_to_server(CHANNEL, &bytes);
-        }
-        close();
-    }
-}
-
 #[yog_api::script_export(DisplayViewHost)]
 pub fn setup(registry: &mut Registry) {
-    let screen = register(registry);
     script::setup(registry);
 
-    registry.on_client_packet(CHANNEL, move |ev| {
-        if let Ok(edit) = yog_api::yog_data::read_bytes::<DisplayEdit>(&ev.payload)
-            && !script::open_edit(&edit)
-        {
-            screen.update(move |vm| vm.load(edit));
-            open();
+    registry.on_client_packet(CHANNEL, |ev| {
+        if let Ok(edit) = yog_api::yog_data::read_bytes::<DisplayEdit>(&ev.payload) {
+            script::open_edit(edit);
         }
     });
 

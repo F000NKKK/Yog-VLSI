@@ -1,0 +1,3 @@
+// Read-only editing data. The native session retains the authoritative target.
+public record DisplaySnapshot(bool Present, i32 Size, i32 Channel, i32 MaxSize,
+    i32 Channels, i32 BusChannels, string SummaryFormat);

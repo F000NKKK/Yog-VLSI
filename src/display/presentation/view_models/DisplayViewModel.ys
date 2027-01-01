@@ -17,20 +17,32 @@ public sealed class DisplayViewModel {
     private i32 _channels = 1;
     private i32 _maxFirst = 1;
     private string _summaryFormat = "";
-    public bool Load(i32 size, i32 channel, i32 maxSize, i32 channels, i32 busChannels, string summaryFormat) {
+    public void Close() {
         Ready = false;
-        if (maxSize < 1 || channels < 1 || busChannels < channels
-            || busChannels > 65535 || maxSize > 65535
-            || size < 1 || size > maxSize || channel < 1 || channel > busChannels - channels + 1) {
+        Size = "";
+        Channel = "";
+        _originalSize = 1;
+        _maxSize = 1;
+        _channels = 1;
+        _maxFirst = 1;
+        _summaryFormat = "";
+    }
+    public bool Apply(DisplaySnapshot snapshot) {
+        Close();
+        if (!snapshot.Present || snapshot.MaxSize < 1 || snapshot.Channels < 1
+            || snapshot.BusChannels < snapshot.Channels
+            || snapshot.BusChannels > 65535 || snapshot.MaxSize > 65535
+            || snapshot.Size < 1 || snapshot.Size > snapshot.MaxSize
+            || snapshot.Channel < 1 || snapshot.Channel > snapshot.BusChannels - snapshot.Channels + 1) {
             return false;
         }
-        _originalSize = size;
-        _maxSize = maxSize;
-        _channels = channels;
-        _maxFirst = busChannels - channels + 1;
-        _summaryFormat = summaryFormat;
-        Size = size.ToString();
-        Channel = channel.ToString();
+        _originalSize = snapshot.Size;
+        _maxSize = snapshot.MaxSize;
+        _channels = snapshot.Channels;
+        _maxFirst = snapshot.BusChannels - snapshot.Channels + 1;
+        _summaryFormat = snapshot.SummaryFormat;
+        Size = snapshot.Size.ToString();
+        Channel = snapshot.Channel.ToString();
         Ready = true;
         return true;
     }

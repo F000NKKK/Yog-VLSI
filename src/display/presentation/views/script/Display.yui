@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Opt-in authored Display MVVM; the Rust view adapter is generated. -->
-<Screen id="yog-vlsi:display-script"
+<!-- Authored Display MVVM; the Rust view adapter is generated. -->
+<Screen id="yog-vlsi:display"
         width="200"
         height="96"
         anchor="center"
         theme="minecraft:vanilla"
         x:Registration="Manual"
         x:Class="Display"
-        x:ViewModel="DisplayViewModel">
+        x:ViewModel="DisplayViewModel"
+        on_open="Opened"
+        on_close="Closed">
     <Column w="100%" h="100%" padding="6 8 8 8" gap="4">
         <Label text="@res:Strings.screen.display.title" no_wrap="true" />
         <TextBox x:Name="size"
