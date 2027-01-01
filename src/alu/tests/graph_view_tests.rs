@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use yog_api::gfx_draw2d::{Canvas2D, ClippedCanvas};
 use yog_api::ui::{Rect, Vec2};
-use yog_script_native::YsGraphView;
+use yog_script_native::{YsGraphView, YsGraphWireCurve};
 
 type Fill = (Vec2, Vec2, u32);
 #[derive(Default)]
@@ -71,6 +71,45 @@ fn graph_view_preserves_panel_pin_order_and_viewport_clipping() {
                     after.0.into_inner(),
                     "{x}, {y}, hollow={hollow}"
                 );
+            }
+        }
+    }
+}
+
+#[test]
+fn graph_view_streams_wire_and_glow_with_original_clipping() {
+    let view = YsGraphView::new(0xff101214, 0xff232629);
+    let bounds = Rect::from_edges(-120.0, -70.0, 130.0, 110.0);
+    for x1 in [-1000.0, -0.0, 0.0, 10.0, 100.0, 5000.0] {
+        for x2 in [-1000.0, -0.0, 0.0, 10.0, 100.0, 5000.0] {
+            for y1 in [-50.0, 0.0, 100.0] {
+                for y2 in [-50.0, 0.0, 100.0] {
+                    let before = Recorder::default();
+                    let after = Recorder::default();
+                    let canvas = ClippedCanvas::new(&after, bounds, 8.0);
+                    let curve = YsGraphWireCurve::new(Vec2::new(x1, y1), Vec2::new(x2, y2));
+                    let (steps, sample) = super::wire_curve_tests::reference(x1, y1, x2, y2);
+                    for (width, color) in [(3.0f32, 0x38ff4040), (1.5, 0xffff4040)] {
+                        let half = width / 2.0;
+                        for step in 0..=steps {
+                            let (x, y) = sample(step);
+                            let min = Vec2::new((x - half).max(bounds.x), (y - half).max(bounds.y));
+                            let max = Vec2::new(
+                                (x + half).min(bounds.right()),
+                                (y + half).min(bounds.bottom()),
+                            );
+                            if max.x > min.x && max.y > min.y {
+                                before.fill(min, max, color);
+                            }
+                        }
+                        view.ys_Wire(&canvas, &curve, width, color);
+                    }
+                    assert_eq!(
+                        before.0.into_inner(),
+                        after.0.into_inner(),
+                        "{x1}, {y1} -> {x2}, {y2}"
+                    );
+                }
             }
         }
     }

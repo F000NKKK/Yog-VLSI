@@ -34,4 +34,8 @@ public sealed class GraphView {
             canvas.Fill(at - hole, at + hole, _background);
         }
     }
+
+    public readonly void Wire(in ICanvas2D canvas, in GraphWireCurve curve, f32 width, u32 color) {
+        curve.VisitStroke(width, (min, max) => canvas.Fill(min, max, color));
+    }
 }

@@ -23,12 +23,6 @@ const GLOW_W: f32 = 3.0;
 /// Where a bus's pull bar runs across it: its middle third.
 const GRIP_BAR: (f32, f32) = (1.0 / 3.0, 2.0 / 3.0);
 
-/// A wire from source to sink, drawn as a stream of small squares.
-fn trace(canvas: &dyn Canvas2D, from: Vec2, to: Vec2, color: u32, width: f32) {
-    let curve = YsGraphWireCurve::new(from, to);
-    curve.ys_VisitStroke(width, |min, max| canvas.fill(min, max, color));
-}
-
 /// Draws the graph `g` into `rect`.
 pub(super) fn draw(d2: &dyn Canvas2D, g: &mut Graph, rect: Rect) {
     d2.fill(
@@ -53,12 +47,12 @@ pub(super) fn draw(d2: &dyn Canvas2D, g: &mut Graph, rect: Rect) {
     let graph_view = YsGraphView::new(PIN_RIM, NODE);
     grid(&c, g.camera);
     // Wires under the nodes (a wire behind a node doesn't cross its names).
-    wires(&c, g, view);
+    wires(&c, &graph_view, g, view);
     for n in &g.layout.nodes {
         node(&c, &graph_view, n);
     }
     pins(&c, &graph_view, g, view);
-    new_wire(&c, g);
+    new_wire(&c, &graph_view, g);
     if view.chips.is_empty() {
         let hint = Strings::screen_alu_empty();
         let at = c.at(Vec2::new(
@@ -93,7 +87,7 @@ fn grid(c: &ClippedCanvas<'_>, cam: Camera) {
 
 /// Every wire but the one lifted off its pin: a glow under those carrying
 /// a signal.
-fn wires(c: &ClippedCanvas<'_>, g: &Graph, view: &BoardView) {
+fn wires(c: &ClippedCanvas<'_>, graph_view: &YsGraphView, g: &Graph, view: &BoardView) {
     let levels: HashMap<&Pin, u8> = view.levels.iter().map(|(p, l)| (p, *l)).collect();
     let lifted = match &g.drag {
         Drag::FromSource { lifted, .. } => lifted.as_ref(),
@@ -108,10 +102,11 @@ fn wires(c: &ClippedCanvas<'_>, g: &Graph, view: &BoardView) {
         };
         let (a, b) = (c.at(Vec2::new(a.x, a.y)), c.at(Vec2::new(b.x, b.y)));
         let level = levels.get(from).copied().unwrap_or(0);
+        let curve = YsGraphWireCurve::new(a, b);
         if level > 0 {
-            trace(c, a, b, WIRE_GLOW, GLOW_W);
+            graph_view.ys_Wire(c, &curve, GLOW_W, WIRE_GLOW);
         }
-        trace(c, a, b, level_color(level), WIRE_W);
+        graph_view.ys_Wire(c, &curve, WIRE_W, level_color(level));
     }
 }
 
@@ -206,29 +201,21 @@ fn paint_pins<'a>(
 }
 
 /// The wire being drawn, from its pin to the pointer.
-fn new_wire(c: &ClippedCanvas<'_>, g: &Graph) {
+fn new_wire(c: &ClippedCanvas<'_>, graph_view: &YsGraphView, g: &Graph) {
     let (px, py) = g.pointer;
     match &g.drag {
         Drag::FromSource { from, .. } => {
             if let Some(a) = g.layout.pin(from, true) {
-                trace(
-                    c,
-                    c.at(Vec2::new(a.x, a.y)),
-                    c.at(Vec2::new(px, py)),
-                    WIRE_NEW,
-                    WIRE_W,
-                );
+                let curve =
+                    YsGraphWireCurve::new(c.at(Vec2::new(a.x, a.y)), c.at(Vec2::new(px, py)));
+                graph_view.ys_Wire(c, &curve, WIRE_W, WIRE_NEW);
             }
         }
         Drag::FromSink { to } => {
             if let Some(b) = g.layout.pin(to, false) {
-                trace(
-                    c,
-                    c.at(Vec2::new(px, py)),
-                    c.at(Vec2::new(b.x, b.y)),
-                    WIRE_NEW,
-                    WIRE_W,
-                );
+                let curve =
+                    YsGraphWireCurve::new(c.at(Vec2::new(px, py)), c.at(Vec2::new(b.x, b.y)));
+                graph_view.ys_Wire(c, &curve, WIRE_W, WIRE_NEW);
             }
         }
         _ => {}

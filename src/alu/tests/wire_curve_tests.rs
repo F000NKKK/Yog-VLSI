@@ -1,7 +1,12 @@
 use super::YsGraphWireCurve;
 use yog_api::graphics::Vec2;
 
-fn reference(x1: f32, y1: f32, x2: f32, y2: f32) -> (usize, impl Fn(usize) -> (f32, f32)) {
+pub(super) fn reference(
+    x1: f32,
+    y1: f32,
+    x2: f32,
+    y2: f32,
+) -> (usize, impl Fn(usize) -> (f32, f32)) {
     let pull = if x2 >= x1 {
         ((x2 - x1) / 2.0).clamp(6.0, 60.0)
     } else {
