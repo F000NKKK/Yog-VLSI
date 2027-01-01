@@ -46,14 +46,17 @@ extrema, unit sizes and the fabrication gates.
 ## Session protocol
 
 Each accepted inventory opening gets a monotonic, nonzero server session ID.
-State updates and blueprint commands carry that ID, and the server accepts
-requests only from its current player/bench/session. Reopening or replacing
+The client opens its own screen generation and binds it to the existing live
+watcher. The server echoes that generation in snapshots and requires both
+it and the authoritative server session in commands. Reopening or replacing
 a bench at the same coordinates is a new session; an old packet cannot edit
-it or clear its draft. On session replacement the client resets its draft;
-it drops stale state and refuses commands without an active session.
+it or clear its draft. Closing invalidates the client's generation, so even
+a snapshot queued after closing cannot re-enable commands. A new generation
+can accept a lower server session after reconnecting.
 Both client and server must run the same mod build for this packet schema.
 The host regression suite covers replacement, delayed state, stale requests,
-close, generation exhaustion and exact unsigned packet round trips.
+close, generation binding/wrap, server identity exhaustion and exact unsigned
+packet round trips.
 
 ## Historical beta.8 verification
 

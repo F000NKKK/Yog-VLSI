@@ -18,6 +18,7 @@ pub(super) struct Sessions {
 struct Watcher {
     bench: BenchId,
     id: u64,
+    generation: Option<u64>,
     last: Option<BenchState>,
 }
 
@@ -52,6 +53,7 @@ impl Sessions {
                 Watcher {
                     bench,
                     id,
+                    generation: None,
                     last: None,
                 },
             );
@@ -87,16 +89,66 @@ impl Sessions {
             .is_some_and(|watcher| &watcher.bench == bench && watcher.id == id)
     }
 
+    /// The client binds its current screen generation to the server-owned
+    /// watcher, never a client-selected block. A repeated handshake is
+    /// idempotent; an older one must not displace a newer opening.
+    pub(super) fn bind(&mut self, player: &str, bench: &BenchId, id: u64, generation: u64) -> bool {
+        let Some(watcher) = self.open.get_mut(player) else {
+            return false;
+        };
+        if &watcher.bench != bench || watcher.id != id {
+            return false;
+        }
+        if let Some(previous) = watcher.generation {
+            if previous == generation {
+                return true;
+            }
+            // Serial-number arithmetic also supports the shared screen
+            // session's unsigned wrap. The connection is ordered.
+            if generation.wrapping_sub(previous) >= (1u64 << 63) {
+                return false;
+            }
+        }
+        watcher.generation = Some(generation);
+        watcher.last = None;
+        true
+    }
+
+    pub(super) fn target(&self, player: &str) -> Option<(BenchId, u64)> {
+        self.open.get(player).map(|w| (w.bench.clone(), w.id))
+    }
+
+    pub(super) fn authorizes_command(
+        &self,
+        player: &str,
+        bench: &BenchId,
+        id: u64,
+        generation: u64,
+    ) -> bool {
+        self.authorizes(player, bench, id)
+            && self
+                .open
+                .get(player)
+                .is_some_and(|w| w.generation == Some(generation))
+    }
+
     pub(super) fn close_if_current(&mut self, player: &str, bench: &BenchId, id: u64) {
         if self.authorizes(player, bench, id) {
             self.closed(player);
         }
     }
 
-    pub(super) fn watching(&self) -> Vec<(String, BenchId, u64)> {
+    pub(super) fn watching(&self) -> Vec<(String, BenchId, u64, Option<u64>)> {
         self.open
             .iter()
-            .map(|(player, watcher)| (player.clone(), watcher.bench.clone(), watcher.id))
+            .map(|(player, watcher)| {
+                (
+                    player.clone(),
+                    watcher.bench.clone(),
+                    watcher.id,
+                    watcher.generation,
+                )
+            })
             .collect()
     }
 
@@ -106,6 +158,7 @@ impl Sessions {
         };
         if watcher.bench != state.bench
             || watcher.id != state.session
+            || watcher.generation != Some(state.generation)
             || watcher.last.as_ref() == Some(state)
         {
             return false;

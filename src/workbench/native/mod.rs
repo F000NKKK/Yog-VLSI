@@ -25,6 +25,7 @@ use yog_api::sync::{LazyLock, Mutex};
 use yog_api::Schema;
 use yog_api::{BlockPos, EventPhase, Registry};
 use yog_kit::prelude::*;
+use yog_script_native::YsBoardScreenSession;
 
 use crate::chip::{Blueprint, ChipMeta};
 use crate::content::Items;
@@ -41,6 +42,7 @@ pub const BLUEPRINT_ID: &str = Items::BLUEPRINT;
 const CHIP_SLOT: u32 = 0;
 const BLUEPRINT_SLOT: u32 = 7;
 /// Client → server requests.
+const BIND_CHANNEL: &str = "yog-vlsi:wb_bind";
 const REQUEST_CHANNEL: &str = "yog-vlsi:wb_request";
 /// Server → client state.
 const STATE_CHANNEL: &str = "yog-vlsi:wb_state";
@@ -89,6 +91,7 @@ pub enum BlueprintView {
 pub struct BenchState {
     pub bench: BenchId,
     pub session: u64,
+    pub generation: u64,
     pub stored: Amounts,
     pub blueprint: BlueprintView,
     /// The chip slot is empty (a fabricated chip can come out).
@@ -115,6 +118,7 @@ enum Request {
 #[derive(Debug, Schema)]
 struct SessionRequest {
     session: u64,
+    generation: u64,
     request: Request,
 }
 
@@ -126,8 +130,8 @@ pub struct CostRow {
     pub color: u32,
 }
 
-#[derive(Default)]
 pub struct WorkbenchVm {
+    generation: YsBoardScreenSession,
     /// The open workbench, as the server last described it.
     state: Option<BenchState>,
     presentation: Option<Presentation>,
@@ -138,20 +142,52 @@ pub struct WorkbenchVm {
     template: usize,
 }
 
+impl Default for WorkbenchVm {
+    fn default() -> Self {
+        Self {
+            generation: YsBoardScreenSession::new(),
+            state: None,
+            presentation: None,
+            name: String::new(),
+            tier: None,
+            template: 0,
+        }
+    }
+}
+
 impl ViewModel for WorkbenchVm {
+    fn on_open(&mut self, _cx: &mut Cx<'_, Self>) {
+        self.reset();
+        let generation = self.generation.ys_Open();
+        yog_api::event::net::send_to_server(
+            BIND_CHANNEL,
+            &yog_api::yog_data::to_bytes(&generation),
+        );
+    }
+
     fn on_close(&mut self, _cx: &mut Cx<'_, Self>) {
-        *self = Self::default();
+        self.generation.ys_Close();
+        self.reset();
     }
 }
 
 impl WorkbenchVm {
+    fn reset(&mut self) {
+        self.state = None;
+        self.presentation = None;
+        self.name.clear();
+        self.tier = None;
+        self.template = 0;
+    }
+
     /// The server's latest word on the open workbench.
     pub fn apply(&mut self, state: BenchState) {
         if state.session == 0
+            || !self.generation.ys_Matches(state.generation)
             || self
                 .state
                 .as_ref()
-                .is_some_and(|previous| previous.session > state.session)
+                .is_some_and(|previous| previous.session != state.session)
         {
             return;
         }
@@ -334,6 +370,7 @@ impl WorkbenchVm {
                 .unwrap_or_default();
             send(
                 s.session,
+                s.generation,
                 Request::Create {
                     bench: s.bench.clone(),
                     name,
@@ -351,6 +388,7 @@ impl WorkbenchVm {
         if let Some(s) = &self.state {
             send(
                 s.session,
+                s.generation,
                 Request::Edit {
                     bench: s.bench.clone(),
                 },
@@ -364,6 +402,7 @@ impl WorkbenchVm {
         if let Some(s) = &self.state {
             send(
                 s.session,
+                s.generation,
                 Request::Fabricate {
                     bench: s.bench.clone(),
                 },
@@ -373,8 +412,12 @@ impl WorkbenchVm {
 }
 
 /// The game's name of item or block `id`.
-fn send(session: u64, request: Request) {
-    let bytes = yog_api::yog_data::to_bytes(&SessionRequest { session, request });
+fn send(session: u64, generation: u64, request: Request) {
+    let bytes = yog_api::yog_data::to_bytes(&SessionRequest {
+        session,
+        generation,
+        request,
+    });
     yog_api::event::net::send_to_server(REQUEST_CHANNEL, &bytes);
 }
 
@@ -444,10 +487,11 @@ fn blueprint_in(bench: &BenchId) -> (BlueprintView, Option<Blueprint>) {
     }
 }
 
-fn state_of(bench: &BenchId, session: u64) -> BenchState {
+fn state_of(bench: &BenchId, session: u64, generation: u64) -> BenchState {
     BenchState {
         bench: bench.clone(),
         session,
+        generation,
         stored: STORES.lock().get(bench).copied().unwrap_or_default(),
         blueprint: blueprint_in(bench).0,
         chip_free: yog_api::event::block::inventory_slot(&bench.dimension, bench.pos(), CHIP_SLOT)
@@ -467,7 +511,7 @@ pub fn tick() {
         return;
     }
     let watchers = SESSIONS.lock().watching();
-    for (player, bench, session) in watchers {
+    for (player, bench, session, generation) in watchers {
         if !SESSIONS.lock().authorizes(&player, &bench, session) {
             continue;
         }
@@ -476,7 +520,10 @@ pub fn tick() {
             continue;
         }
         absorb(&bench);
-        let state = state_of(&bench, session);
+        let Some(generation) = generation else {
+            continue;
+        };
+        let state = state_of(&bench, session, generation);
         if SESSIONS.lock().changed(&player, &state) {
             let bytes = yog_api::yog_data::to_bytes(&state);
             yog_api::event::net::send_to_player(&player, STATE_CHANNEL, &bytes);
@@ -624,15 +671,35 @@ pub fn setup(registry: &mut Registry) {
         }
     });
 
+    registry.on_packet(BIND_CHANNEL, |ev| {
+        let Ok(generation) = yog_api::yog_data::read_bytes::<u64>(&ev.payload) else {
+            return;
+        };
+        let Some((bench, session)) = SESSIONS.lock().target(&ev.player) else {
+            return;
+        };
+        if bench.is_live(&ev.player) {
+            SESSIONS
+                .lock()
+                .bind(&ev.player, &bench, session, generation);
+        }
+    });
+
     registry.on_packet(REQUEST_CHANNEL, |ev| {
-        let Ok(SessionRequest { session, request }) =
-            yog_api::yog_data::read_bytes::<SessionRequest>(&ev.payload)
+        let Ok(SessionRequest {
+            session,
+            generation,
+            request,
+        }) = yog_api::yog_data::read_bytes::<SessionRequest>(&ev.payload)
         else {
             return;
         };
         let bench = request.bench().clone();
         // Reject unrelated targets before looking at player or block state.
-        if !SESSIONS.lock().authorizes(&ev.player, &bench, session) {
+        if !SESSIONS
+            .lock()
+            .authorizes_command(&ev.player, &bench, session, generation)
+        {
             return;
         }
         if !bench.is_live(&ev.player) {
@@ -717,6 +784,7 @@ mod tests {
     fn state(stored: Amounts, blueprint: BlueprintView) -> BenchState {
         BenchState {
             session: 1,
+            generation: 1,
             bench: BenchId {
                 dimension: "minecraft:overworld".into(),
                 x: 0,
@@ -805,13 +873,25 @@ mod tests {
             session: 2,
             ..initial.clone()
         });
+        assert_eq!(h.vm().name, "Adder");
+        h.close();
+        h.vm_mut().apply(initial.clone());
+        assert!(h.vm().state.is_none());
+        h.open();
+        h.vm_mut().apply(initial.clone());
+        assert!(h.vm().state.is_none());
+        h.vm_mut().apply(BenchState {
+            session: 1,
+            generation: 2,
+            ..initial.clone()
+        });
         assert!(h.vm().name.is_empty());
         assert_eq!(h.vm().tier(), Tier::ALL[0]);
         assert_eq!(h.vm().template, 0);
         h.vm_mut().name = "New draft".into();
         h.vm_mut().apply(initial);
         assert_eq!(h.vm().name, "New draft");
-        assert_eq!(h.vm().state.as_ref().unwrap().session, 2);
+        assert_eq!(h.vm().state.as_ref().unwrap().generation, 2);
         h.close();
         assert!(h.vm().state.is_none());
         assert!(!h.vm().can_create());
@@ -821,10 +901,12 @@ mod tests {
     fn request_and_state_wire_preserve_session_identity() {
         let state = BenchState {
             session: u64::MAX,
+            generation: u64::MAX,
             ..state([0; 6], BlueprintView::Blank)
         };
         let request = SessionRequest {
             session: state.session,
+            generation: state.generation,
             request: Request::Create {
                 bench: state.bench.clone(),
                 name: "Fixture".into(),
@@ -835,6 +917,7 @@ mod tests {
         let bytes = yog_api::yog_data::to_bytes(&request);
         let decoded = yog_api::yog_data::read_bytes::<SessionRequest>(&bytes).unwrap();
         assert_eq!(decoded.session, u64::MAX);
+        assert_eq!(decoded.generation, u64::MAX);
         assert_eq!(decoded.request.bench(), &state.bench);
         let bytes = yog_api::yog_data::to_bytes(&state);
         assert_eq!(
@@ -859,6 +942,7 @@ mod tests {
     #[test]
     fn vials_fill_on_a_log_scale() {
         let mut vm = WorkbenchVm::default();
+        assert_eq!(vm.generation.ys_Open(), 1);
         // Iron and gold count nuggets: 9 ingots, 999 999 ingots.
         vm.apply(state(
             [0, 81, 8_999_991, 0, 0, 5_000_000],

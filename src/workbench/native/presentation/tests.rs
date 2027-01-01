@@ -5,6 +5,7 @@ use crate::ui::workbench::BenchId;
 fn state() -> BenchState {
     BenchState {
         session: 1,
+        generation: 1,
         bench: BenchId {
             dimension: "fixture".into(),
             x: 0,
@@ -88,6 +89,7 @@ fn native_view_reads_bulk_snapshot_and_clears_it_on_next_state() {
         presentation: snapshot.validated(&state),
         ..Default::default()
     };
+    assert_eq!(vm.generation.ys_Open(), state.generation);
     let resource = Resource::ALL[0];
     assert_eq!(vm.amount(resource), "projected");
     assert_eq!(vm.vial(resource), 3.25);

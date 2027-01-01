@@ -22,6 +22,10 @@ fn open(s: &mut Sessions, player: &str, bench: &BenchId) {
     s.begin_use(player);
     s.accepted_use(player, bench.clone());
     s.opened(player, INVENTORY_MENU, &bench.dimension);
+    let id = identity(s, player);
+    if id != 0 {
+        assert!(s.bind(player, bench, id, id));
+    }
 }
 
 #[test]
@@ -99,6 +103,7 @@ fn state_updates_only_go_to_the_current_open_bench() {
     let state = BenchState {
         bench: a.clone(),
         session: identity(&s, "alice"),
+        generation: identity(&s, "alice"),
         stored: [0; 6],
         blueprint: BlueprintView::None,
         chip_free: true,
@@ -133,6 +138,7 @@ fn same_coordinates_are_not_same_session_after_reopen_or_replacement() {
     let previous = BenchState {
         bench: a.clone(),
         session: old,
+        generation: old,
         stored: [0; 6],
         blueprint: BlueprintView::None,
         chip_free: true,
@@ -149,6 +155,7 @@ fn same_coordinates_are_not_same_session_after_reopen_or_replacement() {
     assert!(s.authorizes("alice", &a, new));
     let current = BenchState {
         session: new,
+        generation: new,
         ..previous
     };
     assert!(s.changed("alice", &current));
@@ -168,4 +175,32 @@ fn exhausted_generation_never_wraps_to_a_valid_identity() {
     let a = bench(1);
     open(&mut s, "alice", &a);
     assert!(s.watching().is_empty());
+}
+
+#[test]
+fn generation_binding_requires_live_watcher_and_exact_command_identity() {
+    let a = bench(1);
+    let b = bench(2);
+    let mut s = Sessions::default();
+    s.accepted_use("alice", a.clone());
+    s.opened("alice", INVENTORY_MENU, &a.dimension);
+    let id = identity(&s, "alice");
+    assert!(!s.authorizes_command("alice", &a, id, 1));
+    assert_eq!(
+        s.watching(),
+        vec![("alice".to_owned(), a.clone(), id, None)]
+    );
+    assert!(!s.bind("alice", &b, id, 1));
+    assert!(!s.bind("bob", &a, id, 1));
+    assert!(s.bind("alice", &a, id, u64::MAX));
+    assert!(s.authorizes_command("alice", &a, id, u64::MAX));
+    assert!(s.bind("alice", &a, id, 0));
+    assert!(!s.bind("alice", &a, id, u64::MAX));
+    assert!(s.bind("alice", &a, id, 0));
+    assert!(!s.authorizes_command("alice", &a, id, u64::MAX));
+    assert!(s.authorizes_command("alice", &a, id, 0));
+    s.closed("alice");
+    assert!(!s.bind("alice", &a, id, 1));
+    open(&mut s, "alice", &a);
+    assert!(!s.authorizes_command("alice", &a, id, 0));
 }
