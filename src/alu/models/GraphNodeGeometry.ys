@@ -1,0 +1,33 @@
+using System.Numerics;
+
+// One geometry value owns the node's bounds, title and scale in its current
+// coordinate space. Layout, hit-testing and rendering use the same value.
+public readonly struct GraphNodeGeometry(Vector2 origin, Vector2 size, f32 header, f32 scale) {
+    public Vector2 Origin = origin;
+    public Vector2 Size = size;
+    public f32 Header = header;
+    public f32 Scale = scale;
+
+    public GraphNodeGeometry Project(GraphCamera camera) {
+        return new GraphNodeGeometry(camera.ToLocal(Origin), Size * camera.Zoom,
+            Header * camera.Zoom, camera.Zoom);
+    }
+
+    public GraphNodeGeometry At(Vector2 origin) => new GraphNodeGeometry(origin, Size, Header, Scale);
+
+    public bool Contains(Vector2 at) {
+        return at.X >= Origin.X && at.X <= Origin.X + Size.X
+            && at.Y >= Origin.Y && at.Y <= Origin.Y + Size.Y;
+    }
+
+    public bool ContainsHeader(Vector2 at) {
+        return at.X >= Origin.X && at.X <= Origin.X + Size.X
+            && at.Y >= Origin.Y && at.Y <= Origin.Y + Header;
+    }
+
+    public bool ContainsGrip(Vector2 at, f32 gripHeight) {
+        return at.X >= Origin.X && at.X <= Origin.X + Size.X
+            && at.Y >= Origin.Y + Size.Y - gripHeight * Scale - 1.0f32
+            && at.Y <= Origin.Y + Size.Y + 1.0f32;
+    }
+}

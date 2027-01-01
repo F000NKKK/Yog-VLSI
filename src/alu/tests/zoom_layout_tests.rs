@@ -50,7 +50,10 @@ impl WorldLayout {
                 .map(|n| {
                     (
                         n.node,
-                        graph_coordinates(graph.camera.ys_ToWorld(graph_point((n.x, n.y)))),
+                        graph_coordinates(graph.camera.ys_ToWorld(graph_point((
+                            n.geometry.ys_Origin().x,
+                            n.geometry.ys_Origin().y,
+                        )))),
                     )
                 })
                 .collect(),
@@ -75,7 +78,7 @@ impl WorldLayout {
         for (node, world) in &self.nodes {
             let at = graph.layout.nodes.iter().find(|n| &n.node == node).unwrap();
             same_point(
-                graph_coordinates(graph.camera.ys_ToWorld(graph_point((at.x, at.y)))),
+                graph_coordinates(graph.camera.ys_ToWorld(at.geometry.ys_Origin())),
                 *world,
             );
         }
@@ -139,7 +142,10 @@ fn edge_nodes_stay_put_through_repeated_pointer_zoom_and_pan() {
     let initial = WorldLayout::capture(&graph);
     for node in [Node::In, Node::Out, Node::Chip(0), Node::Bus(2)] {
         let start = graph.layout.nodes.iter().find(|n| n.node == node).unwrap();
-        let title = (start.x + start.w / 2.0, start.y + start.head / 2.0);
+        let title = (
+            start.geometry.ys_Origin().x + start.geometry.ys_Size().x / 2.0,
+            start.geometry.ys_Origin().y + start.geometry.ys_Header() / 2.0,
+        );
         for _ in 0..32 {
             for factor in [ZOOM_STEP, 1.0 / ZOOM_STEP] {
                 zoom(&mut graph, rect, factor, title);
@@ -151,7 +157,13 @@ fn edge_nodes_stay_put_through_repeated_pointer_zoom_and_pan() {
             }
         }
         let start = graph.layout.nodes.iter().find(|n| n.node == node).unwrap();
-        same_point((start.x + start.w / 2.0, start.y + start.head / 2.0), title);
+        same_point(
+            (
+                start.geometry.ys_Origin().x + start.geometry.ys_Size().x / 2.0,
+                start.geometry.ys_Origin().y + start.geometry.ys_Header() / 2.0,
+            ),
+            title,
+        );
     }
 
     // Actual pointer pan from empty space, then hit a projected source.
@@ -210,8 +222,11 @@ fn initial_fit_and_world_layout_share_one_width() {
             .find(|a| a.node == n.node)
             .unwrap();
         same_point(
-            graph_coordinates(graph.camera.ys_ToWorld(graph_point((actual.x, actual.y)))),
-            (n.x, n.y),
+            graph_coordinates(graph.camera.ys_ToWorld(graph_point((
+                actual.geometry.ys_Origin().x,
+                actual.geometry.ys_Origin().y,
+            )))),
+            (n.geometry.ys_Origin().x, n.geometry.ys_Origin().y),
         );
     }
 }

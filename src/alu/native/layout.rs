@@ -5,7 +5,8 @@
 use std::collections::HashMap;
 use yog_api::graphics::Vec2;
 use yog_script_native::{
-    YsGraphBusLayout, YsGraphColumnLayout, YsGraphPinHit, YsGraphPinRanges, YsGraphRowLayout,
+    YsGraphBusLayout, YsGraphColumnLayout, YsGraphNodeGeometry, YsGraphPinHit, YsGraphPinRanges,
+    YsGraphRowLayout,
 };
 
 use super::flow::{flow_depths, flow_layout};
@@ -36,13 +37,7 @@ pub(super) type Label = (String, f32, f32, u32);
 
 pub(super) struct NodeAt {
     pub(super) node: Node,
-    pub(super) x: f32,
-    pub(super) y: f32,
-    pub(super) w: f32,
-    pub(super) h: f32,
-    /// Its title bar's height and its text's size: a chip's zoom, a side's 1.
-    pub(super) head: f32,
-    pub(super) scale: f32,
+    pub(super) geometry: YsGraphNodeGeometry,
     pub(super) title: String,
     pub(super) awake: bool,
     pub(super) labels: Vec<Label>,
@@ -118,7 +113,7 @@ impl Layout {
         self.nodes
             .iter()
             .rev()
-            .find(|n| x >= n.x && x <= n.x + n.w && y >= n.y && y <= n.y + n.head)
+            .find(|n| n.geometry.ys_ContainsHeader(Vec2::new(x, y)))
     }
 }
 
@@ -260,9 +255,7 @@ impl Layouter<'_> {
 
     /// Node `n`, laid out in the world, as the camera shows it.
     fn place(&mut self, mut n: NodeAt) {
-        let z = self.cam.ys_Zoom();
-        (n.x, n.y) = graph_coordinates(self.cam.ys_ToLocal(graph_point((n.x, n.y))));
-        (n.w, n.h, n.head, n.scale) = (n.w * z, n.h * z, n.head * z, z);
+        n.geometry = n.geometry.ys_Project(self.cam);
         self.out.nodes.push(n);
     }
 
@@ -306,12 +299,12 @@ impl Layouter<'_> {
         }
         self.place(NodeAt {
             node,
-            x,
-            y,
-            w: pw,
-            h: HEAD + self.view.sides.len() as f32 * ROW + 2.0,
-            head: HEAD,
-            scale: 1.0,
+            geometry: YsGraphNodeGeometry::new(
+                Vec2::new(x, y),
+                Vec2::new(pw, HEAD + self.view.sides.len() as f32 * ROW + 2.0),
+                HEAD,
+                1.0,
+            ),
             title: panel_title(node),
             awake: true,
             labels,
@@ -351,12 +344,12 @@ impl Layouter<'_> {
             let title = self.fit(&Strings::screen_alu_bus(&bus.side), BUS_W - TITLE_CUT);
             self.place(NodeAt {
                 node,
-                x,
-                y,
-                w: BUS_W,
-                h: nh,
-                head: HEAD,
-                scale: 1.0,
+                geometry: YsGraphNodeGeometry::new(
+                    Vec2::new(x, y),
+                    Vec2::new(BUS_W, nh),
+                    HEAD,
+                    1.0,
+                ),
                 title,
                 awake: true,
                 labels,
@@ -421,12 +414,12 @@ impl Layouter<'_> {
         let title = self.fit(&title, CHIP_W - TITLE_CUT);
         self.place(NodeAt {
             node,
-            x,
-            y,
-            w: CHIP_W,
-            h: chip_height(chip),
-            head: HEAD,
-            scale: 1.0,
+            geometry: YsGraphNodeGeometry::new(
+                Vec2::new(x, y),
+                Vec2::new(CHIP_W, chip_height(chip)),
+                HEAD,
+                1.0,
+            ),
             title,
             awake: chip.active,
             labels,
@@ -449,3 +442,7 @@ mod pin_ranges_tests;
 #[cfg(test)]
 #[path = "../../alu/tests/pin_hit_tests.rs"]
 mod pin_hit_tests;
+
+#[cfg(test)]
+#[path = "../../alu/tests/graph_node_geometry_tests.rs"]
+mod graph_node_geometry_tests;

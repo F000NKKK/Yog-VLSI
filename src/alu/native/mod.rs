@@ -163,7 +163,6 @@ const WIRE_NEW: u32 = Colors::ALU_WIRE_NEW;
 /// How bright the weakest signal's wire is, between off and on.
 const WIRE_MIN_BRIGHT: f32 = 0.4;
 /// A title bar's bottom edge: its color times this.
-const SHADE: (u32, u32) = (3, 4);
 
 /// What the player changed here that the server hasn't echoed back yet:
 /// nodes moved, buses pulled open or closed.
@@ -312,13 +311,6 @@ fn level_color(level: u8) -> u32 {
     let (off, on) = (WIRE_OFF.to_be_bytes(), WIRE_ON.to_be_bytes());
     let mix = |i: usize| (f32::from(off[i]) + (f32::from(on[i]) - f32::from(off[i])) * k) as u8;
     u32::from_be_bytes([u8::MAX, mix(1), mix(2), mix(3)])
-}
-
-/// A color a little darker.
-fn shade(c: u32) -> u32 {
-    let [a, r, g, b] = c.to_be_bytes();
-    let ch = |v: u8| (u32::from(v) * SHADE.0 / SHADE.1) as u8;
-    u32::from_be_bytes([a, ch(r), ch(g), ch(b)])
 }
 
 struct GraphSurface;

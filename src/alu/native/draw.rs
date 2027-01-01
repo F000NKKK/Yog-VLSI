@@ -10,9 +10,9 @@ use yog_script_native::{YsGraphView, YsGraphWireCurve};
 use super::chip_lookup::ChipLookup;
 use super::layout::{NodeAt, PinAt, layout};
 use super::{
-    BG, BORDER, Camera, Drag, EDGE, GRID, GRIP, Graph, HEAD_BUS, HEAD_CHIP, HEAD_IN, HEAD_OUT,
-    HEAD_SLEEPING, LABEL_INSET, NODE, PIN_IN, PIN_OUT, PIN_RIM, SHADOW, TEXT, TEXT_DIM, TEXT_H,
-    WIRE_GLOW, WIRE_NEW, level_color, shade,
+    BG, BORDER, Camera, Drag, EDGE, GRID, Graph, HEAD_BUS, HEAD_CHIP, HEAD_IN, HEAD_OUT,
+    HEAD_SLEEPING, NODE, PIN_IN, PIN_OUT, PIN_RIM, SHADOW, TEXT, TEXT_DIM, TEXT_H, WIRE_GLOW,
+    WIRE_NEW, level_color,
 };
 use crate::board::{BoardView, ChipView, Node, Pin, Wire};
 use crate::res::Strings;
@@ -20,8 +20,6 @@ use crate::res::Strings;
 /// A wire's width, and its glow's.
 const WIRE_W: f32 = 1.5;
 const GLOW_W: f32 = 3.0;
-/// Where a bus's pull bar runs across it: its middle third.
-const GRIP_BAR: (f32, f32) = (1.0 / 3.0, 2.0 / 3.0);
 
 /// Draws the graph `g` into `rect`.
 pub(super) fn draw(d2: &dyn Canvas2D, g: &mut Graph, rect: Rect) {
@@ -44,7 +42,7 @@ pub(super) fn draw(d2: &dyn Canvas2D, g: &mut Graph, rect: Rect) {
     g.layout = layout(view, &g.edits, world_width, g.camera, &width_of);
     // Nothing drawn past the graph's box, however the view is moved.
     let c = ClippedCanvas::new(d2, rect, TEXT_H);
-    let graph_view = YsGraphView::new(PIN_RIM, NODE);
+    let graph_view = YsGraphView::new(PIN_RIM, NODE, BORDER, SHADOW);
     graph_view.ys_Grid(
         &c,
         g.camera,
@@ -77,8 +75,18 @@ fn fit(
     width_of: &dyn Fn(&str) -> f32,
 ) -> Camera {
     let whole = layout(view, edits, rect.w, Camera::ys_Default(), width_of);
-    let right = whole.nodes.iter().map(|n| n.x + n.w).fold(rect.w, f32::max) + 2.0 * EDGE;
-    let bottom = whole.nodes.iter().map(|n| n.y + n.h).fold(rect.h, f32::max) + 2.0 * EDGE;
+    let right = whole
+        .nodes
+        .iter()
+        .map(|n| n.geometry.ys_Origin().x + n.geometry.ys_Size().x)
+        .fold(rect.w, f32::max)
+        + 2.0 * EDGE;
+    let bottom = whole
+        .nodes
+        .iter()
+        .map(|n| n.geometry.ys_Origin().y + n.geometry.ys_Size().y)
+        .fold(rect.h, f32::max)
+        + 2.0 * EDGE;
     Camera::ys_Fitted(Vec2::new(rect.w, rect.h), Vec2::new(right, bottom))
 }
 
@@ -109,22 +117,8 @@ fn wires(c: &ClippedCanvas<'_>, graph_view: &YsGraphView, g: &Graph, view: &Boar
 
 /// A node: its shadow, frame, title bar and labels; a bus's pull bar.
 fn node(c: &ClippedCanvas<'_>, view: &YsGraphView, n: &NodeAt) {
-    let at = c.at(Vec2::new(n.x, n.y));
-    let (x, y) = (at.x, at.y);
-    let s = n.scale;
-    let shadow = 2.0 * s;
-    view.ys_Panel(
-        c,
-        Vec2::new(x + shadow, y + shadow),
-        Vec2::new(x + n.w + shadow, y + n.h + shadow),
-        SHADOW,
-    );
-    view.ys_Panel(c, at, Vec2::new(x + n.w, y + n.h), BORDER);
-    c.fill(
-        Vec2::new(x + 1.0, y + 1.0),
-        Vec2::new(x + n.w - 1.0, y + n.h - 1.0),
-        NODE,
-    );
+    let geometry = n.geometry.ys_At(c.at(n.geometry.ys_Origin()));
+    let s = geometry.ys_Scale();
     let head = match n.node {
         Node::In => HEAD_IN,
         Node::Out => HEAD_OUT,
@@ -132,34 +126,15 @@ fn node(c: &ClippedCanvas<'_>, view: &YsGraphView, n: &NodeAt) {
         Node::Chip(_) if n.awake => HEAD_CHIP,
         Node::Chip(_) => HEAD_SLEEPING,
     };
-    c.fill(
-        Vec2::new(x + 1.0, y + 1.0),
-        Vec2::new(x + n.w - 1.0, y + n.head - s),
-        head,
-    );
-    c.fill(
-        Vec2::new(x + 1.0, y + n.head - s),
-        Vec2::new(x + n.w - 1.0, y + n.head),
-        shade(head),
-    );
+    view.ys_NodeFrame(c, &geometry, head);
     let color = if n.awake { TEXT } else { TEXT_DIM };
-    c.text(
-        &n.title,
-        Vec2::new(x + LABEL_INSET * s, y + 2.0 * s),
-        s,
-        color,
-    );
+    view.ys_NodeTitle(c, &geometry, &n.title, color);
     for (text, tx, ty, color) in &n.labels {
         let at = c.at(Vec2::new(*tx, *ty));
         c.text(text, at, s, *color);
     }
     if matches!(n.node, Node::Bus(_)) {
-        let gy = y + n.h - GRIP * s;
-        c.fill(
-            Vec2::new(x + n.w * GRIP_BAR.0, gy + s),
-            Vec2::new(x + n.w * GRIP_BAR.1, gy + 2.0 * s),
-            HEAD_BUS,
-        );
+        view.ys_BusGrip(c, &geometry, HEAD_BUS);
     }
 }
 

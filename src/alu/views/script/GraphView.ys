@@ -5,10 +5,14 @@ using Yog.Graphics;
 public sealed class GraphView {
     private readonly u32 _pinRim;
     private readonly u32 _background;
+    private readonly u32 _border;
+    private readonly u32 _shadow;
 
-    public GraphView(u32 pinRim, u32 background) {
+    public GraphView(u32 pinRim, u32 background, u32 border, u32 shadow) {
         _pinRim = pinRim;
         _background = background;
+        _border = border;
+        _shadow = shadow;
     }
 
     public readonly void Panel(in ICanvas2D canvas, Vector2 min, Vector2 max, u32 color) {
@@ -41,5 +45,42 @@ public sealed class GraphView {
 
     public readonly void Grid(in ICanvas2D canvas, GraphCamera camera, Vector2 origin, Vector2 end, u32 color) {
         camera.VisitGrid(origin, end, at => canvas.Fill(at, at + new Vector2(1.0f32, 1.0f32), color));
+    }
+
+    // Draw the complete frame before its content, preserving the old painter order.
+    public readonly void NodeFrame(in ICanvas2D canvas, in GraphNodeGeometry geometry, u32 headColor) {
+        let at = geometry.Origin;
+        let size = geometry.Size;
+        let s = geometry.Scale;
+        let shadow = new Vector2(2.0f32 * s, 2.0f32 * s);
+        let inset = new Vector2(1.0f32, 1.0f32);
+        Panel(in canvas, at + shadow, at + size + shadow, _shadow);
+        Panel(in canvas, at, at + size, _border);
+        canvas.Fill(at + inset, at + size - inset, _background);
+        canvas.Fill(at + inset,
+            new Vector2(at.X + size.X - 1.0f32, at.Y + geometry.Header - s), headColor);
+        canvas.Fill(new Vector2(at.X + 1.0f32, at.Y + geometry.Header - s),
+            new Vector2(at.X + size.X - 1.0f32, at.Y + geometry.Header), Shade(headColor));
+    }
+
+    private readonly u32 Shade(u32 color) {
+        let red = (((color >> 16) & 255u32) * 3u32 / 4u32) << 16;
+        let green = (((color >> 8) & 255u32) * 3u32 / 4u32) << 8;
+        let blue = (color & 255u32) * 3u32 / 4u32;
+        return (color & 4278190080u32) | red | green | blue;
+    }
+
+    public readonly void NodeTitle(in ICanvas2D canvas, in GraphNodeGeometry geometry, string title, u32 color) {
+        let s = geometry.Scale;
+        canvas.Text(title, geometry.Origin + new Vector2(3.0f32 * s, 2.0f32 * s), s, color);
+    }
+
+    public readonly void BusGrip(in ICanvas2D canvas, in GraphNodeGeometry geometry, u32 color) {
+        let at = geometry.Origin;
+        let size = geometry.Size;
+        let s = geometry.Scale;
+        let y = at.Y + size.Y - GraphBusLayout.GripHeight * s;
+        canvas.Fill(new Vector2(at.X + size.X * (1.0f32 / 3.0f32), y + s),
+            new Vector2(at.X + size.X * (2.0f32 / 3.0f32), y + 2.0f32 * s), color);
     }
 }

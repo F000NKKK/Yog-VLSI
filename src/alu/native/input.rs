@@ -77,19 +77,14 @@ fn invalid_wire_drop(
         && g.layout
             .nodes
             .iter()
-            .any(|n| x >= n.x && x <= n.x + n.w && y >= n.y && y <= n.y + n.h)
+            .any(|n| n.geometry.ys_Contains(graph_point((x, y))))
 }
 
 /// What pressing at `(x, y)` starts: pulling a bus's bar, a wire from a
 /// pin (or one lifted off it), moving a node by its title, else the view.
 fn pressed(g: &Graph, view: &BoardView, x: f32, y: f32) -> Drag {
     let grip = g.layout.nodes.iter().rev().find_map(|n| match n.node {
-        Node::Bus(side)
-            if x >= n.x
-                && x <= n.x + n.w
-                && y >= n.y + n.h - GRIP * n.scale - 1.0
-                && y <= n.y + n.h + 1.0 =>
-        {
+        Node::Bus(side) if n.geometry.ys_ContainsGrip(graph_point((x, y)), GRIP) => {
             let bus = view
                 .buses
                 .iter()
@@ -123,8 +118,8 @@ fn pressed(g: &Graph, view: &BoardView, x: f32, y: f32) -> Drag {
         None => match g.layout.header(x, y) {
             Some(n) => Drag::Node {
                 node: n.node,
-                dx: x - n.x,
-                dy: y - n.y,
+                dx: x - n.geometry.ys_Origin().x,
+                dy: y - n.geometry.ys_Origin().y,
             },
             // Empty space: the view moves.
             None => Drag::Pan {

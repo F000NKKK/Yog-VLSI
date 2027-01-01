@@ -59,8 +59,8 @@ fn pins_sit_on_their_edges() {
     let chip = l.nodes.iter().find(|n| n.node == Node::Chip(0)).unwrap();
     let a = l.pin(&Pin::new(Node::Chip(0), "A"), false).unwrap();
     let s = l.pin(&Pin::new(Node::Chip(0), "S"), true).unwrap();
-    assert_eq!(a.x, chip.x);
-    assert_eq!(s.x, chip.x + CHIP_W);
+    assert_eq!(a.x, chip.geometry.ys_Origin().x);
+    assert_eq!(s.x, chip.geometry.ys_Origin().x + CHIP_W);
     assert!(
         l.pin(&Pin::new(Node::Chip(0), "A"), true).is_none(),
         "an input is no source"
@@ -73,7 +73,10 @@ fn pins_sit_on_their_edges() {
         l.nodes.iter().find(|n| n.node == Node::In).unwrap(),
         l.nodes.iter().find(|n| n.node == Node::Out).unwrap(),
     );
-    assert!(chip.x >= inp.x + inp.w && chip.x + CHIP_W <= outp.x);
+    assert!(
+        chip.geometry.ys_Origin().x >= inp.geometry.ys_Origin().x + inp.geometry.ys_Size().x
+            && chip.geometry.ys_Origin().x + CHIP_W <= outp.geometry.ys_Origin().x
+    );
 }
 
 #[test]
@@ -113,9 +116,16 @@ fn the_wheel_zooms_about_the_pointer_and_chips_follow_the_view() {
         t.len() as f32 * 6.0
     });
     let chip = l.nodes.iter().find(|n| n.node == Node::Chip(0)).unwrap();
-    assert!(chip.x < 0.0, "panned out of the box, not held in it");
+    assert!(
+        chip.geometry.ys_Origin().x < 0.0,
+        "panned out of the box, not held in it"
+    );
     let side = l.nodes.iter().find(|n| n.node == Node::In).unwrap();
-    assert_eq!(side.x, -498.0, "the panels move with the view");
+    assert_eq!(
+        side.geometry.ys_Origin().x,
+        -498.0,
+        "the panels move with the view"
+    );
     // A panel is as wide as its longest name.
     let mut named = view();
     named.sides[0].name = Some("A very long port name, longer than the title".into());
@@ -128,7 +138,7 @@ fn the_wheel_zooms_about_the_pointer_and_chips_follow_the_view() {
     );
     let inp = l.nodes.iter().find(|n| n.node == Node::In).unwrap();
     assert_eq!(
-        inp.w,
+        inp.geometry.ys_Size().x,
         "N A very long port name, longer than the title".len() as f32 * 6.0 + 8.0
     );
 }
@@ -146,7 +156,13 @@ fn a_bus_shows_its_rows_each_a_pin_to_drive_and_one_to_read() {
     assert_eq!(bus.labels.len(), 3);
     let drive = l.pin(&Pin::new(Node::Bus(2), "3"), false).unwrap();
     let read = l.pin(&Pin::new(Node::Bus(2), "3"), true).unwrap();
-    assert_eq!((drive.x, read.x), (bus.x, bus.x + BUS_W));
+    assert_eq!(
+        (drive.x, read.x),
+        (
+            bus.geometry.ys_Origin().x,
+            bus.geometry.ys_Origin().x + BUS_W
+        )
+    );
     // Pulled open: more rows.
     let l = layout(
         &view(),
@@ -173,7 +189,13 @@ fn zooming_leaves_every_node_where_it_is_in_the_world() {
         );
         l.nodes
             .iter()
-            .map(|n| (n.node, n.x / zoom, n.y / zoom))
+            .map(|n| {
+                (
+                    n.node,
+                    n.geometry.ys_Origin().x / zoom,
+                    n.geometry.ys_Origin().y / zoom,
+                )
+            })
             .collect::<Vec<_>>()
     };
     assert_eq!(at(1.0), at(2.0));
