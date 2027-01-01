@@ -45,7 +45,13 @@ pub(super) fn draw(d2: &dyn Canvas2D, g: &mut Graph, rect: Rect) {
     // Nothing drawn past the graph's box, however the view is moved.
     let c = ClippedCanvas::new(d2, rect, TEXT_H);
     let graph_view = YsGraphView::new(PIN_RIM, NODE);
-    grid(&c, g.camera);
+    graph_view.ys_Grid(
+        &c,
+        g.camera,
+        Vec2::new(rect.x, rect.y),
+        Vec2::new(rect.right(), rect.bottom()),
+        GRID,
+    );
     // Wires under the nodes (a wire behind a node doesn't cross its names).
     wires(&c, &graph_view, g, view);
     for n in &g.layout.nodes {
@@ -74,15 +80,6 @@ fn fit(
     let right = whole.nodes.iter().map(|n| n.x + n.w).fold(rect.w, f32::max) + 2.0 * EDGE;
     let bottom = whole.nodes.iter().map(|n| n.y + n.h).fold(rect.h, f32::max) + 2.0 * EDGE;
     Camera::ys_Fitted(Vec2::new(rect.w, rect.h), Vec2::new(right, bottom))
-}
-
-/// A grid under it all, moving with the view.
-fn grid(c: &ClippedCanvas<'_>, cam: Camera) {
-    cam.ys_VisitGrid(
-        Vec2::new(c.bounds().x, c.bounds().y),
-        Vec2::new(c.bounds().right(), c.bounds().bottom()),
-        |at| c.fill(at, Vec2::new(at.x + 1.0, at.y + 1.0), GRID),
-    );
 }
 
 /// Every wire but the one lifted off its pin: a glow under those carrying

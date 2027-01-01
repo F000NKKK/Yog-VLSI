@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use yog_api::gfx_draw2d::{Canvas2D, ClippedCanvas};
 use yog_api::ui::{Rect, Vec2};
-use yog_script_native::{YsGraphView, YsGraphWireCurve};
+use yog_script_native::{YsGraphCamera, YsGraphView, YsGraphWireCurve};
 
 type Fill = (Vec2, Vec2, u32);
 #[derive(Default)]
@@ -108,6 +108,58 @@ fn graph_view_streams_wire_and_glow_with_original_clipping() {
                         before.0.into_inner(),
                         after.0.into_inner(),
                         "{x1}, {y1} -> {x2}, {y2}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn graph_view_streams_grid_with_original_order_and_zoom_threshold() {
+    let view = YsGraphView::new(0xff101214, 0xff232629);
+    for zoom in [0.4f32, 0.59, 0.6, 0.75, 1.0, 1.5, 2.0, 3.0] {
+        for pan_x in [-100.25f32, -6.0, -0.0, 25.75] {
+            for pan_y in [-90.5f32, -1.0, 0.0, 90.75] {
+                for origin in [Vec2::new(-15.25, -5.25), Vec2::new(12.125, 19.5)] {
+                    let bounds =
+                        Rect::from_edges(origin.x, origin.y, origin.x + 97.25, origin.y + 61.75);
+                    let end = Vec2::new(bounds.right(), bounds.bottom());
+                    let before = Recorder::default();
+                    let after = Recorder::default();
+                    let color = 0xff26332c;
+                    let step = zoom * 10.0;
+                    if step >= 6.0 {
+                        let shift = |v: f32| {
+                            let n = v % step;
+                            if n < 0.0 { n + step } else { n }
+                        };
+                        let mut x = origin.x + shift(pan_x);
+                        while x < end.x {
+                            let mut y = origin.y + shift(pan_y);
+                            while y < end.y {
+                                before.fill(
+                                    Vec2::new(x, y),
+                                    Vec2::new((x + 1.0).min(end.x), (y + 1.0).min(end.y)),
+                                    color,
+                                );
+                                y += step;
+                            }
+                            x += step;
+                        }
+                    }
+                    let c = ClippedCanvas::new(&after, bounds, 8.0);
+                    view.ys_Grid(
+                        &c,
+                        YsGraphCamera::new(zoom, Vec2::new(pan_x, pan_y)),
+                        origin,
+                        end,
+                        color,
+                    );
+                    assert_eq!(
+                        before.0.into_inner(),
+                        after.0.into_inner(),
+                        "zoom={zoom}, pan=({pan_x}, {pan_y}), origin={origin:?}"
                     );
                 }
             }
