@@ -73,7 +73,13 @@ jobs:
           toolchain/Yog-Mod-Loader/rust/target/debug/yog-script-compiler check
           python3 tests/check-source-layout.py --generated
           cargo test --manifest-path obj/Cargo.toml --locked --lib
-      - name: Verify authored Workbench and JVM wire frames
+      - name: Verify one canonical Port registration
+        run: |
+          cargo build --manifest-path obj/Cargo.toml --locked --lib
+          target=$(cargo metadata --manifest-path obj/Cargo.toml --no-deps --format-version 1 |
+            python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
+          CARGO_TARGET_DIR="$target" python3 tests/check-registration.py --sdk toolchain/Yog-Mod-Loader --candidate "$target/debug/libyog_vlsi.so"
+      - name: Verify authored Workbench and Port JVM wire frames
         env:
           YOG_LOADER_SOURCE: ${{ github.workspace }}/toolchain/Yog-Mod-Loader
           YOG_SCRIPT_GENERATOR: ${{ github.workspace }}/toolchain/Yog-Mod-Loader/rust/target/debug/yog-script-generator
@@ -82,6 +88,7 @@ jobs:
         run: |
           "$YOG_LOADER_SOURCE/fabric/gradlew" --no-daemon -p "$YOG_LOADER_SOURCE/java-api" -Pjava_release=17 jar
           tools/script-parity/run-workbench-codebehind-local.sh
+          tools/script-parity/run-port-codebehind-local.sh
       - name: Compare native display and cable bus ABI
         run: python3 tests/run-native-probe.py --sdk toolchain/Yog-Mod-Loader --probe redstone-port --profile debug
       - name: Smoke-test benchmark harness without timing

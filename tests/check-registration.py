@@ -17,7 +17,8 @@ from registration_trace import constructor_export_order, initialization_log_orde
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--sdk", type=Path, required=True)
-parser.add_argument("--baseline", type=Path, required=True)
+parser.add_argument("--baseline", type=Path,
+                    help="optional previous library; otherwise verify the candidate alone")
 parser.add_argument("--candidate", type=Path, required=True)
 parser.add_argument("--offline", action="store_true")
 parser.add_argument("--allow-constructor-export-order", action="store_true",
@@ -68,9 +69,10 @@ def trace(library, port, display):
 
 
 
+port_independent = {}
 for port in (0, 1):
     for display in (0, 1):
-        previous = trace(args.baseline, port, display)
+        previous = trace(args.baseline or args.candidate, port, display)
         candidate = trace(args.candidate, port, display)
         raw_order_equal = previous == candidate
         if args.allow_initialization_log_order:
@@ -84,6 +86,10 @@ for port in (0, 1):
                 if left != right:
                     raise SystemExit(f"port={port}, display={display}, trace #{index}:\n{left}\n{right}")
             raise SystemExit(f"trace length changed: {len(previous)} != {len(candidate)}")
+        if port == 0:
+            port_independent[display] = candidate
+        else:
+            assert candidate == port_independent[display], "obsolete Port opt-in changed registration"
         counts = Counter(line.split("\t", 1)[0] for line in candidate)
         assert counts["on"] > 0 and counts["provide"] > 0 and counts["content"] > 0
         assert counts["command"] > 0 and counts["descriptor"] == counts["provide"]
@@ -93,10 +99,13 @@ for port in (0, 1):
         assert any(line.startswith("on\tyog:event/server/life/saving\t") for line in candidate)
         # One render/input pair per enabled view, none for disabled ones.
         # This also detects accidental double registration by the generator.
-        for view, enabled in (("port-script", port), ("display-script", display)):
+        for view, enabled in (("port", 1), ("port-script", 0), ("display-script", display)):
             for event in ("client/render/ui", "client/ui/input/pre"):
                 prefix = f"on\tyog:event/{event}/yog-vlsi:{view}\t"
                 assert sum(line.startswith(prefix) for line in candidate) == enabled
+        for service in ("script_port_begin", "script_port_end", "script_port_commit"):
+            assert sum(line.startswith(f"provide\tyog-vlsi:{service}\t")
+                       for line in candidate) == 1, service
         logs = [bytes.fromhex(line.split("\t", 2)[2])
                 for line in candidate if line.startswith("emit\tyog:event/log/record\t")]
         assert len(logs) == 2, "unexpected log records during registration"

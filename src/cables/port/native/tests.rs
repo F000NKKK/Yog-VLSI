@@ -12,7 +12,7 @@ fn target(redstone: bool) -> PortEdit {
 }
 
 #[test]
-fn legacy_and_script_fields_share_the_packet_normalization() {
+fn port_edits_preserve_native_packet_normalization() {
     let redstone = target(true);
     for (text, expected) in [
         ("", 0),

@@ -6,10 +6,11 @@ fn main(){
     let args:Vec<PathBuf>=env::args_os().skip(1).map(PathBuf::from).collect();
     let [root,api,javac,work]=args.as_slice() else {panic!("mod, API jar, javac, work directory required")};
     let sources=[
-        ("PortBridge.ys","obj/generated/GeneratedYui56696577732f506f7274.yui.g.ys"),
+        ("PortBridge.ys","obj/generated/GeneratedYui6361626c65732f706f72742f76696577732f7363726970742f506f7274.yui.g.ys"),
         ("Port.ys","src/cables/port/views/script/Port.ys"),
         ("PortViewModel.ys","src/cables/port/view_models/PortViewModel.ys"),
         ("PortMode.ys","src/cables/port/models/PortMode.ys"),
+        ("PortSnapshot.ys","src/cables/port/models/PortSnapshot.ys"),
     ].into_iter().map(|(name,path)|(name.to_owned(),fs::read_to_string(root.join(path)).unwrap())).collect::<Vec<_>>();
     let build=JvmBuild{javac,release:17,classpath:std::slice::from_ref(api),package:"vlsi.parity",work:&work.join("jvm"),to_server:true,files:None,mod_id:"yog-vlsi",content:&[]};
     build_jar(&sources,&build,&work.join("port.jar")).unwrap_or_else(|e|panic!("{e:#?}"));

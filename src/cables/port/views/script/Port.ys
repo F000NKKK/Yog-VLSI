@@ -9,6 +9,16 @@ public class Port {
         _model = move model;
     }
 
+    public void Opened() {
+        _model.Close();
+        _model.Apply(Begin());
+    }
+
+    public void Closed() {
+        _model.Close();
+        End();
+    }
+
     public void Done() {
         if (!_model.Ready) {
             return;
@@ -20,11 +30,18 @@ public class Port {
         }
     }
 
+    // Headless binding probe; it does not grant a native editing target.
     [Provide("yog-vlsi:script_port_load")]
-    public static bool Load(string label, i32 mode, i32 channel, bool redstone, string chipTitle, string redstoneTitle, i32 channelLimit) {
+    public static bool Load(PortSnapshot snapshot) {
         let mut model = CablesPortViewsScriptPortViewHost.Model;
-        return model.Load(label, mode, channel, redstone, chipTitle, redstoneTitle, channelLimit);
+        return model.Apply(move snapshot);
     }
+
+    [Service("yog-vlsi:script_port_begin")]
+    private static extern PortSnapshot Begin();
+
+    [Service("yog-vlsi:script_port_end")]
+    private static extern bool End();
 
     [Service("yog-vlsi:script_port_commit")]
     public static extern bool Submit(string label, i32 mode, string channel);

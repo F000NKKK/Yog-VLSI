@@ -1,4 +1,4 @@
-//! Port screens (`port.yui`, this file is its code-behind): right-click a
+//! Port world state and packets: right-click a
 //! port to name it and pick its mode.
 //!
 //! - **VLSI Port** — what players place inside the circuit editor to give a
@@ -10,8 +10,6 @@
 //!   (`cables.rs`): Input or Output, and the name the ALU screen shows on
 //!   the side whose cable reaches it.
 
-yog_api::ui_include!("cables/port/views/native/port");
-
 mod script;
 
 use std::collections::HashMap;
@@ -19,11 +17,9 @@ use yog_api::sync::{LazyLock, Mutex};
 
 use yog_api::Schema;
 use yog_api::{BlockPos, EventPhase, Registry};
-use yog_kit::prelude::*;
 
 use crate::cables::{self, RedstonePort};
 use crate::content::Blocks;
-use crate::res::Strings;
 use crate::vm::PortMode;
 
 pub const PORT_INPUT: &str = Blocks::PORT_INPUT;
@@ -153,64 +149,6 @@ fn valid_submission(edit: &PortEdit, expected: &PortEdit, current_id: &str) -> b
     edit.same_target(expected) && valid_fields(edit) && current_id == expected.original_block()
 }
 
-// ── The screen's view model ──────────────────────────────────────────────────
-
-pub struct PortVm {
-    edit: Option<PortEdit>,
-    label: String,
-    mode: PortMode,
-    /// A Redstone Port's bus channel, as typed (empty: an analog cable).
-    channel: String,
-}
-
-impl Default for PortVm {
-    fn default() -> Self {
-        Self {
-            edit: None,
-            label: String::new(),
-            mode: PortMode::Input,
-            channel: String::new(),
-        }
-    }
-}
-
-impl ViewModel for PortVm {}
-
-impl PortVm {
-    fn load(&mut self, edit: PortEdit) {
-        self.label = edit.label.clone();
-        self.mode = edit.mode;
-        self.channel = if edit.channel == 0 {
-            String::new()
-        } else {
-            edit.channel.to_string()
-        };
-        self.edit = Some(edit);
-    }
-    pub fn title(&self) -> String {
-        if self.chip_port() {
-            Strings::screen_port_title()
-        } else {
-            Strings::screen_port_redstone_title()
-        }
-    }
-    /// A VLSI Port: it can be bidirectional too.
-    pub fn chip_port(&self) -> bool {
-        !self.edit.as_ref().is_some_and(|e| e.redstone)
-    }
-    pub fn set_mode(&mut self, mode: PortMode) {
-        self.mode = mode;
-    }
-    pub fn done(&mut self) {
-        if let Some(edit) = &self.edit {
-            let out = edit.with_fields(&self.label, self.mode, &self.channel);
-            let bytes = yog_api::yog_data::to_bytes(&out);
-            yog_api::event::net::send_to_server(CHANNEL, &bytes);
-        }
-        close();
-    }
-}
-
 // ── The server side ──────────────────────────────────────────────────────────
 
 /// Where it's kept in the world store.
@@ -233,16 +171,12 @@ pub fn save() {
 
 #[yog_api::script_export(PortHost)]
 pub fn setup(registry: &mut Registry) {
-    let screen = register(registry);
     script::setup(registry);
 
     // Server → client: open the screen on this port.
-    registry.on_client_packet(CHANNEL, move |ev| {
-        if let Ok(edit) = yog_api::yog_data::read_bytes::<PortEdit>(&ev.payload)
-            && !script::open_edit(&edit)
-        {
-            screen.update(move |vm| vm.load(edit));
-            open();
+    registry.on_client_packet(CHANNEL, |ev| {
+        if let Ok(edit) = yog_api::yog_data::read_bytes::<PortEdit>(&ev.payload) {
+            script::open_edit(edit);
         }
     });
 

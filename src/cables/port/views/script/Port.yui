@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Opt-in authored Yog Script MVVM; the Rust view adapter is generated. -->
-<Screen id="yog-vlsi:port-script"
+<!-- Authored Port settings; the Rust view adapter is generated. -->
+<Screen id="yog-vlsi:port"
         width="200"
         height="114"
         anchor="center"
         theme="minecraft:vanilla"
         x:Registration="Manual"
         x:Class="Port"
-        x:ViewModel="PortViewModel">
+        x:ViewModel="PortViewModel"
+        on_open="Opened"
+        on_close="Closed">
     <Screen.Resources>
         <Style x:Key="Mode" target="ToggleButton" flex="1" h="20" />
     </Screen.Resources>

@@ -12,17 +12,29 @@ public sealed class PortViewModel {
     public bool IsOutput => _mode == PortMode.Output;
     public bool IsBidirectional => _mode == PortMode.Bidirectional;
 
-    public bool Load(string label, i32 mode, i32 channel, bool redstone, string chipTitle, string redstoneTitle, i32 channelLimit) {
+    public void Close() {
         Ready = false;
-        if (mode < 0 || mode > 2 || (redstone && mode == 2)
-            || channelLimit < 0 || channel < 0 || channel > channelLimit || (!redstone && channel != 0)) {
+        Title = "";
+        Label = "";
+        Channel = "";
+        ChipPort = true;
+        _mode = PortMode.Input;
+    }
+
+    public bool Apply(PortSnapshot snapshot) {
+        Close();
+        if (!snapshot.Present || snapshot.Mode < 0 || snapshot.Mode > 2
+            || (snapshot.Redstone && snapshot.Mode == 2)
+            || snapshot.ChannelLimit < 0 || snapshot.Channel < 0
+            || snapshot.Channel > snapshot.ChannelLimit
+            || (!snapshot.Redstone && snapshot.Channel != 0)) {
             return false;
         }
-        ChipPort = !redstone;
-        Title = redstone ? redstoneTitle : chipTitle;
-        Label = label;
-        Channel = channel == 0 ? "" : channel.ToString();
-        _mode = (PortMode)mode;
+        ChipPort = !snapshot.Redstone;
+        Title = snapshot.Title;
+        Label = snapshot.Label;
+        Channel = snapshot.Channel == 0 ? "" : snapshot.Channel.ToString();
+        _mode = (PortMode)snapshot.Mode;
         Ready = true;
         return true;
     }

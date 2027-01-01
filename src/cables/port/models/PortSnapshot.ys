@@ -1,0 +1,3 @@
+// Read-only editing data. The native session retains the authoritative target.
+public record PortSnapshot(bool Present, string Label, i32 Mode, i32 Channel,
+    bool Redstone, string Title, i32 ChannelLimit);

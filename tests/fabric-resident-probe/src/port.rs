@@ -4,12 +4,17 @@ use yog_api::Schema;
 
 #[derive(Schema)]
 struct Load {
+    snapshot: PortSnapshot,
+}
+
+#[derive(Schema)]
+struct PortSnapshot {
+    present: bool,
     label: String,
     mode: i32,
     channel: i32,
     redstone: bool,
-    chip_title: String,
-    redstone_title: String,
+    title: String,
     channel_limit: i32,
 }
 
@@ -50,13 +55,20 @@ fn load(mode: i32, redstone: bool, channel: i32) -> Option<bool> {
         "yog-vlsi",
         "script_port_load",
         &Load {
-            label: "начало".into(),
-            mode,
-            channel,
-            redstone,
-            chip_title: "Chip title".into(),
-            redstone_title: "Redstone title".into(),
-            channel_limit: 256,
+            snapshot: PortSnapshot {
+                present: true,
+                label: "начало".into(),
+                mode,
+                channel,
+                redstone,
+                title: if redstone {
+                    "Redstone title"
+                } else {
+                    "Chip title"
+                }
+                .into(),
+                channel_limit: 256,
+            },
         },
     )
 }
@@ -65,7 +77,7 @@ fn bind(operation: i32, text: &str) -> Option<BindingSnapshot> {
     // This address is derived from cables/port/views/script/Port.yui by the real CLI.
     yog_api::call_export(
         "yog-vlsi",
-        "yui/generatedyui56696577732f506f7274/bindings",
+        "yui/generatedyui6361626c65732f706f72742f76696577732f7363726970742f506f7274/bindings",
         &BindingRequest {
             operation,
             text: text.into(),

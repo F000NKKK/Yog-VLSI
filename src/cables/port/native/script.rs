@@ -1,5 +1,4 @@
-//! Opt-in script view bridge; the native client retains the original target.
-use std::ffi::OsStr;
+//! Native packet target and lifecycle adapter for the generated Port view.
 use yog_api::sync::{LazyLock, Mutex};
 use yog_api::{Registry, Schema};
 
@@ -8,53 +7,117 @@ use crate::{cables, res::Strings, vm::PortMode};
 
 yog_api::ui_include!("cables/port/views/script/Port");
 
-static EDIT: LazyLock<Mutex<Option<PortEdit>>> = LazyLock::new(|| Mutex::new(None));
-
-fn enabled() -> bool {
-    std::env::var_os("YOG_VLSI_SCRIPT_PORT").as_deref() == Some(OsStr::new("1"))
+#[derive(Default)]
+struct EditSession {
+    pending: Option<PortEdit>,
+    active: Option<PortEdit>,
+    revision: u64,
 }
 
+impl EditSession {
+    fn request(&mut self, edit: PortEdit) -> bool {
+        self.end();
+        // Open is deferred onto the render thread. A queued open consumes
+        // the latest pending target; do not enqueue a second empty screen.
+        self.pending.replace(edit).is_none()
+    }
+
+    fn begin(&mut self) -> Option<PortEdit> {
+        self.end();
+        self.active = self.pending.take();
+        self.active.clone()
+    }
+
+    fn end(&mut self) {
+        self.revision = self.revision.wrapping_add(1);
+        self.active = None;
+    }
+
+    fn take_valid(
+        &mut self,
+        label: &str,
+        mode: PortMode,
+        channel: &str,
+    ) -> Option<(u64, PortEdit, PortEdit)> {
+        let original = self.active.as_ref()?;
+        let out = original.with_fields(label, mode, channel);
+        if !valid_fields(&out) {
+            return None;
+        }
+        let original = self.active.take()?;
+        Some((self.revision, original, out))
+    }
+
+    fn finish(&mut self, revision: u64, original: PortEdit, sent: bool) -> bool {
+        if self.revision != revision {
+            return false;
+        }
+        if sent {
+            self.end();
+        } else {
+            self.active = Some(original);
+        }
+        sent
+    }
+}
+
+static EDIT: LazyLock<Mutex<EditSession>> = LazyLock::new(|| Mutex::new(EditSession::default()));
+
 #[derive(Schema)]
-struct Load {
+pub struct PortSnapshot {
+    present: bool,
     label: String,
     mode: i32,
     channel: i32,
     redstone: bool,
-    chip_title: String,
-    redstone_title: String,
+    title: String,
     channel_limit: i32,
 }
 
-pub(super) fn setup(registry: &mut Registry) {
-    if enabled() {
-        register(registry);
+impl PortSnapshot {
+    fn from_edit(edit: Option<&PortEdit>) -> Self {
+        Self {
+            present: edit.is_some(),
+            label: edit.map_or_else(String::new, |edit| edit.label.clone()),
+            mode: edit.map_or(0, |edit| match edit.mode {
+                PortMode::Input => 0,
+                PortMode::Output => 1,
+                PortMode::Bidirectional => 2,
+            }),
+            channel: edit.map_or(0, |edit| i32::from(edit.channel)),
+            redstone: edit.is_some_and(|edit| edit.redstone),
+            title: edit.map_or_else(String::new, |edit| {
+                if edit.redstone {
+                    Strings::screen_port_redstone_title()
+                } else {
+                    Strings::screen_port_title()
+                }
+            }),
+            channel_limit: i32::from(cables::BUS_CHANNELS),
+        }
     }
 }
 
-pub(super) fn open_edit(edit: &PortEdit) -> bool {
-    // A previous edit must never survive a failed/new load.
-    *EDIT.lock() = None;
-    if !enabled() {
-        return false;
+pub(super) fn setup(registry: &mut Registry) {
+    register(registry);
+}
+
+pub(super) fn open_edit(edit: PortEdit) {
+    let open_requested = EDIT.lock().request(edit);
+    if open_requested {
+        open();
     }
-    let request = Load {
-        label: edit.label.clone(),
-        mode: match edit.mode {
-            PortMode::Input => 0,
-            PortMode::Output => 1,
-            PortMode::Bidirectional => 2,
-        },
-        channel: i32::from(edit.channel),
-        redstone: edit.redstone,
-        chip_title: Strings::screen_port_title(),
-        redstone_title: Strings::screen_port_redstone_title(),
-        channel_limit: i32::from(cables::BUS_CHANNELS),
-    };
-    if yog_api::call_export("yog-vlsi", "script_port_load", &request) != Some(true) {
-        return false;
-    }
-    *EDIT.lock() = Some(edit.clone());
-    open();
+}
+
+#[yog_api::yog_export]
+pub fn script_port_begin() -> PortSnapshot {
+    let edit = EDIT.lock().begin();
+    PortSnapshot::from_edit(edit.as_ref())
+}
+
+#[yog_api::yog_export]
+pub fn script_port_end() -> bool {
+    EDIT.lock().end();
     true
 }
 
@@ -63,23 +126,17 @@ pub fn script_port_commit(label: String, mode: i32, channel: String) -> bool {
     let Some(mode) = mode_from_wire(mode) else {
         return false;
     };
-    if !enabled() {
-        return false;
-    }
-    let Some(original) = EDIT.lock().clone() else {
+    let Some((revision, original, out)) = EDIT.lock().take_valid(&label, mode, &channel) else {
         return false;
     };
-    let out = original.with_fields(&label, mode, &channel);
-    if !valid_fields(&out) {
-        return false;
-    }
     let bytes = yog_api::yog_data::to_bytes(&out);
-    if !yog_api::event::net::send_to_server(CHANNEL, &bytes) {
-        return false;
+    let sent = yog_api::event::net::send_to_server(CHANNEL, &bytes);
+    let accepted = EDIT.lock().finish(revision, original, sent);
+    if accepted {
+        close();
     }
-    *EDIT.lock() = None;
-    close();
-    true
+    // A replaced screen must never be closed by a stale submission.
+    accepted
 }
 
 #[cfg(test)]
