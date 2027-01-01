@@ -1,10 +1,11 @@
-use super::draw::{Canvas, draw};
+use super::draw::draw;
 use super::layout::layout;
 use super::*;
 use crate::board::Wire;
 use crate::board::{ChipView, SideView};
 use crate::content::Tier;
 use crate::vm::PortMode;
+use yog_api::gfx_draw2d::Canvas2D;
 
 pub(super) fn view() -> BoardView {
     BoardView {
@@ -254,19 +255,21 @@ fn recorder_loads_current_binary_translation_resources() {
     assert_eq!(recorder.shown("yog-vlsi.screen.alu.outputs"), "Выходы");
 }
 
-impl Canvas for Recorder {
-    fn rect(&self, x0: f32, y0: f32, x1: f32, y1: f32, color: u32) {
+impl Canvas2D for Recorder {
+    fn fill(&self, min: Vec2, max: Vec2, color: u32) {
+        let (x0, y0, x1, y1) = (min.x, min.y, max.x, max.y);
         self.0
             .borrow_mut()
             .push(format!("{{\"r\":[{x0},{y0},{x1},{y1},{color}]}}"));
     }
-    fn text(&self, text: &str, x: f32, y: f32, scale: f32, color: u32) {
+    fn text(&self, text: &str, at: Vec2, scale: f32, color: u32) {
+        let (x, y) = (at.x, at.y);
         self.0.borrow_mut().push(format!(
             "{{\"t\":[{:?},{x},{y},{scale},{color}]}}",
             self.shown(text)
         ));
     }
-    fn text_width(&self, text: &str) -> f32 {
+    fn measure(&self, text: &str) -> f32 {
         self.shown(text).chars().count() as f32 * 6.0
     }
 }
@@ -529,8 +532,10 @@ fn camera_grid_and_fit_match_previous_canvas_coordinates() {
                 for bottom in [0.0f32, 30.0, 500.0, 2000.0] {
                     let expected = (width / right).min(height / bottom).clamp(0.4, 1.0);
                     let actual = Camera::ys_Fitted(viewport, Vec2::new(right, bottom));
-                    assert!(actual.ys_Zoom().to_bits() == expected.to_bits()
-                        || actual.ys_Zoom().is_nan() && expected.is_nan());
+                    assert!(
+                        actual.ys_Zoom().to_bits() == expected.to_bits()
+                            || actual.ys_Zoom().is_nan() && expected.is_nan()
+                    );
                     assert_eq!(actual.ys_Pan(), Vec2::ZERO);
                 }
             }

@@ -1,0 +1,37 @@
+using System.Numerics;
+using Yog.Graphics;
+
+// The graph paints through the same scoped SDK canvas as other Yog views.
+public sealed class GraphView {
+    private readonly u32 _pinRim;
+    private readonly u32 _background;
+
+    public GraphView(u32 pinRim, u32 background) {
+        _pinRim = pinRim;
+        _background = background;
+    }
+
+    public readonly void Panel(in ICanvas2D canvas, Vector2 min, Vector2 max, u32 color) {
+        canvas.Fill(new Vector2(min.X + 1.0f32, min.Y),
+            new Vector2(max.X - 1.0f32, max.Y), color);
+        canvas.Fill(new Vector2(min.X, min.Y + 1.0f32),
+            new Vector2(min.X + 1.0f32, max.Y - 1.0f32), color);
+        canvas.Fill(new Vector2(max.X - 1.0f32, min.Y + 1.0f32),
+            new Vector2(max.X, max.Y - 1.0f32), color);
+    }
+
+    public readonly void Pin(in ICanvas2D canvas, Vector2 at, u32 color, bool hollow) {
+        let rim = new Vector2(1.5f32, 2.5f32);
+        let rimRotated = new Vector2(rim.Y, rim.X);
+        let fill = new Vector2(1.0f32, 2.0f32);
+        let fillRotated = new Vector2(fill.Y, fill.X);
+        canvas.Fill(at - rim, at + rim, _pinRim);
+        canvas.Fill(at - rimRotated, at + rimRotated, _pinRim);
+        canvas.Fill(at - fill, at + fill, color);
+        canvas.Fill(at - fillRotated, at + fillRotated, color);
+        if (hollow) {
+            let hole = new Vector2(0.75f32, 0.75f32);
+            canvas.Fill(at - hole, at + hole, _background);
+        }
+    }
+}

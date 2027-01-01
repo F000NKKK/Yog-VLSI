@@ -3,16 +3,16 @@
 
 use std::collections::{HashMap, HashSet};
 
-use yog_api::gfx_draw2d::{Draw2D, TextStyle, clip_text, fits_vertical};
-use yog_api::ui::{Color, Rect, Vec2};
-use yog_script_native::YsGraphWireCurve;
+use yog_api::gfx_draw2d::{Canvas2D, ClippedCanvas};
+use yog_api::ui::{Rect, Vec2};
+use yog_script_native::{YsGraphView, YsGraphWireCurve};
 
 use super::chip_lookup::ChipLookup;
 use super::layout::{NodeAt, PinAt, layout};
 use super::{
-    BG, BORDER, Camera, Drag, EDGE, GRID, GRIP, Graph, HEAD_BUS, HEAD_CHIP, HEAD_IN,
-    HEAD_OUT, HEAD_SLEEPING, LABEL_INSET, NODE, PIN_IN, PIN_OUT, PIN_RIM, SHADOW,
-    TEXT, TEXT_DIM, TEXT_H, WIRE_GLOW, WIRE_NEW, level_color, shade,
+    BG, BORDER, Camera, Drag, EDGE, GRID, GRIP, Graph, HEAD_BUS, HEAD_CHIP, HEAD_IN, HEAD_OUT,
+    HEAD_SLEEPING, LABEL_INSET, NODE, PIN_IN, PIN_OUT, PIN_RIM, SHADOW, TEXT, TEXT_DIM, TEXT_H,
+    WIRE_GLOW, WIRE_NEW, level_color, shade,
 };
 use crate::board::{BoardView, ChipView, Node, Pin, Wire};
 use crate::res::Strings;
@@ -20,112 +20,24 @@ use crate::res::Strings;
 /// A wire's width, and its glow's.
 const WIRE_W: f32 = 1.5;
 const GLOW_W: f32 = 3.0;
-/// A pin's dot: its rim's radius, its fill's, a free pin's hole's.
-const DOT_RIM: f32 = 2.5;
-const DOT_FILL: f32 = 2.0;
-const DOT_HOLE: f32 = 0.75;
 /// Where a bus's pull bar runs across it: its middle third.
 const GRIP_BAR: (f32, f32) = (1.0 / 3.0, 2.0 / 3.0);
 
-/// What the graph is drawn on: the game's 2D drawing, or (in tests) a
-/// recording of it.
-pub(super) trait Canvas {
-    fn rect(&self, x0: f32, y0: f32, x1: f32, y1: f32, color: u32);
-    fn text(&self, text: &str, x: f32, y: f32, scale: f32, color: u32);
-    fn text_width(&self, text: &str) -> f32;
-}
-
-impl Canvas for Draw2D<'_> {
-    fn rect(&self, x0: f32, y0: f32, x1: f32, y1: f32, color: u32) {
-        Draw2D::rect(self, Rect::from_edges(x0, y0, x1, y1), Color(color));
-    }
-    fn text(&self, text: &str, x: f32, y: f32, scale: f32, color: u32) {
-        let style = TextStyle {
-            font: "",
-            scale,
-            color: Color(color),
-            shadow: false,
-        };
-        self.text_scaled(text, Vec2::new(x, y), &style);
-    }
-    fn text_width(&self, text: &str) -> f32 {
-        Draw2D::text_width(self, text, "")
-    }
-}
-
-/// Drawing cut to the graph's box: rects are cut, text that doesn't fit
-/// whole isn't drawn (as yog-ui clips; 2D drawing has no scissor).
-struct Clip<'a> {
-    d2: &'a dyn Canvas,
-    bounds: Rect,
-}
-
-impl Clip<'_> {
-    /// A point local to the graph, on the screen.
-    fn at(&self, x: f32, y: f32) -> (f32, f32) {
-        (self.bounds.x + x, self.bounds.y + y)
-    }
-
-    fn rect(&self, x0: f32, y0: f32, x1: f32, y1: f32, color: u32) {
-        let (x0, y0, x1, y1) = (
-            x0.max(self.bounds.x),
-            y0.max(self.bounds.y),
-            x1.min(self.bounds.right()),
-            y1.min(self.bounds.bottom()),
-        );
-        if x1 > x0 && y1 > y0 {
-            self.d2.rect(x0, y0, x1, y1, color);
-        }
-    }
-
-    /// Text cut to the box: the characters that fit whole across it (a
-    /// line half out keeps what shows); a line not all in it up and down
-    /// isn't drawn.
-    fn text(&self, text: &str, x: f32, y: f32, scale: f32, color: u32) {
-        if !fits_vertical(Some(self.bounds), y, TEXT_H * scale) {
-            return;
-        }
-        let width = |t: &str| self.d2.text_width(t) * scale;
-        if let Some((visible, x)) = clip_text(self.bounds, text, x, width) {
-            self.d2.text(visible, x, y, scale, color);
-        }
-    }
-
-    /// A box with its corners cut (rounded at this size).
-    fn panel(&self, x0: f32, y0: f32, x1: f32, y1: f32, color: u32) {
-        self.rect(x0 + 1.0, y0, x1 - 1.0, y1, color);
-        self.rect(x0, y0 + 1.0, x0 + 1.0, y1 - 1.0, color);
-        self.rect(x1 - 1.0, y0 + 1.0, x1, y1 - 1.0, color);
-    }
-
-    /// A round dot at `(x, y)`; `hollow`, a ring.
-    fn dot(&self, x: f32, y: f32, color: u32, hollow: bool) {
-        let (rim, fill) = ((DOT_RIM - 1.0, DOT_RIM), (DOT_FILL - 1.0, DOT_FILL));
-        self.rect(x - rim.0, y - rim.1, x + rim.0, y + rim.1, PIN_RIM);
-        self.rect(x - rim.1, y - rim.0, x + rim.1, y + rim.0, PIN_RIM);
-        self.rect(x - fill.0, y - fill.1, x + fill.0, y + fill.1, color);
-        self.rect(x - fill.1, y - fill.0, x + fill.1, y + fill.0, color);
-        if hollow {
-            self.rect(x - DOT_HOLE, y - DOT_HOLE, x + DOT_HOLE, y + DOT_HOLE, NODE);
-        }
-    }
-
-    /// A wire from `(x1, y1)` (a source on a right edge) to `(x2, y2)` (a
-    /// sink on a left edge): a smooth curve leaving and entering level —
-    /// drawn as a run of small squares `width` across.
-    fn trace(&self, (x1, y1): (f32, f32), (x2, y2): (f32, f32), color: u32, width: f32) {
-        let curve = YsGraphWireCurve::new(Vec2::new(x1, y1), Vec2::new(x2, y2));
-        curve.ys_VisitStroke(width, |min, max| {
-            self.rect(min.x, min.y, max.x, max.y, color);
-        });
-    }
+/// A wire from source to sink, drawn as a stream of small squares.
+fn trace(canvas: &dyn Canvas2D, from: Vec2, to: Vec2, color: u32, width: f32) {
+    let curve = YsGraphWireCurve::new(from, to);
+    curve.ys_VisitStroke(width, |min, max| canvas.fill(min, max, color));
 }
 
 /// Draws the graph `g` into `rect`.
-pub(super) fn draw(d2: &dyn Canvas, g: &mut Graph, rect: Rect) {
-    d2.rect(rect.x, rect.y, rect.x + rect.w, rect.y + rect.h, BG);
+pub(super) fn draw(d2: &dyn Canvas2D, g: &mut Graph, rect: Rect) {
+    d2.fill(
+        Vec2::new(rect.x, rect.y),
+        Vec2::new(rect.right(), rect.bottom()),
+        BG,
+    );
     let Some(view) = g.view.as_ref() else { return };
-    let width_of = |t: &str| d2.text_width(t);
+    let width_of = |t: &str| d2.measure(t);
     // The automatic layout uses the width at the initial fit. A zoom
     // or viewport resize changes the camera, not node positions.
     let world_width = if g.fitted {
@@ -137,19 +49,23 @@ pub(super) fn draw(d2: &dyn Canvas, g: &mut Graph, rect: Rect) {
     };
     g.layout = layout(view, &g.edits, world_width, g.camera, &width_of);
     // Nothing drawn past the graph's box, however the view is moved.
-    let c = Clip { d2, bounds: rect };
+    let c = ClippedCanvas::new(d2, rect, TEXT_H);
+    let graph_view = YsGraphView::new(PIN_RIM, NODE);
     grid(&c, g.camera);
     // Wires under the nodes (a wire behind a node doesn't cross its names).
     wires(&c, g, view);
     for n in &g.layout.nodes {
-        node(&c, n);
+        node(&c, &graph_view, n);
     }
-    pins(&c, g, view);
+    pins(&c, &graph_view, g, view);
     new_wire(&c, g);
     if view.chips.is_empty() {
         let hint = Strings::screen_alu_empty();
-        let (x, y) = c.at((rect.w - width_of(&hint)) / 2.0, (rect.h - TEXT_H) / 2.0);
-        d2.text(&hint, x, y, 1.0, TEXT_DIM);
+        let at = c.at(Vec2::new(
+            (rect.w - width_of(&hint)) / 2.0,
+            (rect.h - TEXT_H) / 2.0,
+        ));
+        d2.text(&hint, at, 1.0, TEXT_DIM);
     }
 }
 
@@ -167,17 +83,17 @@ fn fit(
 }
 
 /// A grid under it all, moving with the view.
-fn grid(c: &Clip<'_>, cam: Camera) {
+fn grid(c: &ClippedCanvas<'_>, cam: Camera) {
     cam.ys_VisitGrid(
-        Vec2::new(c.bounds.x, c.bounds.y),
-        Vec2::new(c.bounds.right(), c.bounds.bottom()),
-        |at| c.rect(at.x, at.y, at.x + 1.0, at.y + 1.0, GRID),
+        Vec2::new(c.bounds().x, c.bounds().y),
+        Vec2::new(c.bounds().right(), c.bounds().bottom()),
+        |at| c.fill(at, Vec2::new(at.x + 1.0, at.y + 1.0), GRID),
     );
 }
 
 /// Every wire but the one lifted off its pin: a glow under those carrying
 /// a signal.
-fn wires(c: &Clip<'_>, g: &Graph, view: &BoardView) {
+fn wires(c: &ClippedCanvas<'_>, g: &Graph, view: &BoardView) {
     let levels: HashMap<&Pin, u8> = view.levels.iter().map(|(p, l)| (p, *l)).collect();
     let lifted = match &g.drag {
         Drag::FromSource { lifted, .. } => lifted.as_ref(),
@@ -190,29 +106,33 @@ fn wires(c: &Clip<'_>, g: &Graph, view: &BoardView) {
         let (Some(a), Some(b)) = (g.layout.pin(from, true), g.layout.pin(to, false)) else {
             continue;
         };
-        let (a, b) = (c.at(a.x, a.y), c.at(b.x, b.y));
+        let (a, b) = (c.at(Vec2::new(a.x, a.y)), c.at(Vec2::new(b.x, b.y)));
         let level = levels.get(from).copied().unwrap_or(0);
         if level > 0 {
-            c.trace(a, b, WIRE_GLOW, GLOW_W);
+            trace(c, a, b, WIRE_GLOW, GLOW_W);
         }
-        c.trace(a, b, level_color(level), WIRE_W);
+        trace(c, a, b, level_color(level), WIRE_W);
     }
 }
 
 /// A node: its shadow, frame, title bar and labels; a bus's pull bar.
-fn node(c: &Clip<'_>, n: &NodeAt) {
-    let (x, y) = c.at(n.x, n.y);
+fn node(c: &ClippedCanvas<'_>, view: &YsGraphView, n: &NodeAt) {
+    let at = c.at(Vec2::new(n.x, n.y));
+    let (x, y) = (at.x, at.y);
     let s = n.scale;
     let shadow = 2.0 * s;
-    c.panel(
-        x + shadow,
-        y + shadow,
-        x + n.w + shadow,
-        y + n.h + shadow,
+    view.ys_Panel(
+        c,
+        Vec2::new(x + shadow, y + shadow),
+        Vec2::new(x + n.w + shadow, y + n.h + shadow),
         SHADOW,
     );
-    c.panel(x, y, x + n.w, y + n.h, BORDER);
-    c.rect(x + 1.0, y + 1.0, x + n.w - 1.0, y + n.h - 1.0, NODE);
+    view.ys_Panel(c, at, Vec2::new(x + n.w, y + n.h), BORDER);
+    c.fill(
+        Vec2::new(x + 1.0, y + 1.0),
+        Vec2::new(x + n.w - 1.0, y + n.h - 1.0),
+        NODE,
+    );
     let head = match n.node {
         Node::In => HEAD_IN,
         Node::Out => HEAD_OUT,
@@ -220,34 +140,39 @@ fn node(c: &Clip<'_>, n: &NodeAt) {
         Node::Chip(_) if n.awake => HEAD_CHIP,
         Node::Chip(_) => HEAD_SLEEPING,
     };
-    c.rect(x + 1.0, y + 1.0, x + n.w - 1.0, y + n.head - s, head);
-    c.rect(
-        x + 1.0,
-        y + n.head - s,
-        x + n.w - 1.0,
-        y + n.head,
+    c.fill(
+        Vec2::new(x + 1.0, y + 1.0),
+        Vec2::new(x + n.w - 1.0, y + n.head - s),
+        head,
+    );
+    c.fill(
+        Vec2::new(x + 1.0, y + n.head - s),
+        Vec2::new(x + n.w - 1.0, y + n.head),
         shade(head),
     );
     let color = if n.awake { TEXT } else { TEXT_DIM };
-    c.text(&n.title, x + LABEL_INSET * s, y + 2.0 * s, s, color);
+    c.text(
+        &n.title,
+        Vec2::new(x + LABEL_INSET * s, y + 2.0 * s),
+        s,
+        color,
+    );
     for (text, tx, ty, color) in &n.labels {
-        let (lx, ly) = c.at(*tx, *ty);
-        c.text(text, lx, ly, s, *color);
+        let at = c.at(Vec2::new(*tx, *ty));
+        c.text(text, at, s, *color);
     }
     if matches!(n.node, Node::Bus(_)) {
         let gy = y + n.h - GRIP * s;
-        c.rect(
-            x + n.w * GRIP_BAR.0,
-            gy + s,
-            x + n.w * GRIP_BAR.1,
-            gy + 2.0 * s,
+        c.fill(
+            Vec2::new(x + n.w * GRIP_BAR.0, gy + s),
+            Vec2::new(x + n.w * GRIP_BAR.1, gy + 2.0 * s),
             HEAD_BUS,
         );
     }
 }
 
 /// Every pin: hollow while nothing is wired to it.
-fn pins(c: &Clip<'_>, g: &Graph, view: &BoardView) {
+fn pins(c: &ClippedCanvas<'_>, graph_view: &YsGraphView, g: &Graph, view: &BoardView) {
     let wired: HashSet<(&Pin, bool)> = view
         .wires
         .iter()
@@ -256,39 +181,54 @@ fn pins(c: &Clip<'_>, g: &Graph, view: &BoardView) {
     let chips = ChipLookup::for_pin_colors(view, &g.layout.pins);
     // Select the lookup once per paint rather than branching at every dot.
     if chips.indexed() {
-        paint_pins(c, &g.layout.pins, &wired, |slot| chips.get(slot));
+        paint_pins(c, graph_view, &g.layout.pins, &wired, |slot| {
+            chips.get(slot)
+        });
     } else {
-        paint_pins(c, &g.layout.pins, &wired, |slot| {
+        paint_pins(c, graph_view, &g.layout.pins, &wired, |slot| {
             ChipLookup::scan(&view.chips, slot)
         });
     }
 }
 
 fn paint_pins<'a>(
-    c: &Clip<'_>,
+    c: &ClippedCanvas<'_>,
+    view: &YsGraphView,
     pins: &[PinAt],
     wired: &HashSet<(&Pin, bool)>,
     chip: impl Fn(u8) -> Option<&'a ChipView>,
 ) {
     for p in pins {
-        let (x, y) = c.at(p.x, p.y);
+        let at = c.at(Vec2::new(p.x, p.y));
         let hollow = p.usable && !wired.contains(&(&p.pin, p.source));
-        c.dot(x, y, pin_color(p, &chip), hollow);
+        view.ys_Pin(c, at, pin_color(p, &chip), hollow);
     }
 }
 
 /// The wire being drawn, from its pin to the pointer.
-fn new_wire(c: &Clip<'_>, g: &Graph) {
+fn new_wire(c: &ClippedCanvas<'_>, g: &Graph) {
     let (px, py) = g.pointer;
     match &g.drag {
         Drag::FromSource { from, .. } => {
             if let Some(a) = g.layout.pin(from, true) {
-                c.trace(c.at(a.x, a.y), c.at(px, py), WIRE_NEW, WIRE_W);
+                trace(
+                    c,
+                    c.at(Vec2::new(a.x, a.y)),
+                    c.at(Vec2::new(px, py)),
+                    WIRE_NEW,
+                    WIRE_W,
+                );
             }
         }
         Drag::FromSink { to } => {
             if let Some(b) = g.layout.pin(to, false) {
-                c.trace(c.at(px, py), c.at(b.x, b.y), WIRE_NEW, WIRE_W);
+                trace(
+                    c,
+                    c.at(Vec2::new(px, py)),
+                    c.at(Vec2::new(b.x, b.y)),
+                    WIRE_NEW,
+                    WIRE_W,
+                );
             }
         }
         _ => {}
@@ -327,3 +267,7 @@ mod text_clip_tests;
 #[cfg(test)]
 #[path = "../../alu/tests/pin_color_tests.rs"]
 mod pin_color_tests;
+
+#[cfg(test)]
+#[path = "../../alu/tests/graph_view_tests.rs"]
+mod graph_view_tests;

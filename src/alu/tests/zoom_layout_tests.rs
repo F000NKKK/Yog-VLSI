@@ -6,10 +6,10 @@ use yog_api::ui::Pointer;
 
 struct TestCanvas;
 
-impl Canvas for TestCanvas {
-    fn rect(&self, _: f32, _: f32, _: f32, _: f32, _: u32) {}
-    fn text(&self, _: &str, _: f32, _: f32, _: f32, _: u32) {}
-    fn text_width(&self, text: &str) -> f32 {
+impl Canvas2D for TestCanvas {
+    fn fill(&self, _: Vec2, _: Vec2, _: u32) {}
+    fn text(&self, _: &str, _: Vec2, _: f32, _: u32) {}
+    fn measure(&self, text: &str) -> f32 {
         text.chars().count() as f32 * 6.0
     }
 }
@@ -200,7 +200,7 @@ fn initial_fit_and_world_layout_share_one_width() {
         &graph.edits,
         rect.w,
         Camera::ys_Default(),
-        &|t| TestCanvas.text_width(t),
+        &|t| TestCanvas.measure(t),
     );
     for n in &expected.nodes {
         let actual = graph
