@@ -40,7 +40,7 @@ fn contacts(board: &BoardView) -> Vec<PinAt> {
         board,
         &Default::default(),
         640.0,
-        Camera::default(),
+        Camera::ys_Default(),
         &|text| text.len() as f32 * 6.0,
     )
     .pins
@@ -97,7 +97,7 @@ fn full_slot_range_displays_256_instead_of_overflowing() {
             &board,
             &Default::default(),
             640.0,
-            Camera::default(),
+            Camera::ys_Default(),
             &|text| text.len() as f32 * 2.0,
         );
         let node = layout

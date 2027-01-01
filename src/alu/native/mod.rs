@@ -18,7 +18,6 @@
 
 yog_api::ui_include!("alu/views/script/Alu");
 
-mod camera;
 mod chip_lookup;
 mod column_groups;
 mod column_order;
@@ -42,14 +41,23 @@ use yog_api::sync::{Arc, LazyLock, Mutex, Once};
 use yog_api::ui::{Pointer, Rect, Surface};
 use yog_api::{GfxContext, Registry, Schema};
 use yog_script_native::{
-    YsBoardScreenSession, YsGraphBusLayout, YsGraphColumnLayout, YsGraphRowLayout,
+    YsBoardScreenSession, YsGraphBusLayout, YsGraphCamera as Camera, YsGraphColumnLayout,
+    YsGraphPoint, YsGraphRowLayout,
 };
 
 use crate::board::{self, BoardFrame, BoardView, Node, Pin, Request};
 use crate::res::{Colors, Strings};
 use crate::vm::MAX_POWER;
-use camera::Camera;
 use layout::Layout;
+
+// Coordinate conversions at the remaining native Canvas tuple boundary.
+fn graph_point((x, y): (f32, f32)) -> YsGraphPoint {
+    YsGraphPoint::new(x, y)
+}
+
+fn graph_coordinates(point: YsGraphPoint) -> (f32, f32) {
+    (point.ys_X(), point.ys_Y())
+}
 
 // The native graph owns the world target and accepts server frames only for
 // the current opening. The authored VM receives one small typed presentation.
@@ -222,7 +230,7 @@ impl Graph {
             drag: Drag::None,
             pointer: (0.0, 0.0),
             edits: Edits::default(),
-            camera: Camera::default(),
+            camera: Camera::ys_Default(),
             fitted: false,
             session: YsBoardScreenSession::new(),
         }
@@ -327,7 +335,7 @@ impl Surface for GraphSurface {
     fn scroll(&self, dy: f32, _size: (f32, f32)) -> bool {
         let mut g = GRAPH.lock();
         let factor = if dy > 0.0 { ZOOM_STEP } else { 1.0 / ZOOM_STEP };
-        g.camera = g.camera.zoomed(factor, g.pointer);
+        g.camera = g.camera.ys_Zoomed(factor, graph_point(g.pointer));
         true
     }
 

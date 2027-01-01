@@ -194,27 +194,24 @@ fn fit(
     rect: Rect,
     width_of: &dyn Fn(&str) -> f32,
 ) -> Camera {
-    let whole = layout(view, edits, rect.w, Camera::default(), width_of);
+    let whole = layout(view, edits, rect.w, Camera::ys_Default(), width_of);
     let right = whole.nodes.iter().map(|n| n.x + n.w).fold(rect.w, f32::max) + 2.0 * EDGE;
     let bottom = whole.nodes.iter().map(|n| n.y + n.h).fold(rect.h, f32::max) + 2.0 * EDGE;
     let zoom = (rect.w / right)
         .min(rect.h / bottom)
-        .clamp(Camera::MIN, 1.0);
-    Camera {
-        zoom,
-        pan: (0.0, 0.0),
-    }
+        .clamp(Camera::k_MinimumZoom, 1.0);
+    Camera::new(zoom, 0.0, 0.0)
 }
 
 /// A grid under it all, moving with the view.
 fn grid(c: &Clip<'_>, cam: Camera) {
-    let step = GRID_STEP * cam.zoom;
+    let step = GRID_STEP * cam.ys_Zoom();
     if step < MIN_GRID_PX {
         return;
     }
-    let mut x = c.x0 + cam.pan.0.rem_euclid(step);
+    let mut x = c.x0 + cam.ys_PanX().rem_euclid(step);
     while x < c.x1 {
-        let mut y = c.y0 + cam.pan.1.rem_euclid(step);
+        let mut y = c.y0 + cam.ys_PanY().rem_euclid(step);
         while y < c.y1 {
             c.rect(x, y, x + 1.0, y + 1.0, GRID);
             y += step;

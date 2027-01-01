@@ -48,9 +48,13 @@ pub(super) fn view() -> BoardView {
 
 #[test]
 fn pins_sit_on_their_edges() {
-    let l = layout(&view(), &Edits::default(), 360.0, Camera::default(), &|t| {
-        t.len() as f32 * 6.0
-    });
+    let l = layout(
+        &view(),
+        &Edits::default(),
+        360.0,
+        Camera::ys_Default(),
+        &|t| t.len() as f32 * 6.0,
+    );
     let chip = l.nodes.iter().find(|n| n.node == Node::Chip(0)).unwrap();
     let a = l.pin(&Pin::new(Node::Chip(0), "A"), false).unwrap();
     let s = l.pin(&Pin::new(Node::Chip(0), "S"), true).unwrap();
@@ -90,21 +94,20 @@ fn slots_fit_the_screen() {
 
 #[test]
 fn the_wheel_zooms_about_the_pointer_and_chips_follow_the_view() {
-    let cam = Camera::default().zoomed(2.0, (100.0, 50.0));
+    let cam = Camera::ys_Default().ys_Zoomed(2.0, graph_point((100.0, 50.0)));
     assert_eq!(
-        cam.to_local(cam.to_world((100.0, 50.0))),
+        graph_coordinates(cam.ys_ToLocal(cam.ys_ToWorld(graph_point((100.0, 50.0))))),
         (100.0, 50.0),
         "the point under the pointer stays"
     );
-    assert_eq!(cam.zoom, 2.0);
+    assert_eq!(cam.ys_Zoom(), 2.0);
     assert_eq!(
-        Camera::default().zoomed(100.0, (0.0, 0.0)).zoom,
-        Camera::MAX
+        Camera::ys_Default()
+            .ys_Zoomed(100.0, graph_point((0.0, 0.0)))
+            .ys_Zoom(),
+        Camera::k_MaximumZoom
     );
-    let moved = Camera {
-        zoom: 1.0,
-        pan: (-500.0, 0.0),
-    };
+    let moved = Camera::new(1.0, -500.0, 0.0);
     let l = layout(&view(), &Edits::default(), 360.0, moved, &|t| {
         t.len() as f32 * 6.0
     });
@@ -115,9 +118,13 @@ fn the_wheel_zooms_about_the_pointer_and_chips_follow_the_view() {
     // A panel is as wide as its longest name.
     let mut named = view();
     named.sides[0].name = Some("A very long port name, longer than the title".into());
-    let l = layout(&named, &Edits::default(), 360.0, Camera::default(), &|t| {
-        t.len() as f32 * 6.0
-    });
+    let l = layout(
+        &named,
+        &Edits::default(),
+        360.0,
+        Camera::ys_Default(),
+        &|t| t.len() as f32 * 6.0,
+    );
     let inp = l.nodes.iter().find(|n| n.node == Node::In).unwrap();
     assert_eq!(
         inp.w,
@@ -127,9 +134,13 @@ fn the_wheel_zooms_about_the_pointer_and_chips_follow_the_view() {
 
 #[test]
 fn a_bus_shows_its_rows_each_a_pin_to_drive_and_one_to_read() {
-    let l = layout(&view(), &Edits::default(), 360.0, Camera::default(), &|t| {
-        t.len() as f32 * 6.0
-    });
+    let l = layout(
+        &view(),
+        &Edits::default(),
+        360.0,
+        Camera::ys_Default(),
+        &|t| t.len() as f32 * 6.0,
+    );
     let bus = l.nodes.iter().find(|n| n.node == Node::Bus(2)).unwrap();
     assert_eq!(bus.labels.len(), 3);
     let drive = l.pin(&Pin::new(Node::Bus(2), "3"), false).unwrap();
@@ -143,7 +154,7 @@ fn a_bus_shows_its_rows_each_a_pin_to_drive_and_one_to_read() {
             rows: HashMap::from([(2, 10)]),
         },
         360.0,
-        Camera::default(),
+        Camera::ys_Default(),
         &|t| t.len() as f32 * 6.0,
     );
     assert!(l.pin(&Pin::new(Node::Bus(2), "10"), true).is_some());
@@ -156,10 +167,7 @@ fn zooming_leaves_every_node_where_it_is_in_the_world() {
             &view(),
             &Edits::default(),
             360.0,
-            Camera {
-                zoom,
-                pan: (0.0, 0.0),
-            },
+            Camera::new(zoom, 0.0, 0.0),
             &|t| t.len() as f32 * 6.0,
         );
         l.nodes
@@ -173,9 +181,13 @@ fn zooming_leaves_every_node_where_it_is_in_the_world() {
 
 #[test]
 fn hits_the_nearest_pin() {
-    let l = layout(&view(), &Edits::default(), 360.0, Camera::default(), &|t| {
-        t.len() as f32 * 6.0
-    });
+    let l = layout(
+        &view(),
+        &Edits::default(),
+        360.0,
+        Camera::ys_Default(),
+        &|t| t.len() as f32 * 6.0,
+    );
     let s = l.pin(&Pin::new(Node::Chip(0), "S"), true).unwrap().clone();
     assert_eq!(l.hit(s.x + 3.0, s.y - 2.0).map(|p| &p.pin), Some(&s.pin));
     assert!(l.hit(180.0, 139.0).is_none());

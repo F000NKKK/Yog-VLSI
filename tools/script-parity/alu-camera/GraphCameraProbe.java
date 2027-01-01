@@ -34,14 +34,14 @@ public final class GraphCameraProbe {
             same(world.X(), worldX);
             same(world.Y(), worldY);
             var panned = camera.Panned(from, at);
-            same(panned.Zoom(), zoom);
-            same(panned.PanX(), panX + x - fromX);
-            same(panned.PanY(), panY + y - fromY);
+            same(panned.Zoom, zoom);
+            same(panned.PanX, panX + x - fromX);
+            same(panned.PanY, panY + y - fromY);
             float bounded = Math.min(3.0f, Math.max(0.4f, zoom * factor));
             var zoomed = camera.Zoomed(factor, at);
-            same(zoomed.Zoom(), bounded);
-            same(zoomed.PanX(), x - worldX * bounded);
-            same(zoomed.PanY(), y - worldY * bounded);
+            same(zoomed.Zoom, bounded);
+            same(zoomed.PanX, x - worldX * bounded);
+            same(zoomed.PanY, y - worldY * bounded);
         }
         System.out.println("ALU CAMERA JVM PASS: 65536 binary32 cases");
     }

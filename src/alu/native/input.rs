@@ -4,7 +4,7 @@
 use yog_api::ui::Pointer;
 
 use super::layout::PinAt;
-use super::{Camera, Drag, GRIP, Graph, OFF_GRAPH};
+use super::{Camera, Drag, GRIP, Graph, OFF_GRAPH, graph_coordinates, graph_point};
 use crate::board::{self, AluId, BoardView, Node, Request, Wire};
 use yog_script_native::YsGraphBusLayout;
 
@@ -103,7 +103,7 @@ fn pressed(g: &Graph, view: &BoardView, x: f32, y: f32) -> Drag {
         return Drag::Rows {
             side,
             start_rows,
-            grabbed_world_y: g.camera.to_world((x, y)).1,
+            grabbed_world_y: g.camera.ys_ToWorld(graph_point((x, y))).ys_Y(),
             prior_rows: g.edits.rows.get(&side).copied(),
         };
     }
@@ -129,7 +129,7 @@ fn pressed(g: &Graph, view: &BoardView, x: f32, y: f32) -> Drag {
             // Empty space: the view moves.
             None => Drag::Pan {
                 from: (x, y),
-                pan: g.camera.pan,
+                pan: (g.camera.ys_PanX(), g.camera.ys_PanY()),
             },
         },
     }
@@ -139,11 +139,12 @@ fn pressed(g: &Graph, view: &BoardView, x: f32, y: f32) -> Drag {
 fn dragged(g: &mut Graph, x: f32, y: f32) {
     match g.drag {
         Drag::Node { node, dx, dy } => {
-            let world = g.camera.to_world((x - dx, y - dy));
+            let world = graph_coordinates(g.camera.ys_ToWorld(graph_point((x - dx, y - dy))));
             g.edits.moved.insert(node, world);
         }
         Drag::Pan { from, pan } => {
-            g.camera = Camera { pan, ..g.camera }.panned(from, (x, y));
+            g.camera = Camera::new(g.camera.ys_Zoom(), pan.0, pan.1)
+                .ys_Panned(graph_point(from), graph_point((x, y)));
         }
         Drag::Rows {
             side,
@@ -160,7 +161,10 @@ fn dragged(g: &mut Graph, x: f32, y: f32) {
                 return;
             };
             let geometry = YsGraphBusLayout::new(i32::from(start_rows), i32::from(bus.channels));
-            let rows = geometry.ys_Resize(grabbed_world_y, g.camera.to_world((x, y)).1) as u16;
+            let rows = geometry.ys_Resize(
+                grabbed_world_y,
+                g.camera.ys_ToWorld(graph_point((x, y))).ys_Y(),
+            ) as u16;
             if rows == start_rows {
                 // Returning to the grabbed row cancels this gesture's preview,
                 // but an unacknowledged earlier request still belongs to it.

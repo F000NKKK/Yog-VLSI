@@ -1,7 +1,7 @@
 use super::*;
 use crate::board::Wire;
 use crate::ui::alu::tests::view;
-use crate::ui::alu::{ZOOM_STEP, input};
+use crate::ui::alu::{ZOOM_STEP, graph_coordinates, graph_point, input};
 use yog_api::ui::Pointer;
 
 struct TestCanvas;
@@ -47,13 +47,24 @@ impl WorldLayout {
                 .layout
                 .nodes
                 .iter()
-                .map(|n| (n.node, graph.camera.to_world((n.x, n.y))))
+                .map(|n| {
+                    (
+                        n.node,
+                        graph_coordinates(graph.camera.ys_ToWorld(graph_point((n.x, n.y)))),
+                    )
+                })
                 .collect(),
             pins: graph
                 .layout
                 .pins
                 .iter()
-                .map(|p| (p.pin.clone(), p.source, graph.camera.to_world((p.x, p.y))))
+                .map(|p| {
+                    (
+                        p.pin.clone(),
+                        p.source,
+                        graph_coordinates(graph.camera.ys_ToWorld(graph_point((p.x, p.y)))),
+                    )
+                })
                 .collect(),
         }
     }
@@ -63,20 +74,26 @@ impl WorldLayout {
         assert_eq!(self.pins.len(), graph.layout.pins.len());
         for (node, world) in &self.nodes {
             let at = graph.layout.nodes.iter().find(|n| &n.node == node).unwrap();
-            same_point(graph.camera.to_world((at.x, at.y)), *world);
+            same_point(
+                graph_coordinates(graph.camera.ys_ToWorld(graph_point((at.x, at.y)))),
+                *world,
+            );
         }
         for (pin, source, world) in &self.pins {
             let at = graph.layout.pin(pin, *source).unwrap();
-            same_point(graph.camera.to_world((at.x, at.y)), *world);
+            same_point(
+                graph_coordinates(graph.camera.ys_ToWorld(graph_point((at.x, at.y)))),
+                *world,
+            );
         }
     }
 }
 
 fn zoom(graph: &mut Graph, rect: Rect, factor: f32, anchor: (f32, f32)) {
-    let world = graph.camera.to_world(anchor);
-    graph.camera = graph.camera.zoomed(factor, anchor);
+    let world = graph.camera.ys_ToWorld(graph_point(anchor));
+    graph.camera = graph.camera.ys_Zoomed(factor, graph_point(anchor));
     render(graph, rect);
-    same_point(graph.camera.to_local(world), anchor);
+    same_point(graph_coordinates(graph.camera.ys_ToLocal(world)), anchor);
 }
 
 #[test]
@@ -138,7 +155,7 @@ fn edge_nodes_stay_put_through_repeated_pointer_zoom_and_pan() {
     }
 
     // Actual pointer pan from empty space, then hit a projected source.
-    let before = graph.camera.pan;
+    let before = (graph.camera.ys_PanX(), graph.camera.ys_PanY());
     assert!(input::pointer(
         &mut graph,
         Pointer::Down { x: 350.0, y: 200.0 },
@@ -155,7 +172,10 @@ fn edge_nodes_stay_put_through_repeated_pointer_zoom_and_pan() {
         Pointer::Up { x: 390.0, y: 170.0 },
         (rect.w, rect.h)
     ));
-    same_point(graph.camera.pan, (before.0 + 40.0, before.1 - 30.0));
+    same_point(
+        (graph.camera.ys_PanX(), graph.camera.ys_PanY()),
+        (before.0 + 40.0, before.1 - 30.0),
+    );
     render(&mut graph, rect);
     initial.assert_unchanged(&graph);
 
@@ -179,7 +199,7 @@ fn initial_fit_and_world_layout_share_one_width() {
         graph.view.as_ref().unwrap(),
         &graph.edits,
         rect.w,
-        Camera::default(),
+        Camera::ys_Default(),
         &|t| TestCanvas.text_width(t),
     );
     for n in &expected.nodes {
@@ -189,6 +209,9 @@ fn initial_fit_and_world_layout_share_one_width() {
             .iter()
             .find(|a| a.node == n.node)
             .unwrap();
-        same_point(graph.camera.to_world((actual.x, actual.y)), (n.x, n.y));
+        same_point(
+            graph_coordinates(graph.camera.ys_ToWorld(graph_point((actual.x, actual.y)))),
+            (n.x, n.y),
+        );
     }
 }

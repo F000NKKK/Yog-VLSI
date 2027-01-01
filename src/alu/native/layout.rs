@@ -12,7 +12,8 @@ use super::flow::{flow_depths, flow_layout};
 use super::placement_lookup::PlacementLookup;
 use super::{
     BUS_W, CHIP_LABEL_INSET, CHIP_W, Camera, EDGE, Edits, GAP, HEAD, LABEL_INSET, PANEL_PAD,
-    PIN_NAME_CUT, REACH, ROW, SIDE_GAP, SIDE_MIN_W, TEXT, TEXT_DIM, TITLE_CUT,
+    PIN_NAME_CUT, REACH, ROW, SIDE_GAP, SIDE_MIN_W, TEXT, TEXT_DIM, TITLE_CUT, graph_coordinates,
+    graph_point,
 };
 use crate::board::{BoardView, ChipView, Node, Pin, SideView};
 use crate::res::Strings;
@@ -240,18 +241,18 @@ impl Layouter<'_> {
 
     /// A label at world `(x, y)`.
     fn label(&self, text: String, (x, y): (f32, f32), color: u32) -> Label {
-        let (tx, ty) = self.cam.to_local((x, y));
+        let (tx, ty) = graph_coordinates(self.cam.ys_ToLocal(graph_point((x, y))));
         (text, tx, ty, color)
     }
 
     /// A pin at world `at`.
     fn pin(&mut self, pin: Pin, at: (f32, f32), source: bool, usable: bool) {
-        let (x, y) = self.cam.to_local(at);
+        let (x, y) = graph_coordinates(self.cam.ys_ToLocal(graph_point(at)));
         self.out.pins.push(PinAt {
             pin,
             x,
             y,
-            reach_y: ROW * self.cam.zoom / 2.0,
+            reach_y: ROW * self.cam.ys_Zoom() / 2.0,
             source,
             usable,
         });
@@ -259,8 +260,8 @@ impl Layouter<'_> {
 
     /// Node `n`, laid out in the world, as the camera shows it.
     fn place(&mut self, mut n: NodeAt) {
-        let z = self.cam.zoom;
-        (n.x, n.y) = self.cam.to_local((n.x, n.y));
+        let z = self.cam.ys_Zoom();
+        (n.x, n.y) = graph_coordinates(self.cam.ys_ToLocal(graph_point((n.x, n.y))));
         (n.w, n.h, n.head, n.scale) = (n.w * z, n.h * z, n.head * z, z);
         self.out.nodes.push(n);
     }

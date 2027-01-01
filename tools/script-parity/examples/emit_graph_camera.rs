@@ -8,10 +8,6 @@ fn main() {
             include_str!("../../../src/alu/models/GraphPoint.ys"),
         ),
         (
-            "GraphCameraState.ys",
-            include_str!("../../../src/alu/models/GraphCameraState.ys"),
-        ),
-        (
             "GraphCamera.ys",
             include_str!("../../../src/alu/models/GraphCamera.ys"),
         ),

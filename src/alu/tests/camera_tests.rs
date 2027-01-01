@@ -1,4 +1,4 @@
-use super::Camera;
+use super::{Camera, graph_coordinates, graph_point};
 
 fn same_float(actual: f32, expected: f32) {
     if expected.is_nan() {
@@ -15,29 +15,27 @@ fn same_point(actual: (f32, f32), expected: (f32, f32)) {
 
 fn reference_local(camera: Camera, (x, y): (f32, f32)) -> (f32, f32) {
     (
-        camera.pan.0 + x * camera.zoom,
-        camera.pan.1 + y * camera.zoom,
+        camera.ys_PanX() + x * camera.ys_Zoom(),
+        camera.ys_PanY() + y * camera.ys_Zoom(),
     )
 }
 
 fn reference_world(camera: Camera, (x, y): (f32, f32)) -> (f32, f32) {
     (
-        (x - camera.pan.0) / camera.zoom,
-        (y - camera.pan.1) / camera.zoom,
+        (x - camera.ys_PanX()) / camera.ys_Zoom(),
+        (y - camera.ys_PanY()) / camera.ys_Zoom(),
     )
 }
 
 fn reference_zoom(camera: Camera, factor: f32, at: (f32, f32)) -> Camera {
-    let zoom = (camera.zoom * factor).clamp(0.4, 3.0);
+    let zoom = (camera.ys_Zoom() * factor).clamp(0.4, 3.0);
     let world = reference_world(camera, at);
-    Camera {
-        zoom,
-        pan: (at.0 - world.0 * zoom, at.1 - world.1 * zoom),
-    }
+    Camera::new(zoom, at.0 - world.0 * zoom, at.1 - world.1 * zoom)
 }
 
 #[test]
 fn generated_camera_preserves_binary32_operations_and_limits() {
+    assert_eq!(std::mem::size_of::<Camera>(), 12);
     let mut random = 0x243f_6a88_u32;
     let mut next = || {
         random ^= random << 13;
@@ -46,24 +44,33 @@ fn generated_camera_preserves_binary32_operations_and_limits() {
         f32::from_bits(random)
     };
     for _ in 0..65_536 {
-        let camera = Camera {
-            zoom: next(),
-            pan: (next(), next()),
-        };
+        let camera = Camera::new(next(), next(), next());
         let at = (next(), next());
         let from = (next(), next());
         let factor = next();
-        same_point(camera.to_local(at), reference_local(camera, at));
-        same_point(camera.to_world(at), reference_world(camera, at));
-        let zoomed = camera.zoomed(factor, at);
-        let expected = reference_zoom(camera, factor, at);
-        same_float(zoomed.zoom, expected.zoom);
-        same_point(zoomed.pan, expected.pan);
-        let panned = camera.panned(from, at);
-        same_float(panned.zoom, camera.zoom);
         same_point(
-            panned.pan,
-            (camera.pan.0 + at.0 - from.0, camera.pan.1 + at.1 - from.1),
+            graph_coordinates(camera.ys_ToLocal(graph_point(at))),
+            reference_local(camera, at),
+        );
+        same_point(
+            graph_coordinates(camera.ys_ToWorld(graph_point(at))),
+            reference_world(camera, at),
+        );
+        let zoomed = camera.ys_Zoomed(factor, graph_point(at));
+        let expected = reference_zoom(camera, factor, at);
+        same_float(zoomed.ys_Zoom(), expected.ys_Zoom());
+        same_point(
+            (zoomed.ys_PanX(), zoomed.ys_PanY()),
+            (expected.ys_PanX(), expected.ys_PanY()),
+        );
+        let panned = camera.ys_Panned(graph_point(from), graph_point(at));
+        same_float(panned.ys_Zoom(), camera.ys_Zoom());
+        same_point(
+            (panned.ys_PanX(), panned.ys_PanY()),
+            (
+                camera.ys_PanX() + at.0 - from.0,
+                camera.ys_PanY() + at.1 - from.1,
+            ),
         );
     }
     for factor in [
@@ -76,11 +83,14 @@ fn generated_camera_preserves_binary32_operations_and_limits() {
         f32::INFINITY,
         f32::NAN,
     ] {
-        let camera = Camera::default();
+        let camera = Camera::ys_Default();
         let at = (-0.0, 256.0);
-        let actual = camera.zoomed(factor, at);
+        let actual = camera.ys_Zoomed(factor, graph_point(at));
         let expected = reference_zoom(camera, factor, at);
-        same_float(actual.zoom, expected.zoom);
-        same_point(actual.pan, expected.pan);
+        same_float(actual.ys_Zoom(), expected.ys_Zoom());
+        same_point(
+            (actual.ys_PanX(), actual.ys_PanY()),
+            (expected.ys_PanX(), expected.ys_PanY()),
+        );
     }
 }

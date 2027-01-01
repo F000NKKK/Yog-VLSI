@@ -70,10 +70,7 @@ fn hit_matches_real_graph_before_and_after_zoom() {
     let view = crate::ui::alu::tests::view();
     let edits = Edits::default();
     for zoom in [0.4, 1.0, 1.75, 3.0] {
-        let camera = Camera {
-            zoom,
-            pan: (17.0, -9.0),
-        };
+        let camera = Camera::new(zoom, 17.0, -9.0);
         let layout = layout(&view, &edits, 460.0, camera, &|s| s.len() as f32 * 6.0);
         for pin in &layout.pins {
             for dx in [-12.1, -12.0, -6.0, 0.0, 6.0, 12.0, 12.1] {

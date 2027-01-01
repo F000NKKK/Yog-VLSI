@@ -160,9 +160,13 @@ fn pin_color_workload_indexes_only_usable_chip_contacts() {
     let small = board(1, 0);
     let large = board(64, 0);
     let contacts = |view: &BoardView| {
-        layout(view, &Edits::default(), 640.0, Camera::default(), &|text| {
-            text.len() as f32 * 4.0
-        })
+        layout(
+            view,
+            &Edits::default(),
+            640.0,
+            Camera::ys_Default(),
+            &|text| text.len() as f32 * 4.0,
+        )
         .pins
     };
     assert!(

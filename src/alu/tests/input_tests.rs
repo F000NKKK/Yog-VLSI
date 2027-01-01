@@ -22,13 +22,19 @@ fn borrowed_pointer_keeps_pan_layout_and_bus_intent() {
         Pointer::Drag { x: 12.0, y: 4.0 },
         (360.0, 220.0)
     ));
-    assert_eq!(graph.camera.pan, (8.0, -4.0));
+    assert_eq!(
+        (graph.camera.ys_PanX(), graph.camera.ys_PanY()),
+        (8.0, -4.0)
+    );
     assert!(!pointer(
         &mut graph,
         Pointer::Move { x: 20.0, y: 16.0 },
         (360.0, 220.0)
     ));
-    assert_eq!(graph.camera.pan, (16.0, 8.0));
+    assert_eq!(
+        (graph.camera.ys_PanX(), graph.camera.ys_PanY()),
+        (16.0, 8.0)
+    );
     assert!(pointer(
         &mut graph,
         Pointer::Up { x: 20.0, y: 16.0 },
@@ -254,7 +260,7 @@ fn dragging_existing_wire_moves_once_and_wrong_direction_cancels() {
 #[test]
 fn a_grabbed_bus_keeps_rows_under_the_pointer_and_resolves_the_release() {
     let mut graph = Graph::new(Some(view()));
-    graph.camera = Camera::default().zoomed(Camera::MIN, (0.0, 0.0));
+    graph.camera = Camera::ys_Default().ys_Zoomed(Camera::k_MinimumZoom, graph_point((0.0, 0.0)));
     graph.layout = super::super::layout::layout(
         graph.view.as_ref().unwrap(),
         &graph.edits,
@@ -287,12 +293,12 @@ fn a_grabbed_bus_keeps_rows_under_the_pointer_and_resolves_the_release() {
     });
     assert!(!graph.edits.rows.contains_key(&2));
     // Zoom around the same pointer without moving its world coordinate.
-    graph.camera = graph.camera.zoomed(2.0, (x, y));
+    graph.camera = graph.camera.ys_Zoomed(2.0, graph_point((x, y)));
     pointer_with(&mut graph, Pointer::Drag { x, y }, size, |r| {
         sent.push(r.clone())
     });
     assert!(!graph.edits.rows.contains_key(&2));
-    let end = y + 2.0 * super::super::ROW * graph.camera.zoom;
+    let end = y + 2.0 * super::super::ROW * graph.camera.ys_Zoom();
     pointer_with(&mut graph, Pointer::Up { x, y: end }, size, |r| {
         sent.push(r.clone())
     });
@@ -345,7 +351,7 @@ fn resize_uses_the_current_bus_limit_and_does_not_create_phantom_channels() {
         &snapshot,
         &super::super::Edits::default(),
         360.0,
-        Camera::default(),
+        Camera::ys_Default(),
         &|s| s.len() as f32 * 6.0,
     );
     assert!(!empty.pins.iter().any(|pin| pin.pin.node == Node::Bus(2)));
