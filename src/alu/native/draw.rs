@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use yog_api::gfx_draw2d::{Draw2D, TextStyle};
+use yog_api::gfx_draw2d::{Draw2D, TextStyle, clip_text, fits_vertical};
 use yog_api::ui::{Color, Rect, Vec2};
 use yog_script_native::YsGraphWireCurve;
 
@@ -26,8 +26,6 @@ const DOT_FILL: f32 = 2.0;
 const DOT_HOLE: f32 = 0.75;
 /// Where a bus's pull bar runs across it: its middle third.
 const GRIP_BAR: (f32, f32) = (1.0 / 3.0, 2.0 / 3.0);
-/// How far outside its box a text may stick before it's cut.
-const SLACK: f32 = 0.5;
 
 /// What the graph is drawn on: the game's 2D drawing, or (in tests) a
 /// recording of it.
@@ -59,24 +57,21 @@ impl Canvas for Draw2D<'_> {
 /// whole isn't drawn (as yog-ui clips; 2D drawing has no scissor).
 struct Clip<'a> {
     d2: &'a dyn Canvas,
-    x0: f32,
-    y0: f32,
-    x1: f32,
-    y1: f32,
+    bounds: Rect,
 }
 
 impl Clip<'_> {
     /// A point local to the graph, on the screen.
     fn at(&self, x: f32, y: f32) -> (f32, f32) {
-        (self.x0 + x, self.y0 + y)
+        (self.bounds.x + x, self.bounds.y + y)
     }
 
     fn rect(&self, x0: f32, y0: f32, x1: f32, y1: f32, color: u32) {
         let (x0, y0, x1, y1) = (
-            x0.max(self.x0),
-            y0.max(self.y0),
-            x1.min(self.x1),
-            y1.min(self.y1),
+            x0.max(self.bounds.x),
+            y0.max(self.bounds.y),
+            x1.min(self.bounds.right()),
+            y1.min(self.bounds.bottom()),
         );
         if x1 > x0 && y1 > y0 {
             self.d2.rect(x0, y0, x1, y1, color);
@@ -87,29 +82,11 @@ impl Clip<'_> {
     /// line half out keeps what shows); a line not all in it up and down
     /// isn't drawn.
     fn text(&self, text: &str, x: f32, y: f32, scale: f32, color: u32) {
-        if y < self.y0 - SLACK || y + TEXT_H * scale > self.y1 + SLACK {
+        if !fits_vertical(Some(self.bounds), y, TEXT_H * scale) {
             return;
         }
         let width = |t: &str| self.d2.text_width(t) * scale;
-        let mut x = x;
-        let mut visible = text;
-        // Walk UTF-8 boundaries in the existing string. A fully visible
-        // label needs just one width query and no character-index buffer.
-        while x < self.x0 - SLACK {
-            let Some(ch) = visible.chars().next() else {
-                break;
-            };
-            let bytes = ch.len_utf8();
-            x += width(&visible[..bytes]);
-            visible = &visible[bytes..];
-        }
-        while !visible.is_empty() && x + width(visible) > self.x1 + SLACK {
-            let Some((end, _)) = visible.char_indices().next_back() else {
-                break;
-            };
-            visible = &visible[..end];
-        }
-        if !visible.is_empty() {
+        if let Some((visible, x)) = clip_text(self.bounds, text, x, width) {
             self.d2.text(visible, x, y, scale, color);
         }
     }
@@ -165,13 +142,7 @@ pub(super) fn draw(d2: &dyn Canvas, g: &mut Graph, rect: Rect) {
     };
     g.layout = layout(view, &g.edits, world_width, g.camera, &width_of);
     // Nothing drawn past the graph's box, however the view is moved.
-    let c = Clip {
-        d2,
-        x0: rect.x,
-        y0: rect.y,
-        x1: rect.x + rect.w,
-        y1: rect.y + rect.h,
-    };
+    let c = Clip { d2, bounds: rect };
     grid(&c, g.camera);
     // Wires under the nodes (a wire behind a node doesn't cross its names).
     wires(&c, g, view);
@@ -209,10 +180,10 @@ fn grid(c: &Clip<'_>, cam: Camera) {
     if step < MIN_GRID_PX {
         return;
     }
-    let mut x = c.x0 + cam.ys_PanX().rem_euclid(step);
-    while x < c.x1 {
-        let mut y = c.y0 + cam.ys_PanY().rem_euclid(step);
-        while y < c.y1 {
+    let mut x = c.bounds.x + cam.ys_PanX().rem_euclid(step);
+    while x < c.bounds.right() {
+        let mut y = c.bounds.y + cam.ys_PanY().rem_euclid(step);
+        while y < c.bounds.bottom() {
             c.rect(x, y, x + 1.0, y + 1.0, GRID);
             y += step;
         }

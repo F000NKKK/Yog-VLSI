@@ -41,11 +41,11 @@ jobs:
       # and shared integer math and native Vector3 for journal and lighting.
       # Pin the source SDK used by CI for canonical BlockPos/Point and
       # readonly dependency records, including loans through authored classes,
-      # generated YUI screen lifecycle hooks, and native readonly value structs.
+      # generated YUI lifecycle hooks, readonly value structs and common GFX clipping.
       - uses: actions/checkout@v7
         with:
           repository: F000NKKK/Yog-Mod-Loader
-          ref: 8a3ce4351bd9bebbd9e8caf11b375cff42891402
+          ref: a4a81bf8c60f440b5ab4f85d053e9fcb9ebde224
           path: toolchain/Yog-Mod-Loader
       - name: Read pinned Substrate Data revision
         id: substrate-revision
