@@ -115,3 +115,14 @@ fn tiny_or_sparse_layouts_skip_the_dense_allocation() {
         255.0
     );
 }
+
+#[test]
+fn protocol_node_keys_round_trip_all_panels_chips_and_buses() {
+    use super::{node_from_key, node_key};
+    for node in [Node::In, Node::Out]
+        .into_iter()
+        .chain((0..=u8::MAX).flat_map(|slot| [Node::Chip(slot), Node::Bus(slot)]))
+    {
+        assert_eq!(node_from_key(node_key(node)), node);
+    }
+}

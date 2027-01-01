@@ -75,6 +75,39 @@ public sealed class GraphView {
         canvas.Text(title, geometry.Origin + new Vector2(3.0f32 * s, 2.0f32 * s), s, color);
     }
 
+    public readonly void Nodes(in ICanvas2D canvas, in List<GraphNode> nodes, Vector2 offset) {
+        foreach (let node in nodes) {
+            let local = node.Geometry;
+            let geometry = local.At(offset + local.Origin);
+            NodeFrame(in canvas, in geometry, node.HeadColor);
+            NodeTitle(in canvas, in geometry, node.Title, node.TextColor);
+            node.PaintLabels(in canvas, offset, geometry.Scale);
+            if (node.IsBus) {
+                BusGrip(in canvas, in geometry, node.HeadColor);
+            }
+        }
+    }
+
+    // Node order is painter order; the last overlapping title wins.
+    public static i32 TopmostHeader(in List<GraphNode> nodes, Vector2 at) {
+        for (let mut i = nodes.Count - 1; i >= 0; i -= 1) {
+            if (nodes[i].Geometry.ContainsHeader(at)) { return i; }
+        }
+        return -1;
+    }
+
+    // Only deliberate empty canvas space removes a lifted wire.
+    public static bool RejectWireDrop(in List<GraphNode> nodes, Vector2 viewport, Vector2 at, bool hasPin) {
+        if (at.X < 0.0f32 || at.Y < 0.0f32 || at.X >= viewport.X || at.Y >= viewport.Y) {
+            return true;
+        }
+        if (hasPin) { return false; }
+        foreach (let node in nodes) {
+            if (node.Geometry.Contains(at)) { return true; }
+        }
+        return false;
+    }
+
     public readonly void BusGrip(in ICanvas2D canvas, in GraphNodeGeometry geometry, u32 color) {
         let at = geometry.Origin;
         let size = geometry.Size;

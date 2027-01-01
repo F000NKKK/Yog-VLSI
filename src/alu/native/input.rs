@@ -6,7 +6,7 @@ use yog_api::ui::Pointer;
 use super::layout::PinAt;
 use super::{Camera, Drag, GRIP, Graph, OFF_GRAPH, graph_coordinates, graph_point};
 use crate::board::{self, AluId, BoardView, Node, Request, Wire};
-use yog_script_native::YsGraphBusLayout;
+use yog_script_native::{YsGraphBusLayout, YsGraphView};
 
 /// What the pointer did on the graph `g`; whether the graph took it.
 pub(super) fn pointer(g: &mut Graph, ev: Pointer, size: (f32, f32)) -> bool {
@@ -70,30 +70,34 @@ fn invalid_wire_drop(
     (w, h): (f32, f32),
     target: Option<&PinAt>,
 ) -> bool {
-    if x < 0.0 || y < 0.0 || x >= w || y >= h {
-        return true;
-    }
-    target.is_none()
-        && g.layout
-            .nodes
-            .iter()
-            .any(|n| n.geometry.ys_Contains(graph_point((x, y))))
+    YsGraphView::ys_RejectWireDrop(
+        &g.layout.nodes,
+        graph_point((w, h)),
+        graph_point((x, y)),
+        target.is_some(),
+    )
 }
 
 /// What pressing at `(x, y)` starts: pulling a bus's bar, a wire from a
 /// pin (or one lifted off it), moving a node by its title, else the view.
 fn pressed(g: &Graph, view: &BoardView, x: f32, y: f32) -> Drag {
-    let grip = g.layout.nodes.iter().rev().find_map(|n| match n.node {
-        Node::Bus(side) if n.geometry.ys_ContainsGrip(graph_point((x, y)), GRIP) => {
-            let bus = view
-                .buses
-                .iter()
-                .find(|bus| bus.index == side && bus.channels > 0)?;
-            let geometry = YsGraphBusLayout::new(n.labels.len() as i32, i32::from(bus.channels));
-            Some((side, geometry.ys_Rows() as u16))
-        }
-        _ => None,
-    });
+    let grip =
+        g.layout
+            .nodes
+            .iter()
+            .rev()
+            .find_map(|n| match super::layout::node_from_key(n.ys_Key()) {
+                Node::Bus(side) if n.ys_Geometry().ys_ContainsGrip(graph_point((x, y)), GRIP) => {
+                    let bus = view
+                        .buses
+                        .iter()
+                        .find(|bus| bus.index == side && bus.channels > 0)?;
+                    let geometry =
+                        YsGraphBusLayout::new(n.ys_LabelCount(), i32::from(bus.channels));
+                    Some((side, geometry.ys_Rows() as u16))
+                }
+                _ => None,
+            });
     if let Some((side, start_rows)) = grip {
         return Drag::Rows {
             side,
@@ -117,9 +121,9 @@ fn pressed(g: &Graph, view: &BoardView, x: f32, y: f32) -> Drag {
         Some(_) => Drag::None,
         None => match g.layout.header(x, y) {
             Some(n) => Drag::Node {
-                node: n.node,
-                dx: x - n.geometry.ys_Origin().x,
-                dy: y - n.geometry.ys_Origin().y,
+                node: super::layout::node_from_key(n.ys_Key()),
+                dx: x - n.ys_Geometry().ys_Origin().x,
+                dy: y - n.ys_Geometry().ys_Origin().y,
             },
             // Empty space: the view moves.
             None => Drag::Pan {

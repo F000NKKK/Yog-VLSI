@@ -271,3 +271,261 @@ fn graph_view_node_frame_title_and_grip_match_native_painter() {
         }
     }
 }
+
+#[test]
+fn graph_view_borrows_owned_labels_preserving_order_and_clipping() {
+    use yog_script_native::{YsGraphLabel, YsGraphNode, YsGraphNodeGeometry};
+    for zoom in [0.35f32, 0.6, 0.75, 1.0, 1.3, 2.25] {
+        for x in [-35.0f32, -12.5, 0.0, 10.25, 43.0] {
+            for y in [-35.0f32, -10.125, 0.0, 28.5, 51.0] {
+                let bounds = Rect::from_edges(x, y, x + 65.125, y + 53.75);
+                let before = NodeRecorder::default();
+                let after = NodeRecorder::default();
+                let old = ClippedCanvas::new(&before, bounds, 8.0);
+                let new = ClippedCanvas::new(&after, bounds, 8.0);
+                let cases = [
+                    ("", -3.0f32, -2.0f32, 0xffff_ffff),
+                    ("Input", -15.0, 1.0, 0xffa0_a0a0),
+                    ("Выход", 11.25, 10.0, 0xffffffff),
+                    ("日本語", 35.25, 25.0, 0xff1111aa),
+                    ("end", 59.0, 40.0, 0xff775544),
+                    ("hidden", 65.0, 55.0, 0xff334455),
+                ];
+                let labels: Vec<_> = cases
+                    .iter()
+                    .map(|(text, x, y, color)| {
+                        YsGraphLabel::new((*text).to_owned(), Vec2::new(*x, *y), *color)
+                    })
+                    .collect();
+                for (text, x, y, color) in cases {
+                    old.text(text, old.at(Vec2::new(x, y)), zoom, color);
+                }
+                let node = YsGraphNode::new(
+                    0,
+                    YsGraphNodeGeometry::new(Vec2::new(0.0, 0.0), Vec2::new(1.0, 1.0), 1.0, zoom),
+                    String::new(),
+                    true,
+                    labels,
+                );
+                node.ys_PaintLabels(&new, new.at(Vec2::new(0.0, 0.0)), zoom);
+                assert_eq!(
+                    before.0.into_inner(),
+                    after.0.into_inner(),
+                    "zoom={zoom} viewport=({x},{y})"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn graph_view_paints_owned_nodes_in_original_order_with_current_resources() {
+    use crate::res::Colors;
+    use yog_script_native::{YsGraphLabel, YsGraphNode, YsGraphNodeGeometry};
+    let view = YsGraphView::new(
+        Colors::ALU_PIN_RIM,
+        Colors::ALU_NODE,
+        Colors::ALU_BORDER,
+        Colors::ALU_SHADOW,
+    );
+    for zoom in [0.35f32, 1.0, 2.25] {
+        for bounds in [
+            Rect::from_edges(-18.5, -12.25, 45.125, 53.75),
+            Rect::from_edges(5.0, 8.0, 180.0, 120.0),
+        ] {
+            let before = NodeRecorder::default();
+            let after = NodeRecorder::default();
+            let old = ClippedCanvas::new(&before, bounds, 8.0);
+            let new = ClippedCanvas::new(&after, bounds, 8.0);
+            let mut nodes = Vec::new();
+            for (key, awake, head) in [
+                (0, true, Colors::ALU_HEAD_IN),
+                (1, true, Colors::ALU_HEAD_OUT),
+                (2, true, Colors::ALU_HEAD_CHIP),
+                (257, false, Colors::ALU_HEAD_SLEEPING),
+                (258, true, Colors::ALU_HEAD_BUS),
+                (513, true, Colors::ALU_HEAD_BUS),
+            ] {
+                let origin = Vec2::new(2.0 + nodes.len() as f32 * 6.5, 3.0);
+                let geometry = YsGraphNodeGeometry::new(
+                    origin,
+                    Vec2::new(42.25 * zoom, 33.25 * zoom),
+                    12.5 * zoom,
+                    zoom,
+                );
+                let title = format!("Node {key} / тест");
+                let position = origin + Vec2::new(4.0, 17.0);
+                let labels = vec![YsGraphLabel::new(
+                    "Label 😀".into(),
+                    position,
+                    Colors::ALU_TEXT,
+                )];
+                let absolute = geometry.ys_At(old.at(origin));
+                view.ys_NodeFrame(&old, &absolute, head);
+                view.ys_NodeTitle(
+                    &old,
+                    &absolute,
+                    &title,
+                    if awake {
+                        Colors::ALU_TEXT
+                    } else {
+                        Colors::ALU_TEXT_DIM
+                    },
+                );
+                old.text("Label 😀", old.at(position), zoom, Colors::ALU_TEXT);
+                if key >= 258 {
+                    view.ys_BusGrip(&old, &absolute, head);
+                }
+                nodes.push(YsGraphNode::new(key, geometry, title, awake, labels));
+                assert_eq!(nodes.last().unwrap().ys_LabelCount(), 1);
+            }
+            view.ys_Nodes(&new, &nodes, new.at(Vec2::new(0.0, 0.0)));
+            assert_eq!(before.0.into_inner(), after.0.into_inner());
+        }
+    }
+}
+
+#[test]
+fn camera_fit_reads_owned_nodes_without_copying_and_matches_previous_extent() {
+    use yog_script_native::{YsGraphNode, YsGraphNodeGeometry};
+    let mut cases = 0;
+    for width in [0.0f32, 10.0, 100.0, 1000.0, f32::NAN] {
+        for height in [0.0f32, 10.0, 100.0, 1000.0, f32::NAN] {
+            for count in [0usize, 1, 2, 9, 64, 256] {
+                for seed in 0..8 {
+                    let viewport = Vec2::new(width, height);
+                    let nodes: Vec<_> = (0..count)
+                        .map(|index| {
+                            let x = if (index + seed) % 13 == 0 {
+                                f32::NAN
+                            } else {
+                                ((index * 37 + seed * 17) % 1000) as f32 - 200.0
+                            };
+                            let y = if (index + seed) % 7 == 0 {
+                                f32::NAN
+                            } else {
+                                ((index * 23 + seed * 67) % 1300) as f32 - 100.0
+                            };
+                            let geometry = YsGraphNodeGeometry::new(
+                                Vec2::new(x, y),
+                                Vec2::new(27.5, 43.25),
+                                5.0,
+                                1.0,
+                            );
+                            YsGraphNode::new(
+                                index as i32,
+                                geometry,
+                                String::new(),
+                                true,
+                                Vec::new(),
+                            )
+                        })
+                        .collect();
+                    let right = nodes
+                        .iter()
+                        .map(|n| {
+                            let g = n.ys_Geometry();
+                            g.ys_Origin().x + g.ys_Size().x
+                        })
+                        .fold(width, f32::max)
+                        + 4.0;
+                    let bottom = nodes
+                        .iter()
+                        .map(|n| {
+                            let g = n.ys_Geometry();
+                            g.ys_Origin().y + g.ys_Size().y
+                        })
+                        .fold(height, f32::max)
+                        + 4.0;
+                    let expected = YsGraphCamera::ys_Fitted(viewport, Vec2::new(right, bottom));
+                    let actual = YsGraphCamera::ys_FitNodes(viewport, &nodes);
+                    assert!(
+                        actual.ys_Zoom().to_bits() == expected.ys_Zoom().to_bits()
+                            || actual.ys_Zoom().is_nan() && expected.ys_Zoom().is_nan()
+                    );
+                    assert_eq!(actual.ys_Pan(), expected.ys_Pan());
+                    cases += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(cases, 1200);
+}
+
+#[test]
+fn graph_pointer_selection_matches_original_reverse_order_and_drop_policy() {
+    use yog_script_native::{YsGraphNode, YsGraphNodeGeometry};
+    let mut cases = 0;
+    for count in [0usize, 1, 2, 6, 32, 256] {
+        for zoom in [0.4f32, 1.0, 3.0] {
+            let nodes: Vec<_> = (0..count)
+                .map(|index| {
+                    let origin = Vec2::new(
+                        (index % 7) as f32 * zoom * 3.0 - 4.0,
+                        (index % 5) as f32 * zoom * 2.0 - 2.0,
+                    );
+                    let geometry = YsGraphNodeGeometry::new(
+                        origin,
+                        Vec2::new(12.0, 18.0) * zoom,
+                        5.0 * zoom,
+                        zoom,
+                    );
+                    YsGraphNode::new(index as i32, geometry, String::new(), true, Vec::new())
+                })
+                .collect();
+            let viewport = Vec2::new(40.0, 30.0);
+            for x in [
+                -1.0f32,
+                0.0,
+                1.0,
+                4.0,
+                8.0,
+                12.0,
+                25.0,
+                40.0,
+                41.0,
+                f32::NAN,
+            ] {
+                for y in [
+                    -1.0f32,
+                    0.0,
+                    1.0,
+                    3.0,
+                    7.0,
+                    12.0,
+                    25.0,
+                    30.0,
+                    31.0,
+                    f32::NAN,
+                ] {
+                    let point = Vec2::new(x, y);
+                    let expected_header = nodes
+                        .iter()
+                        .rposition(|node| node.ys_Geometry().ys_ContainsHeader(point))
+                        .map_or(-1, |i| i as i32);
+                    assert_eq!(
+                        YsGraphView::ys_TopmostHeader(&nodes, point),
+                        expected_header
+                    );
+                    for has_pin in [true, false] {
+                        let expected = x < 0.0
+                            || y < 0.0
+                            || x >= viewport.x
+                            || y >= viewport.y
+                            || (!has_pin
+                                && nodes
+                                    .iter()
+                                    .any(|node| node.ys_Geometry().ys_Contains(point)));
+                        assert_eq!(
+                            YsGraphView::ys_RejectWireDrop(&nodes, viewport, point, has_pin),
+                            expected,
+                            "count={count}, zoom={zoom}, point={point:?}, pin={has_pin}"
+                        );
+                        cases += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(cases, 3600);
+}

@@ -196,11 +196,11 @@ fn dragging_existing_wire_moves_once_and_wrong_direction_cancels() {
         .layout
         .nodes
         .iter()
-        .find(|node| node.node == Node::Chip(0))
+        .find(|node| super::super::layout::node_from_key(node.ys_Key()) == Node::Chip(0))
         .unwrap();
     let body = (
-        chip.geometry.ys_Origin().x + chip.geometry.ys_Size().x / 2.0,
-        chip.geometry.ys_Origin().y + chip.geometry.ys_Size().y / 2.0,
+        chip.ys_Geometry().ys_Origin().x + chip.ys_Geometry().ys_Size().x / 2.0,
+        chip.ys_Geometry().ys_Origin().y + chip.ys_Geometry().ys_Size().y / 2.0,
     );
     let mut sent = Vec::new();
     for (x, y) in [
@@ -275,18 +275,18 @@ fn a_grabbed_bus_keeps_rows_under_the_pointer_and_resolves_the_release() {
         .layout
         .nodes
         .iter()
-        .find(|n| n.node == Node::Bus(2))
+        .find(|n| super::super::layout::node_from_key(n.ys_Key()) == Node::Bus(2))
         .unwrap();
-    let x = bus.geometry.ys_Origin().x + bus.geometry.ys_Size().x / 2.0;
+    let x = bus.ys_Geometry().ys_Origin().x + bus.ys_Geometry().ys_Size().x / 2.0;
     // At minimum zoom the hit tolerance and grip height span more than
     // half a row. The former absolute-height calculation lost one row.
-    let y = bus.geometry.ys_Origin().y + bus.geometry.ys_Size().y
-        - GRIP * bus.geometry.ys_Scale()
+    let y = bus.ys_Geometry().ys_Origin().y + bus.ys_Geometry().ys_Size().y
+        - GRIP * bus.ys_Geometry().ys_Scale()
         - 0.9;
     let legacy = ((y
-        - bus.geometry.ys_Origin().y
-        - (super::super::HEAD + 2.0 + GRIP) * bus.geometry.ys_Scale())
-        / (super::super::ROW * bus.geometry.ys_Scale()))
+        - bus.ys_Geometry().ys_Origin().y
+        - (super::super::HEAD + 2.0 + GRIP) * bus.ys_Geometry().ys_Scale())
+        / (super::super::ROW * bus.ys_Geometry().ys_Scale()))
     .round();
     assert_eq!(legacy, 2.0);
     let mut sent = Vec::new();

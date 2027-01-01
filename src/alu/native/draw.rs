@@ -8,11 +8,10 @@ use yog_api::ui::{Rect, Vec2};
 use yog_script_native::{YsGraphView, YsGraphWireCurve};
 
 use super::chip_lookup::ChipLookup;
-use super::layout::{NodeAt, PinAt, layout};
+use super::layout::{PinAt, layout};
 use super::{
-    BG, BORDER, Camera, Drag, EDGE, GRID, Graph, HEAD_BUS, HEAD_CHIP, HEAD_IN, HEAD_OUT,
-    HEAD_SLEEPING, NODE, PIN_IN, PIN_OUT, PIN_RIM, SHADOW, TEXT, TEXT_DIM, TEXT_H, WIRE_GLOW,
-    WIRE_NEW, level_color,
+    BG, BORDER, Camera, Drag, GRID, Graph, NODE, PIN_IN, PIN_OUT, PIN_RIM, SHADOW, TEXT_DIM,
+    TEXT_H, WIRE_GLOW, WIRE_NEW, level_color,
 };
 use crate::board::{BoardView, ChipView, Node, Pin, Wire};
 use crate::res::Strings;
@@ -52,9 +51,7 @@ pub(super) fn draw(d2: &dyn Canvas2D, g: &mut Graph, rect: Rect) {
     );
     // Wires under the nodes (a wire behind a node doesn't cross its names).
     wires(&c, &graph_view, g, view);
-    for n in &g.layout.nodes {
-        node(&c, &graph_view, n);
-    }
+    graph_view.ys_Nodes(&c, &g.layout.nodes, c.at(Vec2::new(0.0, 0.0)));
     pins(&c, &graph_view, g, view);
     new_wire(&c, &graph_view, g);
     if view.chips.is_empty() {
@@ -75,19 +72,7 @@ fn fit(
     width_of: &dyn Fn(&str) -> f32,
 ) -> Camera {
     let whole = layout(view, edits, rect.w, Camera::ys_Default(), width_of);
-    let right = whole
-        .nodes
-        .iter()
-        .map(|n| n.geometry.ys_Origin().x + n.geometry.ys_Size().x)
-        .fold(rect.w, f32::max)
-        + 2.0 * EDGE;
-    let bottom = whole
-        .nodes
-        .iter()
-        .map(|n| n.geometry.ys_Origin().y + n.geometry.ys_Size().y)
-        .fold(rect.h, f32::max)
-        + 2.0 * EDGE;
-    Camera::ys_Fitted(Vec2::new(rect.w, rect.h), Vec2::new(right, bottom))
+    Camera::ys_FitNodes(Vec2::new(rect.w, rect.h), &whole.nodes)
 }
 
 /// Every wire but the one lifted off its pin: a glow under those carrying
@@ -112,29 +97,6 @@ fn wires(c: &ClippedCanvas<'_>, graph_view: &YsGraphView, g: &Graph, view: &Boar
             graph_view.ys_Wire(c, &curve, GLOW_W, WIRE_GLOW);
         }
         graph_view.ys_Wire(c, &curve, WIRE_W, level_color(level));
-    }
-}
-
-/// A node: its shadow, frame, title bar and labels; a bus's pull bar.
-fn node(c: &ClippedCanvas<'_>, view: &YsGraphView, n: &NodeAt) {
-    let geometry = n.geometry.ys_At(c.at(n.geometry.ys_Origin()));
-    let s = geometry.ys_Scale();
-    let head = match n.node {
-        Node::In => HEAD_IN,
-        Node::Out => HEAD_OUT,
-        Node::Bus(_) => HEAD_BUS,
-        Node::Chip(_) if n.awake => HEAD_CHIP,
-        Node::Chip(_) => HEAD_SLEEPING,
-    };
-    view.ys_NodeFrame(c, &geometry, head);
-    let color = if n.awake { TEXT } else { TEXT_DIM };
-    view.ys_NodeTitle(c, &geometry, &n.title, color);
-    for (text, tx, ty, color) in &n.labels {
-        let at = c.at(Vec2::new(*tx, *ty));
-        c.text(text, at, s, *color);
-    }
-    if matches!(n.node, Node::Bus(_)) {
-        view.ys_BusGrip(c, &geometry, HEAD_BUS);
     }
 }
 

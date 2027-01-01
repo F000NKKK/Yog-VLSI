@@ -49,10 +49,10 @@ impl WorldLayout {
                 .iter()
                 .map(|n| {
                     (
-                        n.node,
+                        super::super::layout::node_from_key(n.ys_Key()),
                         graph_coordinates(graph.camera.ys_ToWorld(graph_point((
-                            n.geometry.ys_Origin().x,
-                            n.geometry.ys_Origin().y,
+                            n.ys_Geometry().ys_Origin().x,
+                            n.ys_Geometry().ys_Origin().y,
                         )))),
                     )
                 })
@@ -76,9 +76,14 @@ impl WorldLayout {
         assert_eq!(self.nodes.len(), graph.layout.nodes.len());
         assert_eq!(self.pins.len(), graph.layout.pins.len());
         for (node, world) in &self.nodes {
-            let at = graph.layout.nodes.iter().find(|n| &n.node == node).unwrap();
+            let at = graph
+                .layout
+                .nodes
+                .iter()
+                .find(|n| &super::super::layout::node_from_key(n.ys_Key()) == node)
+                .unwrap();
             same_point(
-                graph_coordinates(graph.camera.ys_ToWorld(at.geometry.ys_Origin())),
+                graph_coordinates(graph.camera.ys_ToWorld(at.ys_Geometry().ys_Origin())),
                 *world,
             );
         }
@@ -141,26 +146,39 @@ fn edge_nodes_stay_put_through_repeated_pointer_zoom_and_pan() {
     render(&mut graph, rect);
     let initial = WorldLayout::capture(&graph);
     for node in [Node::In, Node::Out, Node::Chip(0), Node::Bus(2)] {
-        let start = graph.layout.nodes.iter().find(|n| n.node == node).unwrap();
+        let start = graph
+            .layout
+            .nodes
+            .iter()
+            .find(|n| super::super::layout::node_from_key(n.ys_Key()) == node)
+            .unwrap();
         let title = (
-            start.geometry.ys_Origin().x + start.geometry.ys_Size().x / 2.0,
-            start.geometry.ys_Origin().y + start.geometry.ys_Header() / 2.0,
+            start.ys_Geometry().ys_Origin().x + start.ys_Geometry().ys_Size().x / 2.0,
+            start.ys_Geometry().ys_Origin().y + start.ys_Geometry().ys_Header() / 2.0,
         );
         for _ in 0..32 {
             for factor in [ZOOM_STEP, 1.0 / ZOOM_STEP] {
                 zoom(&mut graph, rect, factor, title);
                 initial.assert_unchanged(&graph);
                 assert_eq!(
-                    graph.layout.header(title.0, title.1).map(|n| n.node),
+                    graph
+                        .layout
+                        .header(title.0, title.1)
+                        .map(|n| super::super::layout::node_from_key(n.ys_Key())),
                     Some(node)
                 );
             }
         }
-        let start = graph.layout.nodes.iter().find(|n| n.node == node).unwrap();
+        let start = graph
+            .layout
+            .nodes
+            .iter()
+            .find(|n| super::super::layout::node_from_key(n.ys_Key()) == node)
+            .unwrap();
         same_point(
             (
-                start.geometry.ys_Origin().x + start.geometry.ys_Size().x / 2.0,
-                start.geometry.ys_Origin().y + start.geometry.ys_Header() / 2.0,
+                start.ys_Geometry().ys_Origin().x + start.ys_Geometry().ys_Size().x / 2.0,
+                start.ys_Geometry().ys_Origin().y + start.ys_Geometry().ys_Header() / 2.0,
             ),
             title,
         );
@@ -219,14 +237,17 @@ fn initial_fit_and_world_layout_share_one_width() {
             .layout
             .nodes
             .iter()
-            .find(|a| a.node == n.node)
+            .find(|a| {
+                super::super::layout::node_from_key(a.ys_Key())
+                    == super::super::layout::node_from_key(n.ys_Key())
+            })
             .unwrap();
         same_point(
             graph_coordinates(graph.camera.ys_ToWorld(graph_point((
-                actual.geometry.ys_Origin().x,
-                actual.geometry.ys_Origin().y,
+                actual.ys_Geometry().ys_Origin().x,
+                actual.ys_Geometry().ys_Origin().y,
             )))),
-            (n.geometry.ys_Origin().x, n.geometry.ys_Origin().y),
+            (n.ys_Geometry().ys_Origin().x, n.ys_Geometry().ys_Origin().y),
         );
     }
 }

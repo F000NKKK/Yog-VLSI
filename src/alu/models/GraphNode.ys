@@ -1,0 +1,37 @@
+using System.Numerics;
+using Yog.Graphics;
+
+// The placed node owns its title and labels; painting and hit testing
+// borrow the same node instead of rebuilding a separate render model.
+public sealed class GraphNode {
+    private readonly i32 _key;
+    private readonly GraphNodeGeometry _geometry;
+    private readonly string _title;
+    private readonly bool _awake;
+    private readonly List<GraphLabel> _labels;
+
+    public GraphNode(i32 key, GraphNodeGeometry geometry, move string title, bool awake, move List<GraphLabel> labels) {
+        _key = key;
+        _geometry = geometry;
+        _title = move title;
+        _awake = awake;
+        _labels = move labels;
+    }
+
+    public i32 Key => _key;
+    public GraphNodeGeometry Geometry => _geometry;
+    public string Title => _title;
+    public i32 LabelCount => _labels.Count;
+    public bool IsBus => _key >= GraphPinRanges.PanelCount + GraphPinRanges.SlotCount;
+    public u32 HeadColor => _key == 0 ? Res.Colors.AluHeadIn :
+        (_key == 1 ? Res.Colors.AluHeadOut :
+        (IsBus ? Res.Colors.AluHeadBus :
+        (_awake ? Res.Colors.AluHeadChip : Res.Colors.AluHeadSleeping)));
+    public u32 TextColor => _awake ? Res.Colors.AluText : Res.Colors.AluTextDim;
+
+    public readonly void PaintLabels(in ICanvas2D canvas, Vector2 offset, f32 scale) {
+        foreach (let label in _labels) {
+            label.Paint(in canvas, offset, scale);
+        }
+    }
+}

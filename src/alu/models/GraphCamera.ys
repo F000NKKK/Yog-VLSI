@@ -24,6 +24,20 @@ public readonly struct GraphCamera(f32 zoom, Vector2 pan) {
         return new GraphCamera(bounded, new Vector2(0.0f32, 0.0f32));
     }
 
+    // Fit the placed graph in one pass over the original readonly nodes.
+    public static GraphCamera FitNodes(Vector2 viewport, in List<GraphNode> nodes) {
+        let mut right = viewport.X;
+        let mut bottom = viewport.Y;
+        foreach (let node in nodes) {
+            let geometry = node.Geometry;
+            let edge = geometry.Origin + geometry.Size;
+            if (right != right || edge.X > right) { right = edge.X; }
+            if (bottom != bottom || edge.Y > bottom) { bottom = edge.Y; }
+        }
+        let padding = 2.0f32 * GraphColumnLayout.Edge;
+        return Fitted(viewport, new Vector2(right + padding, bottom + padding));
+    }
+
     // Visit visible grid points in drawing order, without allocating a collection.
     public void VisitGrid(Vector2 origin, Vector2 end, Action<Vector2> visit) {
         let step = GridStep * Zoom;

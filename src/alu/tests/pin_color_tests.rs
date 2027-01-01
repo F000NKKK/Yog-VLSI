@@ -103,9 +103,9 @@ fn full_slot_range_displays_256_instead_of_overflowing() {
         let node = layout
             .nodes
             .iter()
-            .find(|node| node.node == Node::Chip(255))
+            .find(|node| super::super::layout::node_from_key(node.ys_Key()) == Node::Chip(255))
             .unwrap();
-        assert!(node.title.starts_with("256 "), "{}", node.title);
+        assert!(node.ys_Title().starts_with("256 "), "{}", node.ys_Title());
     }
 }
 

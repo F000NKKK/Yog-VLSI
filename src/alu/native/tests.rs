@@ -1,5 +1,5 @@
 use super::draw::draw;
-use super::layout::layout;
+use super::layout::{layout, node_from_key};
 use super::*;
 use crate::board::Wire;
 use crate::board::{ChipView, SideView};
@@ -56,11 +56,15 @@ fn pins_sit_on_their_edges() {
         Camera::ys_Default(),
         &|t| t.len() as f32 * 6.0,
     );
-    let chip = l.nodes.iter().find(|n| n.node == Node::Chip(0)).unwrap();
+    let chip = l
+        .nodes
+        .iter()
+        .find(|n| node_from_key(n.ys_Key()) == Node::Chip(0))
+        .unwrap();
     let a = l.pin(&Pin::new(Node::Chip(0), "A"), false).unwrap();
     let s = l.pin(&Pin::new(Node::Chip(0), "S"), true).unwrap();
-    assert_eq!(a.x, chip.geometry.ys_Origin().x);
-    assert_eq!(s.x, chip.geometry.ys_Origin().x + CHIP_W);
+    assert_eq!(a.x, chip.ys_Geometry().ys_Origin().x);
+    assert_eq!(s.x, chip.ys_Geometry().ys_Origin().x + CHIP_W);
     assert!(
         l.pin(&Pin::new(Node::Chip(0), "A"), true).is_none(),
         "an input is no source"
@@ -70,12 +74,19 @@ fn pins_sit_on_their_edges() {
     assert!(l.pin(&Pin::new(Node::Out, "E"), false).unwrap().usable);
     // Nothing overlaps the panels.
     let (inp, outp) = (
-        l.nodes.iter().find(|n| n.node == Node::In).unwrap(),
-        l.nodes.iter().find(|n| n.node == Node::Out).unwrap(),
+        l.nodes
+            .iter()
+            .find(|n| node_from_key(n.ys_Key()) == Node::In)
+            .unwrap(),
+        l.nodes
+            .iter()
+            .find(|n| node_from_key(n.ys_Key()) == Node::Out)
+            .unwrap(),
     );
     assert!(
-        chip.geometry.ys_Origin().x >= inp.geometry.ys_Origin().x + inp.geometry.ys_Size().x
-            && chip.geometry.ys_Origin().x + CHIP_W <= outp.geometry.ys_Origin().x
+        chip.ys_Geometry().ys_Origin().x
+            >= inp.ys_Geometry().ys_Origin().x + inp.ys_Geometry().ys_Size().x
+            && chip.ys_Geometry().ys_Origin().x + CHIP_W <= outp.ys_Geometry().ys_Origin().x
     );
 }
 
@@ -115,14 +126,22 @@ fn the_wheel_zooms_about_the_pointer_and_chips_follow_the_view() {
     let l = layout(&view(), &Edits::default(), 360.0, moved, &|t| {
         t.len() as f32 * 6.0
     });
-    let chip = l.nodes.iter().find(|n| n.node == Node::Chip(0)).unwrap();
+    let chip = l
+        .nodes
+        .iter()
+        .find(|n| node_from_key(n.ys_Key()) == Node::Chip(0))
+        .unwrap();
     assert!(
-        chip.geometry.ys_Origin().x < 0.0,
+        chip.ys_Geometry().ys_Origin().x < 0.0,
         "panned out of the box, not held in it"
     );
-    let side = l.nodes.iter().find(|n| n.node == Node::In).unwrap();
+    let side = l
+        .nodes
+        .iter()
+        .find(|n| node_from_key(n.ys_Key()) == Node::In)
+        .unwrap();
     assert_eq!(
-        side.geometry.ys_Origin().x,
+        side.ys_Geometry().ys_Origin().x,
         -498.0,
         "the panels move with the view"
     );
@@ -136,9 +155,13 @@ fn the_wheel_zooms_about_the_pointer_and_chips_follow_the_view() {
         Camera::ys_Default(),
         &|t| t.len() as f32 * 6.0,
     );
-    let inp = l.nodes.iter().find(|n| n.node == Node::In).unwrap();
+    let inp = l
+        .nodes
+        .iter()
+        .find(|n| node_from_key(n.ys_Key()) == Node::In)
+        .unwrap();
     assert_eq!(
-        inp.geometry.ys_Size().x,
+        inp.ys_Geometry().ys_Size().x,
         "N A very long port name, longer than the title".len() as f32 * 6.0 + 8.0
     );
 }
@@ -152,15 +175,19 @@ fn a_bus_shows_its_rows_each_a_pin_to_drive_and_one_to_read() {
         Camera::ys_Default(),
         &|t| t.len() as f32 * 6.0,
     );
-    let bus = l.nodes.iter().find(|n| n.node == Node::Bus(2)).unwrap();
-    assert_eq!(bus.labels.len(), 3);
+    let bus = l
+        .nodes
+        .iter()
+        .find(|n| node_from_key(n.ys_Key()) == Node::Bus(2))
+        .unwrap();
+    assert_eq!(bus.ys_LabelCount(), 3);
     let drive = l.pin(&Pin::new(Node::Bus(2), "3"), false).unwrap();
     let read = l.pin(&Pin::new(Node::Bus(2), "3"), true).unwrap();
     assert_eq!(
         (drive.x, read.x),
         (
-            bus.geometry.ys_Origin().x,
-            bus.geometry.ys_Origin().x + BUS_W
+            bus.ys_Geometry().ys_Origin().x,
+            bus.ys_Geometry().ys_Origin().x + BUS_W
         )
     );
     // Pulled open: more rows.
@@ -191,9 +218,9 @@ fn zooming_leaves_every_node_where_it_is_in_the_world() {
             .iter()
             .map(|n| {
                 (
-                    n.node,
-                    n.geometry.ys_Origin().x / zoom,
-                    n.geometry.ys_Origin().y / zoom,
+                    node_from_key(n.ys_Key()),
+                    n.ys_Geometry().ys_Origin().x / zoom,
+                    n.ys_Geometry().ys_Origin().y / zoom,
                 )
             })
             .collect::<Vec<_>>()

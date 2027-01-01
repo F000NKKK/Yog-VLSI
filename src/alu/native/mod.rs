@@ -145,12 +145,6 @@ const GRID: u32 = Colors::ALU_GRID;
 const NODE: u32 = Colors::ALU_NODE;
 const BORDER: u32 = Colors::ALU_BORDER;
 const SHADOW: u32 = Colors::ALU_SHADOW;
-/// Title bars: a chip, a sleeping chip, the In and Out panels, a bus.
-const HEAD_CHIP: u32 = Colors::ALU_HEAD_CHIP;
-const HEAD_SLEEPING: u32 = Colors::ALU_HEAD_SLEEPING;
-const HEAD_IN: u32 = Colors::ALU_HEAD_IN;
-const HEAD_OUT: u32 = Colors::ALU_HEAD_OUT;
-const HEAD_BUS: u32 = Colors::ALU_HEAD_BUS;
 const TEXT: u32 = Colors::ALU_TEXT;
 const TEXT_DIM: u32 = Colors::ALU_TEXT_DIM;
 const PIN_IN: u32 = Colors::PIN_INPUT;

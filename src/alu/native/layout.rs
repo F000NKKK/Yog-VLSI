@@ -5,8 +5,8 @@
 use std::collections::HashMap;
 use yog_api::graphics::Vec2;
 use yog_script_native::{
-    YsGraphBusLayout, YsGraphColumnLayout, YsGraphNodeGeometry, YsGraphPinHit, YsGraphPinRanges,
-    YsGraphRowLayout,
+    YsGraphBusLayout, YsGraphColumnLayout, YsGraphLabel, YsGraphNode, YsGraphNodeGeometry,
+    YsGraphPinHit, YsGraphPinRanges, YsGraphRowLayout, YsGraphView,
 };
 
 use super::flow::{flow_depths, flow_layout};
@@ -32,23 +32,12 @@ pub(super) struct PinAt {
     pub(super) usable: bool,
 }
 
-/// A label on a node: its text, where (local) and its color.
-pub(super) type Label = (String, f32, f32, u32);
-
-pub(super) struct NodeAt {
-    pub(super) node: Node,
-    pub(super) geometry: YsGraphNodeGeometry,
-    pub(super) title: String,
-    pub(super) awake: bool,
-    pub(super) labels: Vec<Label>,
-}
-
 #[derive(Default)]
 pub(super) struct Layout {
     /// The unzoomed width used for automatic placement. Reuse it for
     /// subsequent paints of this fitted board, not the visible world span.
     pub(super) world_width: Option<f32>,
-    pub(super) nodes: Vec<NodeAt>,
+    pub(super) nodes: Vec<YsGraphNode>,
     pub(super) pins: Vec<PinAt>,
     pin_ranges: Option<YsGraphPinRanges>,
 }
@@ -109,11 +98,9 @@ impl Layout {
     }
 
     /// The node whose title bar is at `(x, y)` (the topmost).
-    pub(super) fn header(&self, x: f32, y: f32) -> Option<&NodeAt> {
-        self.nodes
-            .iter()
-            .rev()
-            .find(|n| n.geometry.ys_ContainsHeader(Vec2::new(x, y)))
+    pub(super) fn header(&self, x: f32, y: f32) -> Option<&YsGraphNode> {
+        let index = YsGraphView::ys_TopmostHeader(&self.nodes, Vec2::new(x, y));
+        usize::try_from(index).ok().and_then(|i| self.nodes.get(i))
     }
 }
 
@@ -126,6 +113,21 @@ pub(super) fn node_key(node: Node) -> i32 {
         Node::Bus(slot) => {
             YsGraphPinRanges::k_PanelCount + YsGraphPinRanges::k_SlotCount + i32::from(slot)
         }
+    }
+}
+
+/// The native board protocol is decoded at the host boundary only.
+pub(super) fn node_from_key(key: i32) -> Node {
+    let panels = YsGraphPinRanges::k_PanelCount;
+    let slots = YsGraphPinRanges::k_SlotCount;
+    match key {
+        0 => Node::In,
+        1 => Node::Out,
+        key if (panels..panels + slots).contains(&key) => Node::Chip((key - panels) as u8),
+        key if (panels + slots..panels + 2 * slots).contains(&key) => {
+            Node::Bus((key - panels - slots) as u8)
+        }
+        _ => unreachable!("invalid graph node key: {key}"),
     }
 }
 
@@ -235,9 +237,8 @@ impl Layouter<'_> {
     }
 
     /// A label at world `(x, y)`.
-    fn label(&self, text: String, (x, y): (f32, f32), color: u32) -> Label {
-        let (tx, ty) = graph_coordinates(self.cam.ys_ToLocal(graph_point((x, y))));
-        (text, tx, ty, color)
+    fn label(&self, text: String, position: (f32, f32), color: u32) -> YsGraphLabel {
+        YsGraphLabel::new(text, self.cam.ys_ToLocal(graph_point(position)), color)
     }
 
     /// A pin at world `at`.
@@ -251,12 +252,6 @@ impl Layouter<'_> {
             source,
             usable,
         });
-    }
-
-    /// Node `n`, laid out in the world, as the camera shows it.
-    fn place(&mut self, mut n: NodeAt) {
-        n.geometry = n.geometry.ys_Project(self.cam);
-        self.out.nodes.push(n);
     }
 
     /// The In or Out panel's width: its title's and its rows' widest.
@@ -297,18 +292,19 @@ impl Layouter<'_> {
                 usable,
             );
         }
-        self.place(NodeAt {
-            node,
-            geometry: YsGraphNodeGeometry::new(
+        self.out.nodes.push(YsGraphNode::new(
+            node_key(node),
+            YsGraphNodeGeometry::new(
                 Vec2::new(x, y),
                 Vec2::new(pw, HEAD + self.view.sides.len() as f32 * ROW + 2.0),
                 HEAD,
                 1.0,
-            ),
-            title: panel_title(node),
-            awake: true,
+            )
+            .ys_Project(self.cam),
+            panel_title(node),
+            true,
             labels,
-        });
+        ));
     }
 
     /// The buses, under the In panel unless moved. Where each is.
@@ -342,18 +338,14 @@ impl Layouter<'_> {
                 }
             }
             let title = self.fit(&Strings::screen_alu_bus(&bus.side), BUS_W - TITLE_CUT);
-            self.place(NodeAt {
-                node,
-                geometry: YsGraphNodeGeometry::new(
-                    Vec2::new(x, y),
-                    Vec2::new(BUS_W, nh),
-                    HEAD,
-                    1.0,
-                ),
+            self.out.nodes.push(YsGraphNode::new(
+                node_key(node),
+                YsGraphNodeGeometry::new(Vec2::new(x, y), Vec2::new(BUS_W, nh), HEAD, 1.0)
+                    .ys_Project(self.cam),
                 title,
-                awake: true,
+                true,
                 labels,
-            });
+            ));
         }
         bus_at
     }
@@ -412,18 +404,19 @@ impl Layouter<'_> {
             format!("{} {} ({sleeping})", u16::from(chip.slot) + 1, chip.name)
         };
         let title = self.fit(&title, CHIP_W - TITLE_CUT);
-        self.place(NodeAt {
-            node,
-            geometry: YsGraphNodeGeometry::new(
+        self.out.nodes.push(YsGraphNode::new(
+            node_key(node),
+            YsGraphNodeGeometry::new(
                 Vec2::new(x, y),
                 Vec2::new(CHIP_W, chip_height(chip)),
                 HEAD,
                 1.0,
-            ),
+            )
+            .ys_Project(self.cam),
             title,
-            awake: chip.active,
+            chip.active,
             labels,
-        });
+        ));
     }
 }
 

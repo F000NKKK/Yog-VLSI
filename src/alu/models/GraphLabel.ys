@@ -1,0 +1,19 @@
+using System.Numerics;
+using Yog.Graphics;
+
+// A label owns its text for the lifetime of the layout.
+public sealed class GraphLabel {
+    private readonly string _text;
+    private readonly Vector2 _position;
+    private readonly u32 _color;
+
+    public GraphLabel(move string text, Vector2 position, u32 color) {
+        _text = move text;
+        _position = position;
+        _color = color;
+    }
+
+    public readonly void Paint(in ICanvas2D canvas, Vector2 offset, f32 scale) {
+        canvas.Text(_text, offset + _position, scale, _color);
+    }
+}
