@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: F000NKKK/Yog-Mod-Loader
-          ref: a4a81bf8c60f440b5ab4f85d053e9fcb9ebde224
+          ref: 489c8c1b0da103cc8dcadb33899ae282786cede5
           path: toolchain/Yog-Mod-Loader
       - name: Read pinned Substrate Data revision
         id: substrate-revision
