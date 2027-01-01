@@ -4,6 +4,7 @@ use crate::ui::workbench::BenchId;
 
 fn state() -> BenchState {
     BenchState {
+        session: 1,
         bench: BenchId {
             dimension: "fixture".into(),
             x: 0,

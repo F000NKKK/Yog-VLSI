@@ -12,10 +12,12 @@ const CONTAINER_REACH_SQUARED: f64 = 64.0;
 pub(super) struct Sessions {
     pending: HashMap<String, BenchId>,
     open: HashMap<String, Watcher>,
+    next_id: u64,
 }
 
 struct Watcher {
     bench: BenchId,
+    id: u64,
     last: Option<BenchState>,
 }
 
@@ -39,8 +41,20 @@ impl Sessions {
             && container == INVENTORY_MENU
             && bench.dimension == dimension
         {
-            self.open
-                .insert(player.to_owned(), Watcher { bench, last: None });
+            // Never reuse an identity, including a replacement at identical
+            // coordinates. Exhaustion refuses a new session instead of wrapping.
+            let Some(id) = self.next_id.checked_add(1) else {
+                return;
+            };
+            self.next_id = id;
+            self.open.insert(
+                player.to_owned(),
+                Watcher {
+                    bench,
+                    id,
+                    last: None,
+                },
+            );
         }
     }
 
@@ -67,22 +81,22 @@ impl Sessions {
         self.open.clear();
     }
 
-    pub(super) fn authorizes(&self, player: &str, bench: &BenchId) -> bool {
+    pub(super) fn authorizes(&self, player: &str, bench: &BenchId, id: u64) -> bool {
         self.open
             .get(player)
-            .is_some_and(|watcher| &watcher.bench == bench)
+            .is_some_and(|watcher| &watcher.bench == bench && watcher.id == id)
     }
 
-    pub(super) fn close_if_current(&mut self, player: &str, bench: &BenchId) {
-        if self.authorizes(player, bench) {
+    pub(super) fn close_if_current(&mut self, player: &str, bench: &BenchId, id: u64) {
+        if self.authorizes(player, bench, id) {
             self.closed(player);
         }
     }
 
-    pub(super) fn watching(&self) -> Vec<(String, BenchId)> {
+    pub(super) fn watching(&self) -> Vec<(String, BenchId, u64)> {
         self.open
             .iter()
-            .map(|(player, watcher)| (player.clone(), watcher.bench.clone()))
+            .map(|(player, watcher)| (player.clone(), watcher.bench.clone(), watcher.id))
             .collect()
     }
 
@@ -90,16 +104,20 @@ impl Sessions {
         let Some(watcher) = self.open.get_mut(player) else {
             return false;
         };
-        if watcher.bench != state.bench || watcher.last.as_ref() == Some(state) {
+        if watcher.bench != state.bench
+            || watcher.id != state.session
+            || watcher.last.as_ref() == Some(state)
+        {
             return false;
         }
         watcher.last = Some(state.clone());
         true
     }
 
-    pub(super) fn refresh(&mut self, player: &str, bench: &BenchId) {
+    pub(super) fn refresh(&mut self, player: &str, bench: &BenchId, id: u64) {
         if let Some(watcher) = self.open.get_mut(player)
             && &watcher.bench == bench
+            && watcher.id == id
         {
             watcher.last = None;
         }

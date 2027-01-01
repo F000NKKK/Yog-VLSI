@@ -88,6 +88,7 @@ pub enum BlueprintView {
 #[derive(Debug, Clone, PartialEq, Schema)]
 pub struct BenchState {
     pub bench: BenchId,
+    pub session: u64,
     pub stored: Amounts,
     pub blueprint: BlueprintView,
     /// The chip slot is empty (a fabricated chip can come out).
@@ -111,6 +112,12 @@ enum Request {
     },
 }
 
+#[derive(Debug, Schema)]
+struct SessionRequest {
+    session: u64,
+    request: Request,
+}
+
 // ── The screen's view model ──────────────────────────────────────────────────
 
 /// One line of the fabrication cost.
@@ -131,11 +138,32 @@ pub struct WorkbenchVm {
     template: usize,
 }
 
-impl ViewModel for WorkbenchVm {}
+impl ViewModel for WorkbenchVm {
+    fn on_close(&mut self, _cx: &mut Cx<'_, Self>) {
+        *self = Self::default();
+    }
+}
 
 impl WorkbenchVm {
     /// The server's latest word on the open workbench.
     pub fn apply(&mut self, state: BenchState) {
+        if state.session == 0
+            || self
+                .state
+                .as_ref()
+                .is_some_and(|previous| previous.session > state.session)
+        {
+            return;
+        }
+        if self
+            .state
+            .as_ref()
+            .is_none_or(|previous| previous.session != state.session)
+        {
+            self.name.clear();
+            self.tier = None;
+            self.template = 0;
+        }
         self.presentation = Presentation::project(&state);
         self.state = Some(state);
     }
@@ -294,6 +322,9 @@ impl WorkbenchVm {
     }
 
     pub fn create(&mut self) {
+        if !self.can_create() {
+            return;
+        }
         if let Some(s) = &self.state {
             let design = self.template();
             // Unnamed, it's called what it starts as.
@@ -301,34 +332,49 @@ impl WorkbenchVm {
                 .filter(|n| !n.is_empty())
                 .or(design.clone())
                 .unwrap_or_default();
-            send(&Request::Create {
-                bench: s.bench.clone(),
-                name,
-                tier: self.tier(),
-                design,
-            });
+            send(
+                s.session,
+                Request::Create {
+                    bench: s.bench.clone(),
+                    name,
+                    tier: self.tier(),
+                    design,
+                },
+            );
             self.name.clear();
         }
     }
     pub fn edit(&mut self) {
+        if !self.has_design() {
+            return;
+        }
         if let Some(s) = &self.state {
-            send(&Request::Edit {
-                bench: s.bench.clone(),
-            });
+            send(
+                s.session,
+                Request::Edit {
+                    bench: s.bench.clone(),
+                },
+            );
         }
     }
     pub fn fabricate(&mut self) {
+        if !self.can_fabricate() {
+            return;
+        }
         if let Some(s) = &self.state {
-            send(&Request::Fabricate {
-                bench: s.bench.clone(),
-            });
+            send(
+                s.session,
+                Request::Fabricate {
+                    bench: s.bench.clone(),
+                },
+            );
         }
     }
 }
 
 /// The game's name of item or block `id`.
-fn send(request: &Request) {
-    let bytes = yog_api::yog_data::to_bytes(request);
+fn send(session: u64, request: Request) {
+    let bytes = yog_api::yog_data::to_bytes(&SessionRequest { session, request });
     yog_api::event::net::send_to_server(REQUEST_CHANNEL, &bytes);
 }
 
@@ -398,9 +444,10 @@ fn blueprint_in(bench: &BenchId) -> (BlueprintView, Option<Blueprint>) {
     }
 }
 
-fn state_of(bench: &BenchId) -> BenchState {
+fn state_of(bench: &BenchId, session: u64) -> BenchState {
     BenchState {
         bench: bench.clone(),
+        session,
         stored: STORES.lock().get(bench).copied().unwrap_or_default(),
         blueprint: blueprint_in(bench).0,
         chip_free: yog_api::event::block::inventory_slot(&bench.dimension, bench.pos(), CHIP_SLOT)
@@ -420,16 +467,16 @@ pub fn tick() {
         return;
     }
     let watchers = SESSIONS.lock().watching();
-    for (player, bench) in watchers {
-        if !SESSIONS.lock().authorizes(&player, &bench) {
+    for (player, bench, session) in watchers {
+        if !SESSIONS.lock().authorizes(&player, &bench, session) {
             continue;
         }
         if !bench.is_live(&player) {
-            SESSIONS.lock().close_if_current(&player, &bench);
+            SESSIONS.lock().close_if_current(&player, &bench, session);
             continue;
         }
         absorb(&bench);
-        let state = state_of(&bench);
+        let state = state_of(&bench, session);
         if SESSIONS.lock().changed(&player, &state) {
             let bytes = yog_api::yog_data::to_bytes(&state);
             yog_api::event::net::send_to_player(&player, STATE_CHANNEL, &bytes);
@@ -578,16 +625,20 @@ pub fn setup(registry: &mut Registry) {
     });
 
     registry.on_packet(REQUEST_CHANNEL, |ev| {
-        let Ok(request) = yog_api::yog_data::read_bytes::<Request>(&ev.payload) else {
+        let Ok(SessionRequest { session, request }) =
+            yog_api::yog_data::read_bytes::<SessionRequest>(&ev.payload)
+        else {
             return;
         };
         let bench = request.bench().clone();
         // Reject unrelated targets before looking at player or block state.
-        if !SESSIONS.lock().authorizes(&ev.player, &bench) {
+        if !SESSIONS.lock().authorizes(&ev.player, &bench, session) {
             return;
         }
         if !bench.is_live(&ev.player) {
-            SESSIONS.lock().close_if_current(&ev.player, &bench);
+            SESSIONS
+                .lock()
+                .close_if_current(&ev.player, &bench, session);
             return;
         }
         let reply = run_request(&ev.player, request);
@@ -595,7 +646,7 @@ pub fn setup(registry: &mut Registry) {
             yog_api::event::chat::actionbar(&ev.player, &reply);
         }
         // Whatever changed shows on the next look.
-        SESSIONS.lock().refresh(&ev.player, &bench);
+        SESSIONS.lock().refresh(&ev.player, &bench, session);
     });
 
     // Use Post is accepted, but still precedes the vanilla menu opening.
@@ -665,6 +716,7 @@ mod tests {
 
     fn state(stored: Amounts, blueprint: BlueprintView) -> BenchState {
         BenchState {
+            session: 1,
             bench: BenchId {
                 dimension: "minecraft:overworld".into(),
                 x: 0,
@@ -735,6 +787,60 @@ mod tests {
         ));
         assert!(h.vm().can_fabricate());
         assert_eq!(h.vm().cost_rows().len(), 2);
+    }
+
+    #[test]
+    fn client_draft_tracks_session_not_coordinates() {
+        let mut h = yog_kit::testing::TestHost::<View>::new(WorkbenchVm::default());
+        h.open();
+        let initial = state([0; 6], BlueprintView::Blank);
+        h.vm_mut().apply(initial.clone());
+        h.vm_mut().name = "Adder".into();
+        h.vm_mut().next_tier();
+        h.vm_mut().next_template();
+        h.vm_mut().apply(initial.clone());
+        assert_eq!(h.vm().name, "Adder");
+        assert_eq!(h.vm().tier(), Tier::ALL[1]);
+        h.vm_mut().apply(BenchState {
+            session: 2,
+            ..initial.clone()
+        });
+        assert!(h.vm().name.is_empty());
+        assert_eq!(h.vm().tier(), Tier::ALL[0]);
+        assert_eq!(h.vm().template, 0);
+        h.vm_mut().name = "New draft".into();
+        h.vm_mut().apply(initial);
+        assert_eq!(h.vm().name, "New draft");
+        assert_eq!(h.vm().state.as_ref().unwrap().session, 2);
+        h.close();
+        assert!(h.vm().state.is_none());
+        assert!(!h.vm().can_create());
+    }
+
+    #[test]
+    fn request_and_state_wire_preserve_session_identity() {
+        let state = BenchState {
+            session: u64::MAX,
+            ..state([0; 6], BlueprintView::Blank)
+        };
+        let request = SessionRequest {
+            session: state.session,
+            request: Request::Create {
+                bench: state.bench.clone(),
+                name: "Fixture".into(),
+                tier: Tier::ALL[0],
+                design: None,
+            },
+        };
+        let bytes = yog_api::yog_data::to_bytes(&request);
+        let decoded = yog_api::yog_data::read_bytes::<SessionRequest>(&bytes).unwrap();
+        assert_eq!(decoded.session, u64::MAX);
+        assert_eq!(decoded.request.bench(), &state.bench);
+        let bytes = yog_api::yog_data::to_bytes(&state);
+        assert_eq!(
+            yog_api::yog_data::read_bytes::<BenchState>(&bytes).unwrap(),
+            state
+        );
     }
 
     /// The screen's resource slots take what the resources' table says they're worth.

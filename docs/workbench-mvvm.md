@@ -43,6 +43,18 @@ heights use floats. The authored-source JVM test
 projections to an independent integer reference, including unsigned
 extrema, unit sizes and the fabrication gates.
 
+## Session protocol
+
+Each accepted inventory opening gets a monotonic, nonzero server session ID.
+State updates and blueprint commands carry that ID, and the server accepts
+requests only from its current player/bench/session. Reopening or replacing
+a bench at the same coordinates is a new session; an old packet cannot edit
+it or clear its draft. On session replacement the client resets its draft;
+it drops stale state and refuses commands without an active session.
+Both client and server must run the same mod build for this packet schema.
+The host regression suite covers replacement, delayed state, stale requests,
+close, generation exhaustion and exact unsigned packet round trips.
+
 ## Historical beta.8 verification
 
 Yog CLI 0.61.0 from Loader source 5c549655, actual Rust 1.100, JDK 21

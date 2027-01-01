@@ -10,6 +10,14 @@ fn bench(x: i32) -> BenchId {
     }
 }
 
+fn identity(s: &Sessions, player: &str) -> u64 {
+    s.open.get(player).map_or(0, |watcher| watcher.id)
+}
+
+fn authorized(s: &Sessions, player: &str, bench: &BenchId) -> bool {
+    s.authorizes(player, bench, identity(s, player))
+}
+
 fn open(s: &mut Sessions, player: &str, bench: &BenchId) {
     s.begin_use(player);
     s.accepted_use(player, bench.clone());
@@ -22,18 +30,18 @@ fn only_accepted_use_and_matching_open_authorize_the_target() {
     let b = bench(2);
     let mut s = Sessions::default();
     s.opened("alice", INVENTORY_MENU, "fixture");
-    assert!(!s.authorizes("alice", &a));
+    assert!(!authorized(&s, "alice", &a));
     s.accepted_use("alice", a.clone());
-    assert!(!s.authorizes("alice", &a));
+    assert!(!authorized(&s, "alice", &a));
     s.opened("alice", "minecraft:chest", "fixture");
-    assert!(!s.authorizes("alice", &a));
+    assert!(!authorized(&s, "alice", &a));
     s.accepted_use("alice", a.clone());
     s.opened("alice", INVENTORY_MENU, "other");
-    assert!(!s.authorizes("alice", &a));
+    assert!(!authorized(&s, "alice", &a));
     open(&mut s, "alice", &a);
-    assert!(s.authorizes("alice", &a));
-    assert!(!s.authorizes("alice", &b));
-    assert!(!s.authorizes("bob", &a));
+    assert!(authorized(&s, "alice", &a));
+    assert!(!authorized(&s, "alice", &b));
+    assert!(!authorized(&s, "bob", &a));
 }
 
 #[test]
@@ -44,19 +52,19 @@ fn pending_expiry_cancel_and_old_menu_close_are_distinct() {
     s.accepted_use("alice", a.clone());
     s.expire_pending();
     s.opened("alice", INVENTORY_MENU, "fixture");
-    assert!(!s.authorizes("alice", &a));
+    assert!(!authorized(&s, "alice", &a));
     s.accepted_use("alice", a.clone());
     s.begin_use("alice");
     s.opened("alice", INVENTORY_MENU, "fixture");
-    assert!(!s.authorizes("alice", &a));
+    assert!(!authorized(&s, "alice", &a));
     open(&mut s, "alice", &a);
     s.accepted_use("alice", b.clone());
     s.closed("alice"); // openMenu closes the old menu before Open Post
-    assert!(!s.authorizes("alice", &a));
+    assert!(!authorized(&s, "alice", &a));
     s.opened("alice", INVENTORY_MENU, "fixture");
-    assert!(s.authorizes("alice", &b));
+    assert!(authorized(&s, "alice", &b));
     s.closed("alice");
-    assert!(!s.authorizes("alice", &b));
+    assert!(!authorized(&s, "alice", &b));
 }
 
 #[test]
@@ -68,14 +76,15 @@ fn removing_a_bench_or_leaving_cannot_revoke_another_session() {
     open(&mut s, "bob", &b);
     s.accepted_use("carol", a.clone());
     s.invalidate(&a);
-    assert!(!s.authorizes("alice", &a));
-    assert!(s.authorizes("bob", &b));
+    assert!(!authorized(&s, "alice", &a));
+    assert!(authorized(&s, "bob", &b));
     s.opened("carol", INVENTORY_MENU, "fixture");
-    assert!(!s.authorizes("carol", &a));
-    s.close_if_current("bob", &a);
-    assert!(s.authorizes("bob", &b));
+    assert!(!authorized(&s, "carol", &a));
+    let bob = identity(&s, "bob");
+    s.close_if_current("bob", &a, bob);
+    assert!(authorized(&s, "bob", &b));
     s.left("bob");
-    assert!(!s.authorizes("bob", &b));
+    assert!(!authorized(&s, "bob", &b));
     open(&mut s, "alice", &a);
     s.clear();
     assert!(s.watching().is_empty());
@@ -89,13 +98,14 @@ fn state_updates_only_go_to_the_current_open_bench() {
     open(&mut s, "alice", &a);
     let state = BenchState {
         bench: a.clone(),
+        session: identity(&s, "alice"),
         stored: [0; 6],
         blueprint: BlueprintView::None,
         chip_free: true,
     };
     assert!(s.changed("alice", &state));
     assert!(!s.changed("alice", &state));
-    s.refresh("alice", &a);
+    s.refresh("alice", &a, state.session);
     assert!(s.changed("alice", &state));
     open(&mut s, "alice", &b);
     assert!(!s.changed("alice", &state));
@@ -111,4 +121,51 @@ fn checks_exact_block_dimension_and_vanilla_center_reach() {
     assert!(a.is_workbench(WORKBENCH_ID));
     assert!(a.is_workbench(&format!("{WORKBENCH_ID}[facing=north]")));
     assert!(!a.is_workbench(&format!("{WORKBENCH_ID}_part")));
+}
+
+#[test]
+fn same_coordinates_are_not_same_session_after_reopen_or_replacement() {
+    let a = bench(1);
+    let mut s = Sessions::default();
+    open(&mut s, "alice", &a);
+    let old = identity(&s, "alice");
+    assert_ne!(old, 0);
+    let previous = BenchState {
+        bench: a.clone(),
+        session: old,
+        stored: [0; 6],
+        blueprint: BlueprintView::None,
+        chip_free: true,
+    };
+    assert!(s.changed("alice", &previous));
+    s.invalidate(&a);
+    open(&mut s, "alice", &a);
+    let new = identity(&s, "alice");
+    assert_ne!(old, new);
+    assert!(!s.authorizes("alice", &a, old));
+    assert!(s.authorizes("alice", &a, new));
+    assert!(!s.changed("alice", &previous));
+    s.close_if_current("alice", &a, old);
+    assert!(s.authorizes("alice", &a, new));
+    let current = BenchState {
+        session: new,
+        ..previous
+    };
+    assert!(s.changed("alice", &current));
+    s.refresh("alice", &a, old);
+    assert!(!s.changed("alice", &current));
+    s.clear();
+    open(&mut s, "alice", &a);
+    assert_ne!(identity(&s, "alice"), new);
+}
+
+#[test]
+fn exhausted_generation_never_wraps_to_a_valid_identity() {
+    let mut s = Sessions {
+        next_id: u64::MAX,
+        ..Default::default()
+    };
+    let a = bench(1);
+    open(&mut s, "alice", &a);
+    assert!(s.watching().is_empty());
 }
