@@ -1,8 +1,120 @@
 using System.Collections.Generic;
+using Yog;
 
-// A fresh instance projects a single authoritative native snapshot. No
-// mutable inventory or world target crosses the script view-model boundary.
+// One generated screen host owns this model and its current editing session.
 public sealed class WorkbenchViewModel {
+    private BoardScreenSession _generation = new BoardScreenSession();
+    private WorkbenchSnapshot? _snapshot = null;
+    private i32 _tier = 0;
+    private i32 _template = 0;
+    private List<WorkbenchMaterialView> _materials = new List<WorkbenchMaterialView>();
+    private List<WorkbenchCostRow> _costRows = new List<WorkbenchCostRow>();
+    private bool _canFabricate = false;
+
+    public string Name { get; set; } = "";
+    public bool NoBlueprint => _snapshot == null || _snapshot.BlueprintState == 0;
+    public bool Blank => _snapshot != null && _snapshot.BlueprintState == 1;
+    public bool HasDesign => _snapshot != null && _snapshot.BlueprintState == 2;
+    public string DesignName => _snapshot != null && HasDesign ? _snapshot.DesignName : "";
+    public string DesignTier => _snapshot != null && HasDesign ? Res.Strings.ScreenWorkbenchDesignTier.With(
+        _snapshot.DesignTier, _snapshot.Ports, _snapshot.Blocks).Resolve() : "";
+    public bool CanCreate => Blank && (Name.Trim().Length != 0 || _template > 0);
+    public bool CanFabricate => HasDesign && _canFabricate;
+    public List<WorkbenchCostRow> CostRows => _costRows;
+    public string TierText => _snapshot == null ? "" :
+        Res.Strings.ScreenWorkbenchTier.With(_snapshot.Tiers[_tier]).Resolve();
+    public string TemplateText => Res.Strings.ScreenWorkbenchTemplate.With(
+        _snapshot == null || _template == 0 ? Res.Strings.ScreenWorkbenchTemplateEmpty.Resolve() :
+            _snapshot.Templates[_template - 1]).Resolve();
+
+    public u64 Open() {
+        Reset();
+        return _generation.Open();
+    }
+
+    public void Close() {
+        _generation.Close();
+        Reset();
+    }
+
+    private void Reset() {
+        _snapshot = null;
+        _materials.Clear();
+        _costRows.Clear();
+        _canFabricate = false;
+        Name = "";
+        _tier = 0;
+        _template = 0;
+    }
+
+    public bool Apply(WorkbenchSnapshot snapshot) {
+        if (!_generation.Matches(snapshot.Generation) || snapshot.Session == 0u64
+            || (_snapshot != null && _snapshot.Session != snapshot.Session)
+            || snapshot.BlueprintState < 0 || snapshot.BlueprintState > 2
+            || snapshot.Materials.Length != 6 || snapshot.Tiers.Length == 0) {
+            return false;
+        }
+        let mut rows = new List<WorkbenchMaterialView>();
+        let mut cost = new List<WorkbenchCostRow>();
+        let mut canFabricate = snapshot.BlueprintState == 2 && snapshot.ChipFree;
+        foreach (WorkbenchMaterialState material in snapshot.Materials) {
+            if (material.Unit == 0u64) { return false; }
+            let balance = new MaterialBalance((decimal)material.Stored, (decimal)material.Required, (decimal)material.Unit);
+            rows.Add(new WorkbenchMaterialView(balance.Stored, balance.Required, balance.Vial(16.0f32, 6.0f32), balance.CostMet));
+            canFabricate = canFabricate && balance.CostMet;
+            if (snapshot.BlueprintState == 2 && material.Required > 0u64) {
+                cost.Add(new WorkbenchCostRow(Res.Strings.ScreenWorkbenchCostRow.With(
+                    material.Name, balance.Required, balance.Stored).Resolve(),
+                    balance.CostMet ? Res.Colors.WorkbenchCostMet : Res.Colors.WorkbenchCostShort));
+            }
+        }
+        if (snapshot.BlueprintState == 2 && cost.Count == 0) {
+            cost.Add(new WorkbenchCostRow(Res.Strings.ScreenWorkbenchFree.Resolve(), Res.Colors.WorkbenchCostMet));
+        }
+        if (_snapshot == null) {
+            Name = "";
+            _tier = 0;
+            _template = 0;
+        }
+        if (_tier >= snapshot.Tiers.Length) { _tier = 0; }
+        if (_template > snapshot.Templates.Length) { _template = 0; }
+        _snapshot = move snapshot;
+        _materials = move rows;
+        _costRows = move cost;
+        _canFabricate = canFabricate;
+        return true;
+    }
+
+    public string Amount(i32 index) => _snapshot == null ? "0" : _materials[index].Stored;
+    public f32 Vial(i32 index) => _snapshot == null ? 0.0f32 : _materials[index].Vial;
+    public string ResourceTooltip(i32 index) {
+        if (_snapshot == null) { return ""; }
+        let material = _snapshot.Materials[index];
+        return Res.Strings.ScreenWorkbenchResourceTooltip.With(
+            material.Name, ((decimal)material.Stored).ToString(), material.Inputs).Resolve();
+    }
+
+    public void NextTier() {
+        if (_snapshot != null && Blank) { _tier = (_tier + 1) % _snapshot.Tiers.Length; }
+    }
+
+    public void NextTemplate() {
+        if (_snapshot != null && Blank) { _template = (_template + 1) % (_snapshot.Templates.Length + 1); }
+    }
+
+    public WorkbenchCommand? Create() {
+        if (_snapshot == null || !CanCreate) { return null; }
+        let mut name = Name.Trim();
+        if (name.Length == 0) { name = _snapshot.Templates[_template - 1]; }
+        return new WorkbenchCommand(_snapshot.Generation, _snapshot.Session, 0, name, _tier, _template);
+    }
+
+    public WorkbenchCommand? Edit() => _snapshot != null && HasDesign ?
+        new WorkbenchCommand(_snapshot.Generation, _snapshot.Session, 1, "", 0, 0) : null;
+
+    public WorkbenchCommand? Fabricate() => _snapshot != null && CanFabricate ?
+        new WorkbenchCommand(_snapshot.Generation, _snapshot.Session, 2, "", 0, 0) : null;
+
     public readonly WorkbenchPresentation Project(in u64[] stored, in u64[] cost, in u64[] units,
         bool hasDesign, bool chipFree, f32 vialHeight, f32 fullLog10) {
         let mut rows = new List<WorkbenchMaterialView>();

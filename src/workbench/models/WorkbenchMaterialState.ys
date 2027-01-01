@@ -1,0 +1,2 @@
+/// Authoritative inventory balance, expressed in the resource's base units.
+public record WorkbenchMaterialState(string Name, string Inputs, u64 Stored, u64 Required, u64 Unit);

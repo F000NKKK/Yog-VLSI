@@ -1,0 +1,3 @@
+/// A request relative to the current session, not a world target.
+public record WorkbenchCommand(u64 Generation, u64 Session, i32 Action,
+    string Name, i32 Tier, i32 Template);

@@ -1,47 +1,28 @@
 # Workbench presentation on Yog Script
 
-The Workbench's presentation computation now has an authored
-workbench/view_models/WorkbenchViewModel.ys, a workbench/models/MaterialBalance.ys object and
-separate typed presentation records. workbench/views/script/Workbench.ys is only the
-transport entry point required by Loader beta.8 ([Provide] must be static).
-All calculations belong to the instance, with no global model state.
+The Workbench uses the authored `views/script/Workbench.yui`,
+`views/script/Workbench.ys` and `view_models/WorkbenchViewModel.ys`.
+The generated screen host owns the model and calls its open/close hooks
+and action handlers. The original Rust ViewModel and opt-in presentation
+fallback have been removed. The design keeps the inventory layout, slot
+filters, dynamic vial height, dynamic cost-row color and server protocol.
 
 ## Current scope
 
-The original inventory screen and Rust-generated renderer remain in place.
-Beta.8's script-YUI generator does not yet support the Workbench's dynamic
-column height (the resource vials) or cost-row label color. Replacing those
-bindings with a visual approximation would not preserve the screen. The
-full YUI conversion is deferred until these binding targets are supported.
-Native inventory slots, resource stores, cost calculation, blueprint
-commands, world changes, packet and persistence formats are unchanged by
-this presentation-only change. The existing native server remains the
-only authority for fabrication. No new server edit permission is
-introduced by the projection.
+The model owns the editing session, draft, tier/template selection, material
+presentation, affordability and command construction. The remaining native
+client adapter supplies localized catalog names, typed snapshots and validated
+packet routing. The native server still owns actual inventory, fabrication,
+authorization and persistence. No client command grants new permissions.
 
-To try the projection, start a disposable Minecraft client with
-YOG_VLSI_SCRIPT_WORKBENCH=1. Without that variable the original view-model
-calculation is used. On each new server-provided BenchState, the native
-view model requests a single typed script presentation with the stored
-and required amounts, catalog units, chip-slot status and vial dimensions.
-The script handles compact amount text, required amount text, logarithmic
-vial height, per-resource affordability and the combined fabrication
-availability. Native formats the localized labels and retains the actual
-resource inventory, slots, commands and prices. Getters read the cached
-result without calling into JNI per widget. A missing or malformed reply
-falls back to the native presentation, not an earlier stale snapshot.
-Native validates the count, vial range and affordability against the
-original state; a script reply cannot enable fabrication without the
-stored material and free chip slot.
-
-Balances use typed `u64` arrays end to end. The JVM generator converts the
-unsigned carrier directly to an exact decimal, preserving the complete
-range through `u64::MAX` without a signed-value adapter in VLSI. Prices
-are neither rounded nor sent as floating-point numbers. Only visual vial
-heights use floats. The authored-source JVM test
-`tools/script-parity/run-workbench-unsigned-jvm-local.sh` compares 6,144
-projections to an independent integer reference, including unsigned
-extrema, unit sizes and the fabrication gates.
+Balances use typed `u64` fields and exact decimal computations. Only visual
+vial heights use floats. The authored-source regression
+`tools/script-parity/run-workbench-codebehind-local.sh` generates the actual
+YUI and resource bindings, builds them with JDK 21, evaluates the real binding
+operations and lifecycle, and decodes command frames with the SDK codec at a
+controlled transport boundary. It also checks 6,144 unsigned projections
+against an independent reference, including `u64::MAX`.
+This is a generated-code regression, not a Minecraft rendering or gameplay test.
 
 ## Session protocol
 

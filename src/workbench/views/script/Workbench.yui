@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The VLSI Workbench's inventory screen. View model: WorkbenchVm in workbench.rs. -->
+<!-- The VLSI Workbench inventory screen, authored in Yog Script. -->
 <Screen id="yog-vlsi:workbench"
         width="276"
         height="222"
         anchor="center"
         theme="minecraft:vanilla"
-        x:ViewModel="WorkbenchVm">
+        x:Registration="Manual"
+        x:Class="Workbench"
+        x:ViewModel="WorkbenchViewModel"
+        on_open="Opened"
+        on_close="Closed">
     <Screen.Resources>
         <Style x:Key="Header" target="Label" no_wrap="true" />
         <Style x:Key="Count" target="Label" w="22" font_scale="0.7" no_wrap="true" />
@@ -33,55 +37,55 @@
                 <Label style="@Header" text="@res:Strings.screen.workbench.resources" />
                 <Row gap="4">
                     <Column gap="2">
-                        <Row gap="2" align="center" tooltip="{x:Bind resource_tooltip(Resource::Redstone)}">
+                        <Row gap="2" align="center" tooltip="{x:Bind ResourceTooltip(0)}">
                             <Slot index="1" accepts="#yog:dusts/redstone #yog:storage_blocks/redstone" />
                             <Column style="@Vial">
                                 <Spacer flex="1" />
-                                <Column style="@Fill" h="{x:Bind vial(Resource::Redstone)}" bg="@res:Colors.vial.redstone" />
+                                <Column style="@Fill" h="{x:Bind Vial(0)}" bg="@res:Colors.vial.redstone" />
                             </Column>
-                            <Label style="@Count" text="{x:Bind amount(Resource::Redstone)}" />
+                            <Label style="@Count" text="{x:Bind Amount(0)}" />
                         </Row>
-                        <Row gap="2" align="center" tooltip="{x:Bind resource_tooltip(Resource::Iron)}">
+                        <Row gap="2" align="center" tooltip="{x:Bind ResourceTooltip(1)}">
                             <Slot index="2" accepts="#yog:nuggets/iron #yog:ingots/iron #yog:storage_blocks/iron" />
                             <Column style="@Vial">
                                 <Spacer flex="1" />
-                                <Column style="@Fill" h="{x:Bind vial(Resource::Iron)}" bg="@res:Colors.vial.iron" />
+                                <Column style="@Fill" h="{x:Bind Vial(1)}" bg="@res:Colors.vial.iron" />
                             </Column>
-                            <Label style="@Count" text="{x:Bind amount(Resource::Iron)}" />
+                            <Label style="@Count" text="{x:Bind Amount(1)}" />
                         </Row>
-                        <Row gap="2" align="center" tooltip="{x:Bind resource_tooltip(Resource::Gold)}">
+                        <Row gap="2" align="center" tooltip="{x:Bind ResourceTooltip(2)}">
                             <Slot index="3" accepts="#yog:nuggets/gold #yog:ingots/gold #yog:storage_blocks/gold" />
                             <Column style="@Vial">
                                 <Spacer flex="1" />
-                                <Column style="@Fill" h="{x:Bind vial(Resource::Gold)}" bg="@res:Colors.vial.gold" />
+                                <Column style="@Fill" h="{x:Bind Vial(2)}" bg="@res:Colors.vial.gold" />
                             </Column>
-                            <Label style="@Count" text="{x:Bind amount(Resource::Gold)}" />
+                            <Label style="@Count" text="{x:Bind Amount(2)}" />
                         </Row>
                     </Column>
                     <Column gap="2">
-                        <Row gap="2" align="center" tooltip="{x:Bind resource_tooltip(Resource::Quartz)}">
+                        <Row gap="2" align="center" tooltip="{x:Bind ResourceTooltip(3)}">
                             <Slot index="4" accepts="#yog:gems/quartz #yog:storage_blocks/quartz" />
                             <Column style="@Vial">
                                 <Spacer flex="1" />
-                                <Column style="@Fill" h="{x:Bind vial(Resource::Quartz)}" bg="@res:Colors.vial.quartz" />
+                                <Column style="@Fill" h="{x:Bind Vial(3)}" bg="@res:Colors.vial.quartz" />
                             </Column>
-                            <Label style="@Count" text="{x:Bind amount(Resource::Quartz)}" />
+                            <Label style="@Count" text="{x:Bind Amount(3)}" />
                         </Row>
-                        <Row gap="2" align="center" tooltip="{x:Bind resource_tooltip(Resource::Wood)}">
+                        <Row gap="2" align="center" tooltip="{x:Bind ResourceTooltip(4)}">
                             <Slot index="5" accepts="#yog:logs" />
                             <Column style="@Vial">
                                 <Spacer flex="1" />
-                                <Column style="@Fill" h="{x:Bind vial(Resource::Wood)}" bg="@res:Colors.vial.wood" />
+                                <Column style="@Fill" h="{x:Bind Vial(4)}" bg="@res:Colors.vial.wood" />
                             </Column>
-                            <Label style="@Count" text="{x:Bind amount(Resource::Wood)}" />
+                            <Label style="@Count" text="{x:Bind Amount(4)}" />
                         </Row>
-                        <Row gap="2" align="center" tooltip="{x:Bind resource_tooltip(Resource::Stone)}">
+                        <Row gap="2" align="center" tooltip="{x:Bind ResourceTooltip(5)}">
                             <Slot index="6" accepts="#yog:cobblestones #yog:stones" />
                             <Column style="@Vial">
                                 <Spacer flex="1" />
-                                <Column style="@Fill" h="{x:Bind vial(Resource::Stone)}" bg="@res:Colors.vial.cobblestone" />
+                                <Column style="@Fill" h="{x:Bind Vial(5)}" bg="@res:Colors.vial.cobblestone" />
                             </Column>
-                            <Label style="@Count" text="{x:Bind amount(Resource::Stone)}" />
+                            <Label style="@Count" text="{x:Bind Amount(5)}" />
                         </Row>
                     </Column>
                 </Row>
@@ -98,39 +102,39 @@
                     <Label x:Name="no_blueprint"
                            text="@res:Strings.screen.workbench.no_blueprint"
                            color="#FF505050"
-                           visible="{x:Bind no_blueprint()}" />
+                           visible="{x:Bind NoBlueprint}" />
                     <Label x:Name="design_name"
                            flex="1"
-                           text="{x:Bind design_name()}"
+                           text="{x:Bind DesignName}"
                            ellipsis="true"
-                           visible="{x:Bind has_design()}" />
+                           visible="{x:Bind HasDesign}" />
                 </Row>
 
                 <!-- A blank blueprint: name and tier, then Create. -->
-                <Column gap="3" visible="{x:Bind blank()}">
+                <Column gap="3" visible="{x:Bind Blank}">
                     <TextBox x:Name="name"
                              w="100%"
                              h="14"
                              max_length="32"
-                             text="{x:Bind name, Mode=TwoWay}"
+                             text="{x:Bind Name, Mode=TwoWay}"
                              placeholder="@res:Strings.screen.workbench.name_placeholder" />
-                    <Button x:Name="tier" style="@Action" text="{x:Bind tier_text()}" d:text="@res:Strings.tier_wood" command="{x:Bind next_tier()}" />
-                    <Button x:Name="template" style="@Action" text="{x:Bind template_text()}" d:text="@res:Strings.screen.workbench.template_empty" command="{x:Bind next_template()}" />
+                    <Button x:Name="tier" style="@Action" text="{x:Bind TierText}" d:text="@res:Strings.tier_wood" command="{x:Bind NextTier()}" />
+                    <Button x:Name="template" style="@Action" text="{x:Bind TemplateText}" d:text="@res:Strings.screen.workbench.template_empty" command="{x:Bind NextTemplate()}" />
                     <Button x:Name="create"
                             style="@Action"
                             text="@res:Strings.screen.workbench.create"
-                            enabled="{x:Bind can_create()}"
-                            command="{x:Bind create()}" />
+                            enabled="{x:Bind CanCreate}"
+                            on_click="Create" />
                 </Column>
 
                 <!-- A design: what it is and what it costs. -->
-                <Column gap="1" visible="{x:Bind has_design()}">
-                    <Label x:Name="design_tier" text="{x:Bind design_tier()}" font_scale="0.7" no_wrap="true" />
+                <Column gap="1" visible="{x:Bind HasDesign}">
+                    <Label x:Name="design_tier" text="{x:Bind DesignTier}" font_scale="0.7" no_wrap="true" />
                     <Label style="@Header" margin="3 0 0 0" text="@res:Strings.screen.workbench.cost" />
-                    <ItemsControl x:Name="cost" w="100%" gap="1" items="{x:Bind cost_rows()}">
+                    <ItemsControl x:Name="cost" w="100%" gap="1" items="{x:Bind CostRows}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="CostRow">
-                                <Label w="100%" text="{x:Bind text}" color="{x:Bind color}" font_scale="0.7" no_wrap="true" />
+                            <DataTemplate x:DataType="WorkbenchCostRow">
+                                <Label w="100%" text="{x:Bind Text}" color="{x:Bind Color}" font_scale="0.7" no_wrap="true" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -144,13 +148,13 @@
                 <Button x:Name="edit"
                         style="@Action"
                         text="@res:Strings.screen.workbench.edit"
-                        enabled="{x:Bind has_design()}"
-                        command="{x:Bind edit()}" />
+                        enabled="{x:Bind HasDesign}"
+                        on_click="Edit" />
                 <Button x:Name="fabricate"
                         style="@Action"
                         text="@res:Strings.screen.workbench.fabricate"
-                        enabled="{x:Bind can_fabricate()}"
-                        command="{x:Bind fabricate()}" />
+                        enabled="{x:Bind CanFabricate}"
+                        on_click="Fabricate" />
             </Column>
         </Row>
     </Grid>

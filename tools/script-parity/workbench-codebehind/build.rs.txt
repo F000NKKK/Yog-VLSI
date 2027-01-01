@@ -1,0 +1,16 @@
+use std::{env,fs,path::PathBuf};
+use yog_script_build::{JvmBuild,build_jar};
+fn main(){
+ let args:Vec<PathBuf>=env::args_os().skip(1).map(PathBuf::from).collect();
+ let [root,api,javac,work]=args.as_slice() else {panic!("mod, API jar, javac, work directory required")};
+ let source_paths=[
+ "obj/generated/GeneratedYui776f726b62656e63682f76696577732f7363726970742f576f726b62656e6368.yui.g.ys",
+ "obj/generated/res.g.ys","src/board/services/BoardScreenSession.ys",
+ "src/workbench/views/script/Workbench.ys","src/workbench/view_models/WorkbenchViewModel.ys",
+ "src/workbench/models/MaterialBalance.ys","src/workbench/models/WorkbenchMaterialView.ys","src/workbench/models/WorkbenchPresentation.ys",
+ "src/workbench/models/WorkbenchSnapshot.ys","src/workbench/models/WorkbenchMaterialState.ys",
+ "src/workbench/models/WorkbenchCostRow.ys","src/workbench/models/WorkbenchCommand.ys"];
+ let sources=source_paths.iter().map(|path|{let path=root.join(path);(path.file_name().unwrap().to_string_lossy().to_string(),fs::read_to_string(path).unwrap())}).collect::<Vec<_>>();
+ let build=JvmBuild{javac,release:17,classpath:std::slice::from_ref(api),package:"vlsi.parity",work:&work.join("jvm"),to_server:true,files:None,mod_id:"yog-vlsi",content:&[]};
+ build_jar(&sources,&build,&work.join("workbench.jar")).unwrap_or_else(|e|panic!("{e:#?}"));
+}

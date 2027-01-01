@@ -1,0 +1,5 @@
+/// Immutable state of one opened workbench. Position and inventory authority
+/// stay with the native server/session adapter.
+public record WorkbenchSnapshot(u64 Generation, u64 Session, i32 BlueprintState,
+    string DesignName, string DesignTier, i32 Ports, i32 Blocks, bool ChipFree,
+    WorkbenchMaterialState[] Materials, string[] Tiers, string[] Templates);

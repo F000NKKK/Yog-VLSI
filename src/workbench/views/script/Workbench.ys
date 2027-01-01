@@ -8,3 +8,52 @@ static WorkbenchPresentation Project(u64[] stored, u64[] cost, u64[] units,
     let model = new WorkbenchViewModel();
     return model.Project(in stored, in cost, in units, hasDesign, chipFree, vialHeight, fullLog10);
 }
+
+/// The generated view host owns this instance and invokes its lifecycle
+/// and button handlers. The native boundary supplies only session I/O.
+public class Workbench {
+    private readonly WorkbenchViewModel _model;
+
+    public Workbench(WorkbenchViewModel model) {
+        _model = move model;
+    }
+
+    public void Opened() {
+        Begin(_model.Open());
+    }
+
+    public void Closed() {
+        End();
+        _model.Close();
+    }
+
+    public void Create() {
+        let command = _model.Create();
+        if (command != null && Send(command)) { _model.Name = ""; }
+    }
+
+    public void Edit() {
+        let command = _model.Edit();
+        if (command != null) { Send(command); }
+    }
+
+    public void Fabricate() {
+        let command = _model.Fabricate();
+        if (command != null) { Send(command); }
+    }
+
+    [Provide("yog-vlsi:workbench_load")]
+    public static bool Load(WorkbenchSnapshot snapshot) {
+        let mut model = WorkbenchViewsScriptWorkbenchViewHost.Model;
+        return model.Apply(move snapshot);
+    }
+
+    [Service("yog-vlsi:workbench_begin")]
+    private static extern bool Begin(u64 generation);
+
+    [Service("yog-vlsi:workbench_end")]
+    private static extern bool End();
+
+    [Service("yog-vlsi:workbench_send")]
+    private static extern bool Send(WorkbenchCommand command);
+}

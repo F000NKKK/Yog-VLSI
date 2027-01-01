@@ -40,23 +40,48 @@ jobs:
       # It also uses the generated host-owned mod root (no authored lib.rs)
       # and shared integer math and native Vector3 for journal and lighting.
       # Pin the source SDK used by CI for canonical BlockPos/Point and
-      # readonly dependency records, including loans through authored classes.
+      # readonly dependency records, including loans through authored classes,
+      # and generated YUI screen lifecycle hooks.
       - uses: actions/checkout@v7
         with:
           repository: F000NKKK/Yog-Mod-Loader
-          ref: c8f5cdca2d4382ccefd4d472058a35c49ed87f2a
+          ref: 6542893fb273e2ec5b5da14dfce463dcf427a6e3
           path: toolchain/Yog-Mod-Loader
+      - name: Read pinned Substrate Data revision
+        id: substrate-revision
+        shell: bash
+        run: |
+          revision=$(cat toolchain/Yog-Mod-Loader/installer/substrate-data-revision.txt)
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$revision" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: F000NKKK/Substrate-Data
+          ref: ${{ steps.substrate-revision.outputs.sha }}
+          path: toolchain/Yog-Mod-Loader/vendor/substrate-data
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: "21" }
       - name: Validate source layout and registration comparison
         run: |
           python3 tests/check-source-layout.py
           python3 -m unittest discover -s tests -p test_registration_trace.py
       - name: Build exact Yog compiler
-        run: cargo build --manifest-path toolchain/Yog-Mod-Loader/rust/Cargo.toml --locked -p yog-script-compiler
+        run: cargo build --manifest-path toolchain/Yog-Mod-Loader/rust/Cargo.toml --locked -p yog-script-compiler -p yog-script-generator
       - name: Validate scripts and run Rust host tests
         run: |
           toolchain/Yog-Mod-Loader/rust/target/debug/yog-script-compiler check
           python3 tests/check-source-layout.py --generated
           cargo test --manifest-path obj/Cargo.toml --locked --lib
+      - name: Verify authored Workbench and JVM wire frames
+        env:
+          YOG_LOADER_SOURCE: ${{ github.workspace }}/toolchain/Yog-Mod-Loader
+          YOG_SCRIPT_GENERATOR: ${{ github.workspace }}/toolchain/Yog-Mod-Loader/rust/target/debug/yog-script-generator
+          YOG_JAVA_API_JAR: ${{ github.workspace }}/toolchain/Yog-Mod-Loader/java-api/build/libs/yog-java-api.jar
+          CARGO_TARGET_DIR: ${{ github.workspace }}/toolchain/Yog-Mod-Loader/rust/target
+        run: |
+          "$YOG_LOADER_SOURCE/fabric/gradlew" --no-daemon -p "$YOG_LOADER_SOURCE/java-api" -Pjava_release=17 jar
+          tools/script-parity/run-workbench-codebehind-local.sh
       - name: Compare native display and cable bus ABI
         run: python3 tests/run-native-probe.py --sdk toolchain/Yog-Mod-Loader --probe redstone-port --profile debug
       - name: Smoke-test benchmark harness without timing
