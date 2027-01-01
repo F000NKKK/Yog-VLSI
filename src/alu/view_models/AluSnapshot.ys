@@ -1,0 +1,4 @@
+// The board graph owns world identity and all node/wire storage. A frame's
+// presentation carries only the information the inventory controls consume.
+public record AluSnapshot(string Tier, i32 Working, i32 Maximum, bool HasWires,
+    string TitleFormat, string SlotsFormat);

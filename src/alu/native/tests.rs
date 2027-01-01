@@ -343,7 +343,6 @@ fn screen_reopen_rejects_delayed_frames_and_clears_all_old_board_edits() {
     b.alu.x += 1;
     b.chips[0].name = "Other board".into();
     let mut graph = Graph::new(None);
-    let mut vm = AluVm::default();
     let first = graph.open();
     let delayed = BoardFrame {
         session: first,
@@ -352,7 +351,7 @@ fn screen_reopen_rejects_delayed_frames_and_clears_all_old_board_edits() {
     let framed = |frame: &BoardFrame| {
         yog_api::yog_data::read_bytes::<BoardFrame>(&yog_api::yog_data::to_bytes(frame)).unwrap()
     };
-    vm.apply(&mut graph, framed(&delayed));
+    assert!(graph.apply(framed(&delayed)).is_some());
     assert_eq!(graph.view.as_ref(), Some(&a));
     graph.edits.moved.insert(Node::In, (12.0, 5.0));
     graph.edits.rows.insert(2, 8);
@@ -362,108 +361,115 @@ fn screen_reopen_rejects_delayed_frames_and_clears_all_old_board_edits() {
     };
     graph.fitted = true;
     assert_eq!(graph.close(), Some(first));
-    vm.view = None;
-    vm.apply(&mut graph, framed(&delayed));
-    assert!(vm.view.is_none() && graph.view.is_none());
+    assert!(graph.apply(framed(&delayed)).is_none());
+    assert!(graph.view.is_none());
     let second = graph.open();
     assert_ne!(second, first);
-    vm.apply(&mut graph, framed(&delayed));
-    assert!(vm.view.is_none() && graph.view.is_none());
+    assert!(graph.apply(framed(&delayed)).is_none());
+    assert!(graph.view.is_none());
     assert!(graph.edits.moved.is_empty() && graph.edits.rows.is_empty());
     assert!(matches!(graph.drag, Drag::None));
     assert!(!graph.fitted);
-    vm.apply(
-        &mut graph,
-        framed(&BoardFrame {
+    assert_eq!(
+        graph.apply(framed(&BoardFrame {
             session: second,
-            view: b.clone(),
-        }),
+            view: b.clone()
+        })),
+        Some((b.tier, 1, false))
     );
     assert_eq!(graph.view.as_ref(), Some(&b));
-    assert_eq!(vm.view.as_ref(), Some(&AluViewState::from(&b)));
-    // Another ALU using the same session is rejected even if the frame is malformed.
-    vm.apply(
-        &mut graph,
-        framed(&BoardFrame {
-            session: second,
-            view: a,
-        }),
+    assert!(
+        graph
+            .apply(framed(&BoardFrame {
+                session: second,
+                view: a
+            }))
+            .is_none()
     );
     assert_eq!(graph.view.as_ref(), Some(&b));
 }
 
 #[test]
-fn actual_alu_screen_open_close_never_reuses_previous_view() {
-    let a = view();
+fn actual_alu_native_lifecycle_and_clear_never_reuse_previous_target() {
+    let mut a = view();
+    a.wires.push(Wire {
+        from: Pin::new(Node::In, "A"),
+        to: Pin::new(Node::Chip(0), "A"),
+    });
     let mut b = a.clone();
     b.alu.z += 1;
-    let mut host = yog_kit::testing::TestHost::<View>::new(AluVm::default());
-    host.open();
+    script_alu_begin();
     let first = GRAPH.lock().session.ys_Current().unwrap();
-    let frame = BoardFrame {
-        session: first,
-        view: a,
-    };
-    host.handle()
-        .update(move |vm| vm.apply(&mut GRAPH.lock(), frame));
-    host.frame();
-    assert!(host.vm().view.is_some());
-    host.close();
-    assert!(host.vm().view.is_none());
+    assert_eq!(
+        GRAPH.lock().apply(BoardFrame {
+            session: first,
+            view: a.clone()
+        }),
+        Some((a.tier, 1, true))
+    );
+    assert!(script_alu_clear());
+    assert!(GRAPH.lock().view.as_ref().unwrap().wires.is_empty());
+    assert!(script_alu_end());
     assert!(GRAPH.lock().view.is_none());
-    host.open();
+    assert!(!script_alu_clear());
+    script_alu_begin();
     let second = GRAPH.lock().session.ys_Current().unwrap();
     assert_ne!(first, second);
-    let stale = BoardFrame {
-        session: first,
-        view: view(),
-    };
-    host.handle()
-        .update(move |vm| vm.apply(&mut GRAPH.lock(), stale));
-    host.frame();
-    assert!(host.vm().view.is_none());
-    let current = BoardFrame {
-        session: second,
-        view: b.clone(),
-    };
-    host.handle()
-        .update(move |vm| vm.apply(&mut GRAPH.lock(), current));
-    host.frame();
-    assert_eq!(host.vm().view.as_ref(), Some(&AluViewState::from(&b)));
-    host.close();
+    assert!(
+        GRAPH
+            .lock()
+            .apply(BoardFrame {
+                session: first,
+                view: a
+            })
+            .is_none()
+    );
+    assert!(!script_alu_clear());
+    assert_eq!(
+        GRAPH.lock().apply(BoardFrame {
+            session: second,
+            view: b.clone()
+        }),
+        Some((b.tier, 1, true))
+    );
+    let request = GRAPH.lock().clear_request().unwrap();
+    assert!(matches!(request, Request::Clear { alu } if alu == b.alu));
+    assert!(script_alu_end());
 }
 
 #[test]
 fn screen_generation_wrap_accepts_zero_and_rejects_the_previous_frame() {
     let mut graph = Graph::new(None);
-    let mut vm = AluVm::default();
     let snapshot = view();
     graph.session.ys_Watch(u64::MAX);
-    vm.apply(
-        &mut graph,
-        BoardFrame {
-            session: u64::MAX,
-            view: snapshot.clone(),
-        },
+    assert!(
+        graph
+            .apply(BoardFrame {
+                session: u64::MAX,
+                view: snapshot.clone()
+            })
+            .is_some()
     );
     assert!(graph.view.is_some());
     assert_eq!(graph.close(), Some(u64::MAX));
     assert_eq!(graph.close(), None);
     assert_eq!(graph.open(), 0);
-    vm.apply(
-        &mut graph,
-        BoardFrame {
-            session: u64::MAX,
-            view: snapshot.clone(),
-        },
+    assert!(
+        graph
+            .apply(BoardFrame {
+                session: u64::MAX,
+                view: snapshot.clone()
+            })
+            .is_none()
     );
     assert!(graph.view.is_none());
-    vm.apply(
-        &mut graph,
-        BoardFrame {
-            session: 0,
-            view: snapshot.clone(),
-        },
+    assert!(
+        graph
+            .apply(BoardFrame {
+                session: 0,
+                view: snapshot.clone()
+            })
+            .is_some()
     );
     assert_eq!(graph.view.as_ref(), Some(&snapshot));
     assert_eq!(graph.close(), Some(0));

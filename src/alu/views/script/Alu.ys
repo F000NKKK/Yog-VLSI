@@ -1,0 +1,40 @@
+using Yog.Native;
+
+public class Alu {
+    private readonly AluViewModel _model;
+
+    public Alu(AluViewModel model) {
+        _model = move model;
+    }
+
+    public void Opened() {
+        _model.Open(Begin());
+    }
+
+    public void Closed() {
+        _model.Close();
+        End();
+    }
+
+    public void Clear() {
+        if (_model.HasWires) {
+            ClearLinks();
+        }
+    }
+
+    // Only the render-thread board session publishes accepted frames.
+    [Provide("yog-vlsi:script_alu_apply")]
+    public static bool Apply(AluSnapshot snapshot) {
+        let mut model = AluViewsScriptAluViewHost.Model;
+        return model.Apply(move snapshot);
+    }
+
+    [Service("yog-vlsi:script_alu_begin")]
+    private static extern string Begin();
+
+    [Service("yog-vlsi:script_alu_end")]
+    private static extern bool End();
+
+    [Service("yog-vlsi:script_alu_clear")]
+    private static extern bool ClearLinks();
+}

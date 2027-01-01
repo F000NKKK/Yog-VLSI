@@ -72,12 +72,19 @@ require("yog-pipes" in manifest.get("dependencies", {}).get("exports", {}),
 
 screen_ids = set()
 for p in src.rglob("*.yui"):
-    match = re.search(r'<Screen\s+id="([^"]+)"', p.read_text())
+    text = p.read_text()
+    require('x:Class="' in text and 'x:ViewModel="' in text,
+            f"screen without Yog Script code-behind: {p.relative_to(src)}")
+    require('x:Registration="Manual"' in text, f"screen registration ownership: {p.relative_to(src)}")
+    match = re.search(r'<Screen\s+id="([^"]+)"', text)
     require(match is not None, f"screen without stable ID: {p.relative_to(src)}")
     if match:
         name = match[1]
         require(name not in screen_ids, f"duplicate screen ID: {name}")
         screen_ids.add(name)
+
+require(screen_ids == {"yog-vlsi:alu", "yog-vlsi:port", "yog-vlsi:display", "yog-vlsi:workbench"},
+        "canonical screen set changed")
 
 # Relative Rust sources and UI references must point at their actual owners.
 relative = re.compile(r'(?:#\[path\s*=\s*"|\binclude(?:_str|_bytes)?!\(")([^"\n]+)"')
@@ -112,7 +119,8 @@ if args.generated:
     require("yog_api::content!();" in generated_root, "missing content bindings")
     require("yog_api::export_mod!(ScriptMod);" in generated_root, "missing generated ABI export")
     require("views/script/Port.g.rs" not in generated_root and
-            "views/script/Display.g.rs" not in generated_root, "duplicate script view ownership")
+            "views/script/Display.g.rs" not in generated_root and
+            "views/script/Alu.g.rs" not in generated_root, "duplicate script view ownership")
     pipes = root / "obj/script-generated/imports/YogPipes.g.ys"
     require(pipes.is_file(), "missing automatically generated Yog Pipes declarations")
     if pipes.is_file():

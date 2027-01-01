@@ -99,12 +99,13 @@ for port in (0, 1):
         assert any(line.startswith("on\tyog:event/server/life/saving\t") for line in candidate)
         # One render/input pair per enabled view, none for disabled ones.
         # This also detects accidental double registration by the generator.
-        for view, enabled in (("port", 1), ("port-script", 0), ("display", 1), ("display-script", 0)):
+        for view, enabled in (("port", 1), ("port-script", 0), ("display", 1), ("display-script", 0), ("alu", 1)):
             for event in ("client/render/ui", "client/ui/input/pre"):
                 prefix = f"on\tyog:event/{event}/yog-vlsi:{view}\t"
                 assert sum(line.startswith(prefix) for line in candidate) == enabled
         for service in ("script_port_begin", "script_port_end", "script_port_commit",
-                        "script_display_begin", "script_display_end", "script_display_commit"):
+                        "script_display_begin", "script_display_end", "script_display_commit",
+                        "script_alu_begin", "script_alu_end", "script_alu_clear"):
             assert sum(line.startswith(f"provide\tyog-vlsi:{service}\t")
                        for line in candidate) == 1, service
         logs = [bytes.fromhex(line.split("\t", 2)[2])

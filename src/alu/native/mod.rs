@@ -1,4 +1,4 @@
-//! The ALU's screen (`alu.yui`, this file is its code-behind): its chip
+//! The ALU graph host for the authored Yog Script inventory view: its chip
 //! slots, the player's inventory, and the node graph (DESIGN.md §4.6) —
 //! a `<Surface>` drawn and driven here. What the graph means is in
 //! `board.rs`; the server owns it, the screen draws the [`BoardView`] it's
@@ -16,7 +16,7 @@
 //!   channel's left pin to drive it, out of its right pin to read it; pull
 //!   the bar at its bottom down for more channels.
 
-yog_api::ui_include!("alu/views/native/alu");
+yog_api::ui_include!("alu/views/script/Alu");
 
 mod camera;
 mod chip_lookup;
@@ -35,14 +35,12 @@ mod layout;
 mod placement_lookup;
 #[cfg(test)]
 mod tests;
-mod view_state;
 
 use std::collections::HashMap;
 use yog_api::sync::{Arc, LazyLock, Mutex, Once};
 
 use yog_api::ui::{Pointer, Rect, Surface};
-use yog_api::{GfxContext, Registry};
-use yog_kit::prelude::*;
+use yog_api::{GfxContext, Registry, Schema};
 use yog_script_native::{
     YsBoardScreenSession, YsGraphBusLayout, YsGraphColumnLayout, YsGraphRowLayout,
 };
@@ -52,58 +50,50 @@ use crate::res::{Colors, Strings};
 use crate::vm::MAX_POWER;
 use camera::Camera;
 use layout::Layout;
-use view_state::AluViewState;
 
-// ── The screen's view model ──────────────────────────────────────────────────
-
-#[derive(Default)]
-pub struct AluVm {
-    view: Option<AluViewState>,
+// The native graph owns the world target and accepts server frames only for
+// the current opening. The authored VM receives one small typed presentation.
+#[derive(Schema)]
+struct AluSnapshot {
+    tier: String,
+    working: i32,
+    maximum: i32,
+    has_wires: bool,
+    title_format: String,
+    slots_format: String,
 }
 
-impl ViewModel for AluVm {
-    fn on_open(&mut self, _cx: &mut Cx<'_, Self>) {
-        self.view = None;
-        let session = GRAPH.lock().open();
-        board::send(&Request::Watch { session });
-    }
-
-    fn on_close(&mut self, _cx: &mut Cx<'_, Self>) {
-        self.view = None;
-        let session = GRAPH.lock().close();
-        if let Some(session) = session {
-            board::send(&Request::Unwatch { session });
-        }
-    }
+// The generated service accepts a positional parameter record, not a flat
+// snapshot. Keep the transport envelope at the native boundary.
+#[derive(Schema)]
+struct ApplyRequest {
+    snapshot: AluSnapshot,
 }
 
-impl AluVm {
-    fn apply(&mut self, graph: &mut Graph, frame: BoardFrame) {
-        if graph.accept(frame.session, &frame.view.alu) {
-            self.view = Some(AluViewState::from(&frame.view));
-            graph.take(frame.view);
-        }
+#[yog_api::yog_export]
+pub fn script_alu_begin() -> String {
+    let session = GRAPH.lock().open();
+    board::send(&Request::Watch { session });
+    Strings::screen_alu_slots("{max}")
+}
+
+#[yog_api::yog_export]
+pub fn script_alu_end() -> bool {
+    let session = GRAPH.lock().close();
+    if let Some(session) = session {
+        board::send(&Request::Unwatch { session });
     }
-    pub fn title(&self) -> String {
-        let Some(v) = &self.view else {
-            return String::new();
-        };
-        Strings::screen_alu_title(v.tier.name(), v.working, v.tier.max_chips())
-    }
-    pub fn slots_text(&self) -> String {
-        let max = self.view.as_ref().map_or(0, |v| v.tier.max_chips());
-        Strings::screen_alu_slots(max)
-    }
-    pub fn has_wires(&self) -> bool {
-        self.view.as_ref().is_some_and(|v| v.has_wires)
-    }
-    pub fn clear(&mut self) {
-        if let Some(v) = &self.view {
-            board::send(&Request::Clear { alu: v.alu.clone() });
-        }
-        if let Some(v) = GRAPH.lock().view.as_mut() {
-            v.wires.clear();
-        }
+    true
+}
+
+#[yog_api::yog_export]
+pub fn script_alu_clear() -> bool {
+    let request = GRAPH.lock().clear_request();
+    if let Some(request) = request {
+        board::send(&request);
+        true
+    } else {
+        false
     }
 }
 
@@ -261,6 +251,27 @@ impl Graph {
             .ys_Accept(session, || self.view.as_ref().is_none_or(|v| &v.alu == alu))
     }
 
+    /// Detach the compact summary before handing its strings to the JVM.
+    fn apply(&mut self, frame: BoardFrame) -> Option<(crate::content::Tier, i32, bool)> {
+        if !self.accept(frame.session, &frame.view.alu) {
+            return None;
+        }
+        let summary = (
+            frame.view.tier,
+            frame.view.chips.iter().filter(|chip| chip.active).count() as i32,
+            !frame.view.wires.is_empty(),
+        );
+        self.take(frame.view);
+        Some(summary)
+    }
+
+    fn clear_request(&mut self) -> Option<Request> {
+        let view = self.view.as_mut()?;
+        let alu = view.alu.clone();
+        view.wires.clear();
+        Some(Request::Clear { alu })
+    }
+
     /// The server's view arrived: what it has of the edits sent is dropped.
     fn take(&mut self, view: BoardView) {
         let e = &mut self.edits;
@@ -341,7 +352,23 @@ pub fn setup(registry: &mut Registry) {
         };
         // Apply both the bindings and surface on the render thread. A frame
         // queued before close must be checked again against the new opening.
-        screen.update(move |vm| vm.apply(&mut GRAPH.lock(), frame));
+        screen.update(move |_| {
+            let summary = GRAPH.lock().apply(frame);
+            let Some((tier, working, has_wires)) = summary else {
+                return;
+            };
+            // Translation and cross-runtime calls are outside the graph lock.
+            let snapshot = AluSnapshot {
+                tier: tier.name(),
+                working,
+                maximum: tier.max_chips() as i32,
+                has_wires,
+                title_format: Strings::screen_alu_title("{tier}", "{chips}", "{max}"),
+                slots_format: Strings::screen_alu_slots("{max}"),
+            };
+            let _: Option<bool> =
+                yog_api::call_export("yog-vlsi", "script_alu_apply", &ApplyRequest { snapshot });
+        });
     });
 }
 
