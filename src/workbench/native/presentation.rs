@@ -4,9 +4,9 @@ use yog_api::Schema;
 
 #[derive(Schema)]
 struct PresentationQuery {
-    stored: Vec<i64>,
-    cost: Vec<i64>,
-    units: Vec<i64>,
+    stored: Vec<u64>,
+    cost: Vec<u64>,
+    units: Vec<u64>,
     has_design: bool,
     chip_free: bool,
     vial_height: f32,
@@ -29,25 +29,21 @@ pub(super) struct Presentation {
 }
 
 impl PresentationQuery {
-    fn from_state(state: &BenchState) -> Option<Self> {
+    fn from_state(state: &BenchState) -> Self {
         let cost = match &state.blueprint {
             BlueprintView::Design { cost, .. } => *cost,
             _ => Default::default(),
         };
-        let units = Resource::ALL
-            .iter()
-            .map(|r| i64::try_from(r.unit().max(1)))
-            .collect::<Result<Vec<_>, _>>()
-            .ok()?;
-        Some(Self {
-            stored: state.stored.iter().map(|&n| n as i64).collect(),
-            cost: cost.iter().map(|&n| n as i64).collect(),
+        let units = Resource::ALL.iter().map(|r| r.unit().max(1)).collect();
+        Self {
+            stored: state.stored.to_vec(),
+            cost: cost.to_vec(),
             units,
             has_design: matches!(state.blueprint, BlueprintView::Design { .. }),
             chip_free: state.chip_free,
             vial_height: VIAL_HEIGHT,
             full_log10: VIAL_FULL_LOG10,
-        })
+        }
     }
 }
 
@@ -58,7 +54,7 @@ impl Presentation {
         {
             return None;
         }
-        let query = PresentationQuery::from_state(state)?;
+        let query = PresentationQuery::from_state(state);
         let reply: Self = yog_api::call_export("yog-vlsi", "workbench_presentation", &query)?;
         reply.validated(state)
     }

@@ -34,12 +34,16 @@ Native validates the count, vial range and affordability against the
 original state; a script reply cannot enable fabrication without the
 stored material and free chip slot.
 
-Balances are transmitted as signed 64-bit bit patterns and reconstructed
-exactly as decimal values. This preserves the entire unsigned range,
-including values above i64::MAX; prices are neither rounded nor sent as
-floating-point numbers. Only visual vial heights use floats.
+Balances use typed `u64` arrays end to end. The JVM generator converts the
+unsigned carrier directly to an exact decimal, preserving the complete
+range through `u64::MAX` without a signed-value adapter in VLSI. Prices
+are neither rounded nor sent as floating-point numbers. Only visual vial
+heights use floats. The authored-source JVM test
+`tools/script-parity/run-workbench-unsigned-jvm-local.sh` compares 6,144
+projections to an independent integer reference, including unsigned
+extrema, unit sizes and the fabrication gates.
 
-## Local verification
+## Historical beta.8 verification
 
 Yog CLI 0.61.0 from Loader source 5c549655, actual Rust 1.100, JDK 21
 compiling Java17 scripts; yog check, 90 native tests passed (18 existing

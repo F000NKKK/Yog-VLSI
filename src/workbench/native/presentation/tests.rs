@@ -45,8 +45,8 @@ fn reply(state: &BenchState) -> Presentation {
 #[test]
 fn exact_unsigned_query_and_packet_schema_roundtrip() {
     let state = state();
-    let q = PresentationQuery::from_state(&state).unwrap();
-    assert_eq!(q.stored[0] as u64, u64::MAX);
+    let q = PresentationQuery::from_state(&state);
+    assert_eq!(q.stored[0], u64::MAX);
     assert_eq!(q.stored.len(), Resource::ALL.len());
     let bytes = yog_api::yog_data::to_bytes(&q);
     let decoded = yog_api::yog_data::read_bytes::<PresentationQuery>(&bytes).unwrap();

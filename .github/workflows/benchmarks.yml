@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: F000NKKK/Yog-Mod-Loader
-          ref: 1afcde23e46724b6ce20fc73608f1ee89d3d8287
+          ref: c8f5cdca2d4382ccefd4d472058a35c49ed87f2a
           path: toolchain/Yog-Mod-Loader
       - name: Validate source layout and registration comparison
         run: |

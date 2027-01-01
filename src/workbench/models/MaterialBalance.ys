@@ -1,5 +1,4 @@
-// One resource balance. Exact decimal arithmetic preserves all u64 values
-// across the signed native/JVM transport boundary.
+// One resource balance. Exact decimal arithmetic preserves the full u64 range.
 public sealed class MaterialBalance(decimal stored, decimal cost, decimal basis) {
     private decimal _stored = stored;
     private decimal _required = cost;

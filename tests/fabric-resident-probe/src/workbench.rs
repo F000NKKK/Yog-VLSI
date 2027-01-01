@@ -3,9 +3,9 @@ use yog_api::Schema;
 
 #[derive(Schema)]
 struct Query {
-    stored: Vec<i64>,
-    cost: Vec<i64>,
-    units: Vec<i64>,
+    stored: Vec<u64>,
+    cost: Vec<u64>,
+    units: Vec<u64>,
     has_design: bool,
     chip_free: bool,
     vial_height: f32,
@@ -86,10 +86,10 @@ fn check() -> Option<bool> {
         u64::MAX,
     ];
     let mut count = 0;
-    for basis in [1i64, 4, 9, 64] {
+    for basis in [1u64, 4, 9, 64] {
         for chunk in cases.chunks(6) {
-            let stored: Vec<_> = chunk.iter().copied().map(|n| n as i64).collect();
-            let cost: Vec<_> = chunk.iter().rev().copied().map(|n| n as i64).collect();
+            let stored: Vec<_> = chunk.to_vec();
+            let cost: Vec<_> = chunk.iter().rev().copied().collect();
             for (has_design, chip_free) in [(true, true), (false, true), (true, false)] {
                 let q = Query {
                     stored: stored.clone(),
@@ -101,17 +101,12 @@ fn check() -> Option<bool> {
                     full_log10: 6.0,
                 };
                 let p = call(&q)?;
-                let can = has_design
-                    && chip_free
-                    && stored
-                        .iter()
-                        .zip(&cost)
-                        .all(|(&h, &n)| h as u64 >= n as u64);
+                let can =
+                    has_design && chip_free && stored.iter().zip(&cost).all(|(&h, &n)| h >= n);
                 if !p.valid || p.materials.len() != chunk.len() || p.can_fabricate != can {
                     return Some(false);
                 }
                 for ((row, &have), &need) in p.materials.iter().zip(&stored).zip(&cost) {
-                    let (have, need, basis) = (have as u64, need as u64, basis as u64);
                     let expected = 16.0 * (((have / basis) as f32 + 1.0).log10() / 6.0).min(1.0);
                     if row.stored != shown(have, basis)
                         || row.required != shown(need, basis)
