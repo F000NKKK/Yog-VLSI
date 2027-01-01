@@ -38,11 +38,11 @@ mod tests;
 use std::collections::HashMap;
 use yog_api::sync::{Arc, LazyLock, Mutex, Once};
 
-use yog_api::ui::{Pointer, Rect, Surface};
+use yog_api::ui::{Pointer, Rect, Surface, Vec2};
 use yog_api::{GfxContext, Registry, Schema};
 use yog_script_native::{
     YsBoardScreenSession, YsGraphBusLayout, YsGraphCamera as Camera, YsGraphColumnLayout,
-    YsGraphPoint, YsGraphRowLayout,
+    YsGraphRowLayout,
 };
 
 use crate::board::{self, BoardFrame, BoardView, Node, Pin, Request};
@@ -51,12 +51,12 @@ use crate::vm::MAX_POWER;
 use layout::Layout;
 
 // Coordinate conversions at the remaining native Canvas tuple boundary.
-fn graph_point((x, y): (f32, f32)) -> YsGraphPoint {
-    YsGraphPoint::new(x, y)
+fn graph_point((x, y): (f32, f32)) -> Vec2 {
+    Vec2::new(x, y)
 }
 
-fn graph_coordinates(point: YsGraphPoint) -> (f32, f32) {
-    (point.ys_X(), point.ys_Y())
+fn graph_coordinates(point: Vec2) -> (f32, f32) {
+    (point.x, point.y)
 }
 
 // The native graph owns the world target and accepts server frames only for

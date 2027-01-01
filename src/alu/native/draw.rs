@@ -114,13 +114,13 @@ impl Clip<'_> {
     /// sink on a left edge): a smooth curve leaving and entering level —
     /// drawn as a run of small squares `width` across.
     fn trace(&self, (x1, y1): (f32, f32), (x2, y2): (f32, f32), color: u32, width: f32) {
-        let curve = YsGraphWireCurve::new(x1, y1, x2, y2);
+        let curve = YsGraphWireCurve::new(Vec2::new(x1, y1), Vec2::new(x2, y2));
         let trace = curve.ys_Resolve();
         let steps = trace.ys_Steps();
         let h = width / 2.0;
         for k in 0..=steps {
             let at = curve.ys_Sample(trace, k);
-            let (x, y) = (at.ys_X(), at.ys_Y());
+            let (x, y) = (at.x, at.y);
             self.rect(x - h, y - h, x + h, y + h, color);
         }
     }
@@ -171,7 +171,7 @@ fn fit(
     let zoom = (rect.w / right)
         .min(rect.h / bottom)
         .clamp(Camera::k_MinimumZoom, 1.0);
-    Camera::new(zoom, 0.0, 0.0)
+    Camera::new(zoom, Vec2::ZERO)
 }
 
 /// A grid under it all, moving with the view.
@@ -180,9 +180,9 @@ fn grid(c: &Clip<'_>, cam: Camera) {
     if step < MIN_GRID_PX {
         return;
     }
-    let mut x = c.bounds.x + cam.ys_PanX().rem_euclid(step);
+    let mut x = c.bounds.x + cam.ys_Pan().x.rem_euclid(step);
     while x < c.bounds.right() {
-        let mut y = c.bounds.y + cam.ys_PanY().rem_euclid(step);
+        let mut y = c.bounds.y + cam.ys_Pan().y.rem_euclid(step);
         while y < c.bounds.bottom() {
             c.rect(x, y, x + 1.0, y + 1.0, GRID);
             y += step;

@@ -1,45 +1,48 @@
-use yog_script_native::{YsGraphPoint, YsGraphPositionIndex};
+use yog_api::graphics::Vec2;
+use yog_script_native::YsGraphPositionIndex;
 
-/// Positions accumulated over the layout sweeps. The first distinct slot
-/// fits inline; the second promotes to the authored dense protocol table.
-/// Empty and fully manually placed boards allocate nothing here.
+/// Native Canvas coordinates are still tuples. The authored index owns all
+/// presence, storage and promotion policy; the old stores are test oracles.
 pub(super) enum FlowPositions {
-    Empty,
-    Single(u8, (f32, f32)),
-    Dense(YsGraphPositionIndex),
+    Authored(YsGraphPositionIndex),
+    #[cfg(test)]
+    Dense(Vec<bool>, Vec<Vec2>),
     #[cfg(test)]
     Sparse(std::collections::HashMap<u8, (f32, f32)>),
 }
 
 impl FlowPositions {
+    pub(super) fn new() -> Self {
+        Self::Authored(YsGraphPositionIndex::new())
+    }
+
+    #[cfg(test)]
+    pub(super) fn dense_reference() -> Self {
+        Self::Dense(vec![false; 256], vec![Vec2::default(); 256])
+    }
+
     pub(super) fn position(&self, slot: u8) -> Option<(f32, f32)> {
         match self {
-            Self::Empty => None,
-            Self::Single(key, point) => (*key == slot).then_some(*point),
-            Self::Dense(at) => {
-                let slot = i32::from(slot);
-                at.ys_Contains(slot).then(|| {
-                    let p = at.ys_Position(slot);
-                    (p.ys_X(), p.ys_Y())
-                })
-            }
+            Self::Authored(at) => at.ys_Position(i32::from(slot)).map(|p| (p.x, p.y)),
+            #[cfg(test)]
+            Self::Dense(present, at) => present[usize::from(slot)].then(|| {
+                let p = at[usize::from(slot)];
+                (p.x, p.y)
+            }),
             #[cfg(test)]
             Self::Sparse(at) => at.get(&slot).copied(),
         }
     }
 
     pub(super) fn set_position(&mut self, slot: u8, position: (f32, f32)) {
-        let p = YsGraphPoint::new(position.0, position.1);
+        let p = Vec2::new(position.0, position.1);
         match self {
-            Self::Empty => *self = Self::Single(slot, position),
-            Self::Single(key, point) if *key == slot => *point = position,
-            Self::Single(key, point) => {
-                let mut at = YsGraphPositionIndex::new();
-                at.ys_Set(i32::from(*key), YsGraphPoint::new(point.0, point.1));
-                at.ys_Set(i32::from(slot), p);
-                *self = Self::Dense(at);
+            Self::Authored(at) => at.ys_Set(i32::from(slot), p),
+            #[cfg(test)]
+            Self::Dense(present, at) => {
+                at[usize::from(slot)] = p;
+                present[usize::from(slot)] = true;
             }
-            Self::Dense(at) => at.ys_Set(i32::from(slot), p),
             #[cfg(test)]
             Self::Sparse(at) => {
                 at.insert(slot, position);

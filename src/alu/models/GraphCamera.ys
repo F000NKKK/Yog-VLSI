@@ -1,28 +1,27 @@
+using System.Numerics;
+
 // The ALU graph's world-to-local transformation. A zoom preserves
 // the world point beneath the pointer, even at the zoom limits.
-public readonly struct GraphCamera(f32 zoom, f32 panX, f32 panY) {
+public readonly struct GraphCamera(f32 zoom, Vector2 pan) {
     public const f32 MinimumZoom = 0.4f32;
     public const f32 MaximumZoom = 3.0f32;
     public f32 Zoom = zoom;
-    public f32 PanX = panX;
-    public f32 PanY = panY;
+    public Vector2 Pan = pan;
 
-    public static GraphCamera Default() => new GraphCamera(1.0f32, 0.0f32, 0.0f32);
+    public static GraphCamera Default() => new GraphCamera(1.0f32, new Vector2(0.0f32, 0.0f32));
 
-    public GraphPoint ToLocal(GraphPoint world) => new GraphPoint(
-        PanX + world.X * Zoom, PanY + world.Y * Zoom);
+    public Vector2 ToLocal(Vector2 world) => Pan + world * Zoom;
 
-    public GraphPoint ToWorld(GraphPoint local) => new GraphPoint(
-        (local.X - PanX) / Zoom, (local.Y - PanY) / Zoom);
+    public Vector2 ToWorld(Vector2 local) => (local - Pan) / Zoom;
 
-    public GraphCamera Panned(GraphPoint from, GraphPoint at) =>
-    new GraphCamera(Zoom, PanX + at.X - from.X, PanY + at.Y - from.Y);
+    public GraphCamera Panned(Vector2 from, Vector2 at) =>
+    new GraphCamera(Zoom, Pan + at - from);
 
-    public GraphCamera Zoomed(f32 factor, GraphPoint at) {
+    public GraphCamera Zoomed(f32 factor, Vector2 at) {
         let scaled = Zoom * factor;
         let bounded = scaled < MinimumZoom ? MinimumZoom
         : scaled > MaximumZoom ? MaximumZoom : scaled;
         let world = ToWorld(at);
-        return new GraphCamera(bounded, at.X - world.X * bounded, at.Y - world.Y * bounded);
+        return new GraphCamera(bounded, at - world * bounded);
     }
 }

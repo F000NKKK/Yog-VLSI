@@ -1,23 +1,37 @@
-// A graph's mutable positions by the board protocol's eight-bit slot.
-// Presence is separate from coordinates, preserving every binary32 value
-// (including signed zero and NaN) and replacing a slot on repeated writes.
+using System.Numerics;
+
+// Mutable chip positions by the board protocol's eight-bit slot. An empty
+// or single-slot layout needs no dense storage; a second slot promotes once.
 public sealed class GraphPositionIndex {
-    // SlotCount is 256 in GraphChipIndex. Fixed native field initializers
-    // currently require literal lengths: 256 presence flags, 2 coordinates each.
-    private bool[] _present = new bool[256];
-    private f32[] _coordinates = new f32[512];
+    private i32 _singleSlot = -1;
+    private Vector2 _singlePosition = new Vector2(0.0f32, 0.0f32);
+    private bool[] _present = new bool[0];
+    private Vector2[] _positions = new Vector2[0];
 
-    public readonly bool Contains(i32 slot) => _present[slot];
-
-    public readonly GraphPoint Position(i32 slot) {
-        let offset = slot * 2;
-        return new GraphPoint(_coordinates[offset], _coordinates[offset + 1]);
+    public readonly Vector2? Position(i32 slot) {
+        if (_positions.Length == 0) {
+            if (_singleSlot == slot) { return _singlePosition; }
+            return null;
+        }
+        if (_present[slot]) { return _positions[slot]; }
+        return null;
     }
 
-    public void Set(i32 slot, GraphPoint position) {
-        let offset = slot * 2;
-        _coordinates[offset] = position.X;
-        _coordinates[offset + 1] = position.Y;
+    public void Set(i32 slot, Vector2 position) {
+        if (_positions.Length == 0) {
+            if (_singleSlot == -1 || _singleSlot == slot) {
+                _singleSlot = slot;
+                _singlePosition = position;
+                return;
+            }
+            let present = new bool[256];
+            let positions = new Vector2[256];
+            _present = move present;
+            _positions = move positions;
+            _positions[_singleSlot] = _singlePosition;
+            _present[_singleSlot] = true;
+        }
+        _positions[slot] = position;
         _present[slot] = true;
     }
 }

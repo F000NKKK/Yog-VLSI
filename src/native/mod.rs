@@ -32,5 +32,9 @@ pub(crate) use ui::port;
 #[path = "../simulation/native/mod.rs"]
 pub mod vm;
 
+#[cfg(test)]
+#[path = "../infrastructure/tests/alloc.rs"]
+pub(crate) mod test_alloc;
+
 // Compatibility name for Rust consumers of the former crate root.
 pub use crate::ScriptMod as YogVlsi;

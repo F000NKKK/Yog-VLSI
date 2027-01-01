@@ -23,7 +23,7 @@ fn borrowed_pointer_keeps_pan_layout_and_bus_intent() {
         (360.0, 220.0)
     ));
     assert_eq!(
-        (graph.camera.ys_PanX(), graph.camera.ys_PanY()),
+        (graph.camera.ys_Pan().x, graph.camera.ys_Pan().y),
         (8.0, -4.0)
     );
     assert!(!pointer(
@@ -32,7 +32,7 @@ fn borrowed_pointer_keeps_pan_layout_and_bus_intent() {
         (360.0, 220.0)
     ));
     assert_eq!(
-        (graph.camera.ys_PanX(), graph.camera.ys_PanY()),
+        (graph.camera.ys_Pan().x, graph.camera.ys_Pan().y),
         (16.0, 8.0)
     );
     assert!(pointer(

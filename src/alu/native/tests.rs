@@ -107,7 +107,7 @@ fn the_wheel_zooms_about_the_pointer_and_chips_follow_the_view() {
             .ys_Zoom(),
         Camera::k_MaximumZoom
     );
-    let moved = Camera::new(1.0, -500.0, 0.0);
+    let moved = Camera::new(1.0, graph_point((-500.0, 0.0)));
     let l = layout(&view(), &Edits::default(), 360.0, moved, &|t| {
         t.len() as f32 * 6.0
     });
@@ -167,7 +167,7 @@ fn zooming_leaves_every_node_where_it_is_in_the_world() {
             &view(),
             &Edits::default(),
             360.0,
-            Camera::new(zoom, 0.0, 0.0),
+            Camera::new(zoom, graph_point((0.0, 0.0))),
             &|t| t.len() as f32 * 6.0,
         );
         l.nodes

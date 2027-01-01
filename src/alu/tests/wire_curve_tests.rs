@@ -1,4 +1,5 @@
 use super::YsGraphWireCurve;
+use yog_api::graphics::Vec2;
 
 fn reference(x1: f32, y1: f32, x2: f32, y2: f32) -> (usize, impl Fn(usize) -> (f32, f32)) {
     let pull = if x2 >= x1 {
@@ -35,15 +36,15 @@ fn generated_wire_curve_matches_each_original_canvas_sample() {
         for x2 in [-1000.0, -0.0, 0.0, 10.0, 100.0, 5000.0] {
             for y1 in [-50.0, 0.0, 100.0] {
                 for y2 in [-50.0, 0.0, 100.0] {
-                    let model = YsGraphWireCurve::new(x1, y1, x2, y2);
+                    let model = YsGraphWireCurve::new(Vec2::new(x1, y1), Vec2::new(x2, y2));
                     let trace = model.ys_Resolve();
                     let (steps, sample) = reference(x1, y1, x2, y2);
                     assert_eq!(trace.ys_Steps(), steps as i32);
                     for i in 0..=steps {
                         let point = model.ys_Sample(trace, i as i32);
                         let (x, y) = sample(i);
-                        same(point.ys_X(), x);
-                        same(point.ys_Y(), y);
+                        same(point.x, x);
+                        same(point.y, y);
                     }
                 }
             }

@@ -1,4 +1,4 @@
-//! Compile the production camera with the source SDK used by the native tests.
+//! Compile the production camera and layout with the source SDK used by the native tests.
 use std::{env, fs, path::PathBuf};
 use yog_script_build::{JvmBuild, build_jar};
 
@@ -7,7 +7,14 @@ fn main() {
     let [root, api, javac, work] = args.as_slice() else {
         panic!("mod, API jar, javac, work directory required")
     };
-    let sources = ["GraphPoint.ys", "GraphCamera.ys"]
+    let sources = [
+        "GraphCamera.ys",
+        "GraphPositionIndex.ys",
+        "GraphColumnLayout.ys",
+        "GraphColumnGeometry.ys",
+        "GraphRowLayout.ys",
+        "GraphRowGeometry.ys",
+    ]
         .into_iter()
         .map(|name| {
             (

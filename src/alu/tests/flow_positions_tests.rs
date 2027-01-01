@@ -1,8 +1,8 @@
 use super::super::column_order::{UNKNOWN, UNKNOWN_STEP};
+use super::super::{GAP, HEAD, ROW};
 use super::*;
 use crate::{board::Wire, ui::alu::tests::view};
 use std::collections::HashMap;
-use yog_script_native::YsGraphPositionIndex;
 
 fn raw(position: Option<(f32, f32)>) -> Option<(u32, u32)> {
     position.map(|(x, y)| (x.to_bits(), y.to_bits()))
@@ -10,13 +10,13 @@ fn raw(position: Option<(f32, f32)>) -> Option<(u32, u32)> {
 
 #[test]
 fn positions_preserve_every_slot_and_replace_duplicates_bit_exactly() {
-    let mut dense = FlowPositions::Dense(YsGraphPositionIndex::new());
+    let mut authored = FlowPositions::new();
     let mut sparse = FlowPositions::Sparse(HashMap::new());
     let bits = [
         0, 0x80000000, 0x7f800000, 0xff800000, 0x7fc01234, 0xffc05678,
     ];
     for slot in 0..=u8::MAX {
-        assert_eq!(dense.position(slot), None);
+        assert_eq!(authored.position(slot), None);
     }
     for sweep in 0..3 {
         for slot in 0..=u8::MAX {
@@ -25,14 +25,54 @@ fn positions_preserve_every_slot_and_replace_duplicates_bit_exactly() {
                 f32::from_bits(bits[(usize::from(slot) + sweep) % bits.len()]),
                 f32::from_bits(u32::from(slot) + sweep as u32),
             );
-            dense.set_position(slot, p);
+            authored.set_position(slot, p);
             sparse.set_position(slot, p);
-            assert_eq!(raw(dense.position(slot)), raw(sparse.position(slot)));
+            assert_eq!(raw(authored.position(slot)), raw(sparse.position(slot)));
         }
         for slot in 0..=u8::MAX {
-            assert_eq!(raw(dense.position(slot)), raw(sparse.position(slot)));
+            assert_eq!(raw(authored.position(slot)), raw(sparse.position(slot)));
         }
     }
+}
+
+#[test]
+fn authored_positions_allocate_only_when_the_second_distinct_slot_is_inserted() {
+    use crate::test_alloc::measured;
+    use std::hint::black_box;
+
+    let mut positions = None;
+    assert_eq!(
+        measured(|| {
+            positions = Some(black_box(FlowPositions::new()));
+        }),
+        0
+    );
+    let mut positions = positions.unwrap();
+    assert_eq!(
+        measured(|| {
+            positions.set_position(255, black_box((-0.0, 1.0)));
+            for _ in 0..256 {
+                positions.set_position(255, black_box((0.0, 2.0)));
+                black_box(positions.position(255));
+            }
+        }),
+        0
+    );
+    assert_eq!(
+        measured(|| {
+            positions.set_position(0, black_box((1.0, -0.0)));
+        }),
+        2
+    );
+    assert_eq!(
+        measured(|| {
+            for slot in 0..=u8::MAX {
+                positions.set_position(slot, black_box((f32::from(slot), -0.0)));
+                black_box(positions.position(slot));
+            }
+        }),
+        0
+    );
 }
 
 fn board(count: usize, shape: usize) -> BoardView {
@@ -95,13 +135,8 @@ fn dense_flow_layout_matches_sparse_for_all_slots_including_placed_and_duplicate
                 FlowPositions::Sparse(HashMap::new()),
             )
             .layout(&depth, (13.5, 23.0));
-            let dense = Flow::new(
-                &board,
-                &placed,
-                &source_y,
-                FlowPositions::Dense(YsGraphPositionIndex::new()),
-            )
-            .layout(&depth, (13.5, 23.0));
+            let dense = Flow::new(&board, &placed, &source_y, FlowPositions::dense_reference())
+                .layout(&depth, (13.5, 23.0));
             let adaptive = flow_layout(&board, &placed, &depth, (13.5, 23.0), &source_y);
             for slot in 0..=u8::MAX {
                 assert_eq!(raw(dense.position(slot)), raw(reference.position(slot)));
@@ -109,14 +144,12 @@ fn dense_flow_layout_matches_sparse_for_all_slots_including_placed_and_duplicate
             }
         }
     }
-    let mut lazy = FlowPositions::Empty;
+    let mut lazy = FlowPositions::new();
     assert_eq!(lazy.position(255), None);
     lazy.set_position(255, (-0.0, 1.0));
     lazy.set_position(255, (0.0, 2.0));
-    assert!(matches!(lazy, FlowPositions::Single(255, _)));
     assert_eq!(raw(lazy.position(255)), raw(Some((0.0, 2.0))));
     lazy.set_position(0, (1.0, -0.0));
-    assert!(matches!(lazy, FlowPositions::Dense(_)));
     assert_eq!(raw(lazy.position(255)), raw(Some((0.0, 2.0))));
     assert_eq!(raw(lazy.position(0)), raw(Some((1.0, -0.0))));
     assert_eq!(lazy.position(1), None);
@@ -144,8 +177,8 @@ fn flow_position_layout_benchmark() {
                         let board = black_box(&board);
                         let positions = match variant {
                             0 => FlowPositions::Sparse(HashMap::new()),
-                            1 => FlowPositions::Empty,
-                            _ => FlowPositions::Dense(YsGraphPositionIndex::new()),
+                            1 => FlowPositions::new(),
+                            _ => FlowPositions::dense_reference(),
                         };
                         let positions = Flow::new(board, &placed, &source_y, positions)
                             .layout(black_box(&depth), (13.5, 23.0));
@@ -242,7 +275,7 @@ fn reusable_order_matches_fresh_for_layered_flow() {
                     Node::Chip(slot) if partly_placed && slot % 3 == 0 => Some((17.0, -40.0)),
                     _ => None,
                 };
-                let old = Flow::new(&graph, &placed, &source_y, FlowPositions::Empty)
+                let old = Flow::new(&graph, &placed, &source_y, FlowPositions::new())
                     .layout_ordered(&depth, (13.5, 23.0), fresh_sort, fresh_stack);
                 let new = flow_layout(&graph, &placed, &depth, (13.5, 23.0), &source_y);
                 for slot in 0..=u8::MAX {
@@ -268,7 +301,7 @@ fn reusable_order_benchmark() {
                 let start = Instant::now();
                 for _ in 0..iterations {
                     let flow =
-                        Flow::new(black_box(&graph), &placed, &source_y, FlowPositions::Empty);
+                        Flow::new(black_box(&graph), &placed, &source_y, FlowPositions::new());
                     let result = if fresh {
                         flow.layout_ordered(
                             black_box(&depth),
@@ -307,7 +340,6 @@ fn reusable_order_benchmark() {
 fn generated_column_stack_preserves_native_world_geometry() {
     let mut random = 0x8c4a_f983_u32;
     for batch in 0..256 {
-        let stack = YsGraphColumnStack::new(HEAD, ROW, GAP);
         let mut actual_floor = EDGE;
         let mut floor = EDGE;
         for rank in 0..1024 {
@@ -323,11 +355,49 @@ fn generated_column_stack_preserves_native_world_geometry() {
             };
             let h = HEAD + ((random % 512 + 1) as f32) * ROW + 2.0;
             let reference = feed.map_or(floor, |mean| (mean - HEAD - ROW / 2.0).max(floor));
-            let actual = stack.ys_Place(actual_floor, feed.is_some(), feed.unwrap_or_default());
+            let actual = YsGraphColumnLayout::ys_Place(actual_floor, feed);
             assert_eq!(actual.to_bits(), reference.to_bits());
             floor = reference + h + GAP;
-            actual_floor = stack.ys_Advance(actual, h);
+            actual_floor = YsGraphColumnLayout::ys_Advance(actual, h);
             assert_eq!(actual_floor.to_bits(), floor.to_bits());
+        }
+    }
+}
+
+#[test]
+fn authored_sweeps_and_optional_feed_match_previous_policy() {
+    for maximum in 0..=255 {
+        let mut actual = Vec::new();
+        YsGraphColumnLayout::ys_VisitSweeps(maximum, |depth, backward, combine| {
+            actual.push((depth, backward, combine));
+        });
+        let expected: Vec<_> = (0..=maximum)
+            .map(|depth| (depth, false, false))
+            .chain((0..maximum).rev().map(|depth| (depth, true, false)))
+            .chain((0..=maximum).map(|depth| (depth, false, true)))
+            .collect();
+        assert_eq!(actual, expected);
+    }
+    let inputs = [
+        None,
+        Some(-0.0),
+        Some(0.0),
+        Some(1.0),
+        Some(-3.0),
+        Some(f32::INFINITY),
+        Some(f32::NEG_INFINITY),
+        Some(f32::from_bits(0x7fc01234)),
+    ];
+    for a in inputs {
+        for b in inputs {
+            for combine in [false, true] {
+                let old = match (a, b) {
+                    (Some(a), Some(b)) if combine => Some((a + b) / 2.0),
+                    (a, b) => a.or(b),
+                };
+                let new = YsGraphColumnLayout::ys_ResolveFeed(a, b, combine);
+                assert_eq!(new.map(f32::to_bits), old.map(f32::to_bits));
+            }
         }
     }
 }

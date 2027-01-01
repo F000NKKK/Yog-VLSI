@@ -549,7 +549,10 @@ YOG_LOADER_SOURCE=/path/to/Yog-Mod-Loader \
 ```
 
 The same deterministic 65,536 inputs are exercised by the native
-`generated_camera_preserves_binary32_operations_and_limits` test.
+`generated_camera_preserves_binary32_operations_and_limits` test. The runner
+also compiles the authored column layout and position index: all 256
+maximum-depth schedules, 128 nullable feeds, 262,144 placements, and
+all 256 live position slots (including value detachment and NaN payloads).
 The local ignored `pointer_snapshot_benchmark` isolates the previous
 snapshot-copy shape against the actual borrowed Move handler. Use
 `render_boards` and `tools/docs/render_board.py` for recorded canvas

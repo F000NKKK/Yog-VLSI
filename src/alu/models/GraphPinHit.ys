@@ -1,10 +1,12 @@
+using System.Numerics;
+
 // Nearest contact to a pointer. Equal horizontal distances retain the
 // first visible contact; an exact horizontal hit cannot be improved.
 public sealed class GraphPinHit {
-    private readonly GraphPoint _pointer;
+    private readonly Vector2 _pointer;
     private f32 _distance;
 
-    public GraphPinHit(GraphPoint pointer, f32 reachX) {
+    public GraphPinHit(Vector2 pointer, f32 reachX) {
         _pointer = pointer;
         _distance = reachX;
     }
@@ -15,7 +17,7 @@ public sealed class GraphPinHit {
     } = false;
     public readonly bool Exact => Found && _distance == 0.0f32;
 
-    public bool Consider(GraphPoint point, f32 reachY) {
+    public bool Consider(Vector2 point, f32 reachY) {
         let y = Math.Abs(point.Y - _pointer.Y);
         if (!(y <= reachY)) {
             return false;

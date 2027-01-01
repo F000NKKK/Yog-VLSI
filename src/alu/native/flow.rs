@@ -3,20 +3,17 @@
 //! the order of where what feeds its chips is — wires run left to right
 //! and cross little.
 
-use yog_script_native::{YsGraphColumnStack, YsGraphFlowDepths};
+use yog_script_native::{YsGraphColumnLayout, YsGraphFlowDepths};
 
+use super::EDGE;
 use super::chip_lookup::ChipLookup;
 use super::column_groups::ColumnGroups;
 use super::column_order::ColumnOrder;
 use super::connections::Connections;
 use super::flow_positions::FlowPositions;
 use super::layout::{chip_height, row_y};
-use super::{EDGE, GAP, HEAD, ROW};
 use crate::board::{BoardView, ChipView, Node, Pin};
 
-/// Passes over the columns: down the flow by what feeds each chip, back up
-/// by what it feeds, and down again.
-const SWEEPS: usize = 3;
 /// Project board protocol slots and links into the authored depth model.
 pub(super) fn flow_depths(view: &BoardView) -> YsGraphFlowDepths {
     let slots: Vec<i32> = view.chips.iter().map(|chip| i32::from(chip.slot)).collect();
@@ -45,7 +42,7 @@ pub(super) fn flow_layout(
     (x0, pitch): (f32, f32),
     source_y: &dyn Fn(&Pin) -> Option<f32>,
 ) -> FlowPositions {
-    Flow::new(view, placed, source_y, FlowPositions::Empty).layout(depth, (x0, pitch))
+    Flow::new(view, placed, source_y, FlowPositions::new()).layout(depth, (x0, pitch))
 }
 
 fn mean(ys: impl Iterator<Item = f32>) -> Option<f32> {
@@ -61,7 +58,6 @@ struct Flow<'a> {
     placed: &'a dyn Fn(Node) -> Option<(f32, f32)>,
     source_y: &'a dyn Fn(&Pin) -> Option<f32>,
     at: FlowPositions,
-    column_stack: YsGraphColumnStack,
 }
 
 impl<'a> Flow<'a> {
@@ -78,7 +74,6 @@ impl<'a> Flow<'a> {
             placed,
             source_y,
             at,
-            column_stack: YsGraphColumnStack::new(HEAD, ROW, GAP),
         }
     }
 
@@ -99,31 +94,24 @@ impl<'a> Flow<'a> {
         mut sort: impl FnMut(&mut [&'a ChipView], &dyn Fn(u8) -> Option<f32>),
         mut stack: impl FnMut(&mut Self, &[&'a ChipView], f32),
     ) -> FlowPositions {
-        let max_depth = depth.ys_Maximum() as usize;
+        let max_depth = depth.ys_Maximum();
         let mut columns = ColumnGroups::new(self.view, depth, self.placed);
-        let x_of = |d: usize| x0 + d as f32 * pitch;
-        for sweep in 0..SWEEPS {
-            if sweep % 2 == 0 {
-                for d in 0..columns.len() {
-                    let column = columns.column_mut(d);
-                    // The last times round, both ways: between what feeds it and what it feeds.
-                    sort(
-                        column,
-                        &|slot| match (self.fed_from(slot), self.feeds(slot)) {
-                            (Some(a), Some(b)) if sweep > 0 => Some((a + b) / 2.0),
-                            (a, b) => a.or(b),
-                        },
-                    );
-                    stack(&mut self, column, x_of(d));
-                }
+        debug_assert_eq!(columns.len(), max_depth as usize + 1);
+        YsGraphColumnLayout::ys_VisitSweeps(max_depth, |d, backward, combine| {
+            let column = columns.column_mut(d as usize);
+            if backward {
+                sort(column, &|slot| self.feeds(slot));
             } else {
-                for d in (0..max_depth).rev() {
-                    let column = columns.column_mut(d);
-                    sort(column, &|slot| self.feeds(slot));
-                    stack(&mut self, column, x_of(d));
-                }
+                sort(column, &|slot| {
+                    YsGraphColumnLayout::ys_ResolveFeed(
+                        self.fed_from(slot),
+                        self.feeds(slot),
+                        combine,
+                    )
+                });
             }
-        }
+            stack(&mut self, column, x0 + d as f32 * pitch);
+        });
         self.at
     }
 
@@ -184,11 +172,9 @@ impl<'a> Flow<'a> {
         let mut floor = EDGE;
         for chip in column {
             let feed = self.fed_from(chip.slot);
-            let y = self
-                .column_stack
-                .ys_Place(floor, feed.is_some(), feed.unwrap_or_default());
+            let y = YsGraphColumnLayout::ys_Place(floor, feed);
             self.at.set_position(chip.slot, (x, y));
-            floor = self.column_stack.ys_Advance(y, chip_height(chip));
+            floor = YsGraphColumnLayout::ys_Advance(y, chip_height(chip));
         }
     }
 }

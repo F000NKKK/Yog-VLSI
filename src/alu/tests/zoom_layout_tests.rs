@@ -155,7 +155,7 @@ fn edge_nodes_stay_put_through_repeated_pointer_zoom_and_pan() {
     }
 
     // Actual pointer pan from empty space, then hit a projected source.
-    let before = (graph.camera.ys_PanX(), graph.camera.ys_PanY());
+    let before = (graph.camera.ys_Pan().x, graph.camera.ys_Pan().y);
     assert!(input::pointer(
         &mut graph,
         Pointer::Down { x: 350.0, y: 200.0 },
@@ -173,7 +173,7 @@ fn edge_nodes_stay_put_through_repeated_pointer_zoom_and_pan() {
         (rect.w, rect.h)
     ));
     same_point(
-        (graph.camera.ys_PanX(), graph.camera.ys_PanY()),
+        (graph.camera.ys_Pan().x, graph.camera.ys_Pan().y),
         (before.0 + 40.0, before.1 - 30.0),
     );
     render(&mut graph, rect);

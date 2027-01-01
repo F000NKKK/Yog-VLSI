@@ -3,9 +3,9 @@
 //! buses under the In panel and the chips in columns between.
 
 use std::collections::HashMap;
+use yog_api::graphics::Vec2;
 use yog_script_native::{
-    YsGraphBusLayout, YsGraphColumnLayout, YsGraphPinHit, YsGraphPinRanges, YsGraphPoint,
-    YsGraphRowLayout,
+    YsGraphBusLayout, YsGraphColumnLayout, YsGraphPinHit, YsGraphPinRanges, YsGraphRowLayout,
 };
 
 use super::flow::{flow_depths, flow_layout};
@@ -100,10 +100,10 @@ impl Layout {
 
     /// The pin nearest `(x, y)` within reach.
     pub(super) fn hit(&self, x: f32, y: f32) -> Option<&PinAt> {
-        let mut hit = YsGraphPinHit::new(YsGraphPoint::new(x, y), REACH * 2.0);
+        let mut hit = YsGraphPinHit::new(Vec2::new(x, y), REACH * 2.0);
         let mut nearest = None;
         for pin in &self.pins {
-            if hit.ys_Consider(YsGraphPoint::new(pin.x, pin.y), pin.reach_y) {
+            if hit.ys_Consider(Vec2::new(pin.x, pin.y), pin.reach_y) {
                 nearest = Some(pin);
                 if hit.ys_Exact() {
                     break;

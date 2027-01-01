@@ -15,22 +15,25 @@ fn same_point(actual: (f32, f32), expected: (f32, f32)) {
 
 fn reference_local(camera: Camera, (x, y): (f32, f32)) -> (f32, f32) {
     (
-        camera.ys_PanX() + x * camera.ys_Zoom(),
-        camera.ys_PanY() + y * camera.ys_Zoom(),
+        camera.ys_Pan().x + x * camera.ys_Zoom(),
+        camera.ys_Pan().y + y * camera.ys_Zoom(),
     )
 }
 
 fn reference_world(camera: Camera, (x, y): (f32, f32)) -> (f32, f32) {
     (
-        (x - camera.ys_PanX()) / camera.ys_Zoom(),
-        (y - camera.ys_PanY()) / camera.ys_Zoom(),
+        (x - camera.ys_Pan().x) / camera.ys_Zoom(),
+        (y - camera.ys_Pan().y) / camera.ys_Zoom(),
     )
 }
 
 fn reference_zoom(camera: Camera, factor: f32, at: (f32, f32)) -> Camera {
     let zoom = (camera.ys_Zoom() * factor).clamp(0.4, 3.0);
     let world = reference_world(camera, at);
-    Camera::new(zoom, at.0 - world.0 * zoom, at.1 - world.1 * zoom)
+    Camera::new(
+        zoom,
+        graph_point((at.0 - world.0 * zoom, at.1 - world.1 * zoom)),
+    )
 }
 
 #[test]
@@ -44,7 +47,7 @@ fn generated_camera_preserves_binary32_operations_and_limits() {
         f32::from_bits(random)
     };
     for _ in 0..65_536 {
-        let camera = Camera::new(next(), next(), next());
+        let camera = Camera::new(next(), graph_point((next(), next())));
         let at = (next(), next());
         let from = (next(), next());
         let factor = next();
@@ -60,16 +63,16 @@ fn generated_camera_preserves_binary32_operations_and_limits() {
         let expected = reference_zoom(camera, factor, at);
         same_float(zoomed.ys_Zoom(), expected.ys_Zoom());
         same_point(
-            (zoomed.ys_PanX(), zoomed.ys_PanY()),
-            (expected.ys_PanX(), expected.ys_PanY()),
+            (zoomed.ys_Pan().x, zoomed.ys_Pan().y),
+            (expected.ys_Pan().x, expected.ys_Pan().y),
         );
         let panned = camera.ys_Panned(graph_point(from), graph_point(at));
         same_float(panned.ys_Zoom(), camera.ys_Zoom());
         same_point(
-            (panned.ys_PanX(), panned.ys_PanY()),
+            (panned.ys_Pan().x, panned.ys_Pan().y),
             (
-                camera.ys_PanX() + at.0 - from.0,
-                camera.ys_PanY() + at.1 - from.1,
+                camera.ys_Pan().x + at.0 - from.0,
+                camera.ys_Pan().y + at.1 - from.1,
             ),
         );
     }
@@ -89,8 +92,8 @@ fn generated_camera_preserves_binary32_operations_and_limits() {
         let expected = reference_zoom(camera, factor, at);
         same_float(actual.ys_Zoom(), expected.ys_Zoom());
         same_point(
-            (actual.ys_PanX(), actual.ys_PanY()),
-            (expected.ys_PanX(), expected.ys_PanY()),
+            (actual.ys_Pan().x, actual.ys_Pan().y),
+            (expected.ys_Pan().x, expected.ys_Pan().y),
         );
     }
 }

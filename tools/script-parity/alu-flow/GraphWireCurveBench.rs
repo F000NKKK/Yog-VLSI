@@ -6,7 +6,7 @@
     unused_mut
 )]
 use std::{hint::black_box, time::Instant};
-include!("../../../obj/script-generated/rust/src/alu/models/GraphPoint.g.rs");
+use yog_api::graphics::Vec2;
 include!("../../../obj/script-generated/rust/src/alu/models/GraphWireTrace.g.rs");
 include!("../../../obj/script-generated/rust/src/alu/models/GraphWireCurve.g.rs");
 #[inline(never)]
@@ -33,15 +33,13 @@ fn reference((x1, y1, x2, y2): (f32, f32, f32, f32)) -> (usize, u32) {
 }
 #[inline(never)]
 fn generated((x1, y1, x2, y2): (f32, f32, f32, f32)) -> (usize, u32) {
-    let curve = YsGraphWireCurve::new(x1, y1, x2, y2);
+    let curve = YsGraphWireCurve::new(Vec2::new(x1, y1), Vec2::new(x2, y2));
     let trace = curve.ys_Resolve();
     let steps = trace.ys_Steps();
     let mut hash = 0u32;
     for k in 0..=steps {
         let p = curve.ys_Sample(trace, k);
-        hash = hash
-            .wrapping_add(p.ys_X().to_bits())
-            .wrapping_add(p.ys_Y().to_bits());
+        hash = hash.wrapping_add(p.x.to_bits()).wrapping_add(p.y.to_bits());
     }
     (steps as usize + 1, hash)
 }
