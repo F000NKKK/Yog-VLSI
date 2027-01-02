@@ -1082,9 +1082,9 @@ dependencies = [
 
 [[package]]
 name = "yog-kit"
-version = "0.21.7"
+version = "0.21.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3a8d383391c6513af35da774a8cd85dc8d27477a5bb2594b94c2c04ad5cabe1f"
+checksum = "c5d67df304dd25989ad04db5a293731ddb516f435f95f654668002ffb66512b6"
 dependencies = [
  "yog-api",
  "yog-sync",

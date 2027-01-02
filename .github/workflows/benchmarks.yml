@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: F000NKKK/Yog-Mod-Loader
-          ref: 49a4dfcd6c619749939700354788a3c1a4404950
+          ref: eb70c7d21b4064854bfdd180e3126ed00799cdad
           path: toolchain/Yog-Mod-Loader
       - name: Read pinned Substrate Data revision
         id: substrate-revision
@@ -73,6 +73,14 @@ jobs:
           python3 -m unittest discover -s tests -p test_registration_trace.py
       - name: Build exact Yog compiler
         run: cargo build --manifest-path toolchain/Yog-Mod-Loader/rust/Cargo.toml --locked -p yog-script-compiler -p yog-script-generator
+      # Validate the same crates.io graph used by installed CLI releases.
+      # A checkout-only SDK patch can hide missing generated Rust interfaces.
+      - name: Validate clean build against published SDK
+        run: |
+          env -u YOG_API_PATH toolchain/Yog-Mod-Loader/rust/target/debug/yog-script-compiler check
+          cmp yog.lock obj/Cargo.lock
+          cargo check --manifest-path obj/Cargo.toml --locked --lib
+          rm -rf obj
       - name: Validate scripts and run Rust host tests
         run: |
           toolchain/Yog-Mod-Loader/rust/target/debug/yog-script-compiler check
