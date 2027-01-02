@@ -1,4 +1,6 @@
 import java.util.ArrayList;
+import java.math.BigInteger;
+import vlsi.parity.GraphChipIndexScript.GraphChipIndex;
 import dev.yog.script.numerics.Vector2;
 import vlsi.parity.GraphColumnLayoutScript.GraphColumnLayout;
 import vlsi.parity.GraphPositionIndexScript.GraphPositionIndex;
@@ -92,10 +94,49 @@ public final class GraphLayoutProbe {
         }
     }
 
+    private static void sharedIndex() {
+        int cases = 0;
+        for (int count : new int[]{0, 1, 2, 4, 16, 64, 256, 514, 1024, Integer.MAX_VALUE}) {
+            for (int slots : new int[]{256, 514}) for (int divisor : new int[]{1, 2}) {
+                long threshold = count == 0 ? 0 : (((long)slots + count) * divisor + divisor - 1) / count;
+                long[] samples = {Math.max(threshold - 1, 0), threshold, threshold + 1, 0xffffffffL, -1L};
+                BigInteger cost = BigInteger.valueOf((long)slots + count);
+                for (int i = 0; i < 4096 + samples.length; i++) {
+                    long requests = i < 4096 ? i : samples[i - 4096];
+                    BigInteger product = new BigInteger(Long.toUnsignedString(requests))
+                        .multiply(BigInteger.valueOf(count)).divide(BigInteger.valueOf(divisor));
+                    boolean expected = product.compareTo(cost) > 0;
+                    if (GraphChipIndex.WorthIndexing(count, requests, slots, divisor) != expected)
+                        throw new AssertionError("policy count=" + count + " requests=" + Long.toUnsignedString(requests));
+                    cases++;
+                }
+            }
+        }
+        int[] keys = {0, 256, 1, 513, 256, 0, 42};
+        var index = new GraphChipIndex(514);
+        var reads = new ArrayList<Integer>();
+        index.Build(keys.length, i -> { reads.add(i); return keys[i]; });
+        if (reads.size() != keys.length) throw new AssertionError("build count");
+        for (int i = 0; i < keys.length; i++) if (reads.get(i) != i) throw new AssertionError("build order");
+        for (int key = 0; key < 514; key++) {
+            int wanted = -1;
+            for (int i = 0; i < keys.length; i++) if (keys[i] == key) { wanted = i; break; }
+            reads.clear();
+            int found = GraphChipIndex.Find(keys.length, key, i -> { reads.add(i); return keys[i]; });
+            if (found != wanted || index.get_Item(key) != wanted) throw new AssertionError("first match " + key);
+            int length = wanted < 0 ? keys.length : wanted + 1;
+            if (reads.size() != length) throw new AssertionError("scan count");
+            for (int i = 0; i < length; i++) if (reads.get(i) != i) throw new AssertionError("scan order");
+        }
+        if (cases != 164040) throw new AssertionError("policy cases " + cases);
+        System.out.println("ALU SHARED INDEX JVM PASS: " + cases + " thresholds, 514 slots");
+    }
+
     public static void main(String[] args) {
         sweeps();
         stack();
         positions();
+        sharedIndex();
         System.out.println("ALU LAYOUT JVM PASS: 256 depths, 128 feeds, 262144 placements, 256 position slots");
     }
 }
