@@ -25,9 +25,10 @@ use std::{
 use yog_api::sync::{LazyLock, Mutex};
 
 use yog_api::Schema;
-use yog_api::yog_ids::{game, gamemode};
 use yog_api::{BlockPos, EventPhase, Registry};
-use yog_script_native::{YsDisplayFootprint, ys_Area, ys_Clear, ys_Fits, ys_Stand};
+use yog_script_native::{
+    YsDisplayFootprint, ys_Area, ys_Clear, ys_Fits, ys_RefundPart, ys_RejectPlacement, ys_Stand,
+};
 
 use crate::cables;
 use crate::content::Blocks;
@@ -357,11 +358,6 @@ pub fn register(registry: &mut Registry) {
     client::register(registry);
 }
 
-/// Whether `player` plays in creative (what they break isn't given back).
-fn creative(player: &str) -> bool {
-    yog_api::event::player::info(player).is_some_and(|p| p.gamemode == gamemode::CREATIVE)
-}
-
 /// A Display goes up only where its whole picture fits, and stands in
 /// blocks over all of it; without room it comes back off.
 fn placed(e: &yog_api::event::block::Place) {
@@ -374,13 +370,11 @@ fn placed(e: &yog_api::event::block::Place) {
         requested,
         YsDisplayFootprint::new(e.pos, e.pos),
     ) {
-        yog_api::event::block::set_state(&e.dimension, e.pos, game::AIR);
-        if !creative(&e.player_name) {
-            yog_api::event::player::give_item(&e.player_name, Blocks::DISPLAY, 1u32);
-        }
-        yog_api::event::chat::actionbar(
+        ys_RejectPlacement(
+            &e.dimension,
+            e.pos,
             &e.player_name,
-            crate::res::Strings::display_no_room(DEFAULT_SIZE),
+            &crate::res::Strings::display_no_room(DEFAULT_SIZE),
         );
         return;
     }
@@ -404,8 +398,8 @@ fn broken(e: &yog_api::event::block::Break, part: bool) {
     if let Some(d) = DISPLAYS.lock().remove(&key) {
         let b = ys_Area(at, d.facing.word(), i32::from(d.size));
         ys_Clear(&e.dimension, b);
-        if part && !creative(&e.player_name) {
-            yog_api::event::player::give_item(&e.player_name, Blocks::DISPLAY, 1u32);
+        if part {
+            ys_RefundPart(&e.player_name);
         }
         let gone = Frame {
             epoch: *FRAME_EPOCH,

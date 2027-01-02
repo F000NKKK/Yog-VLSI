@@ -9,8 +9,9 @@ use yog_abi::{
     status,
 };
 use yog_api::event::block::{RedstonePower, SetRedstoneOutput, SetState, State};
+use yog_api::event::chat::Actionbar;
 use yog_api::event::entity::{Nbt, SetNbt};
-use yog_api::event::player::Info;
+use yog_api::event::player::{GiveItem, Info};
 use yog_api::event::world::{FillRegion, ScanRegion};
 use yog_api::{BlockPos, Message, PlayerInfo, Registry, Schema, Service};
 use yog_script_native::{
@@ -31,6 +32,8 @@ enum Call {
     PipeLevel(String, String, BlockPos, u8, Vec<u8>),
     PipeEmit(String, String, BlockPos, u8, u8, Vec<u8>),
     PlayerRead(String),
+    GiveItem(String, String, u32, Vec<u8>),
+    Actionbar(String, String, Vec<u8>),
     EntityRead(String),
     EntityWrite(String, String),
     ReplacePort,
@@ -271,6 +274,36 @@ unsafe extern "C" fn call(
         .to_bytes();
         CALLS.lock().unwrap().push(Call::PlayerRead(r.player));
         frame
+    } else if id == address(GiveItem::ADDRESS) {
+        let Some(r) = GiveItem::from_bytes(bytes) else {
+            return status::BAD_PAYLOAD;
+        };
+        let player = r.player.clone();
+        CALLS
+            .lock()
+            .unwrap()
+            .push(Call::GiveItem(r.player, r.item, r.count, bytes.to_vec()));
+        match player.as_str() {
+            "player:missing" => false.to_bytes(),
+            "player:bad" => vec![255],
+            "player:unavailable" => return status::NO_HANDLER,
+            _ => true.to_bytes(),
+        }
+    } else if id == address(Actionbar::ADDRESS) {
+        let Some(r) = Actionbar::from_bytes(bytes) else {
+            return status::BAD_PAYLOAD;
+        };
+        let player = r.player.clone();
+        CALLS
+            .lock()
+            .unwrap()
+            .push(Call::Actionbar(r.player, r.message, bytes.to_vec()));
+        match player.as_str() {
+            "player:missing" => false.to_bytes(),
+            "player:bad" => vec![255],
+            "player:unavailable" => return status::NO_HANDLER,
+            _ => true.to_bytes(),
+        }
     } else if id == address(Nbt::ADDRESS) {
         let Some(r) = Nbt::from_bytes(bytes) else {
             return status::BAD_PAYLOAD;
@@ -772,6 +805,7 @@ fn main() {
     display_bus::cases(p);
     display_placement::cases();
     display_placement::effects();
+    display_placement::refunds();
     editor_data_cases();
     editor_player_cases();
     let mut checks = 0;

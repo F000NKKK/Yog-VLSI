@@ -2,7 +2,9 @@
 use super::{BlockPos, drain};
 use std::sync::Mutex;
 use yog_api::{Message, PlacedBlock};
-use yog_script_native::{YsDisplayFootprint, ys_Area, ys_Clear, ys_Fits, ys_Stand};
+use yog_script_native::{
+    YsDisplayFootprint, ys_Area, ys_Clear, ys_Fits, ys_RefundPart, ys_RejectPlacement, ys_Stand,
+};
 
 static BLOCKS: Mutex<Vec<PlacedBlock>> = Mutex::new(Vec::new());
 pub(super) fn reply() -> Vec<u8> {
@@ -142,4 +144,64 @@ pub(super) fn effects() {
     }
     assert_eq!(cases, 240);
     println!("PASS {cases} display placement/removal effect sequences (720 exact packed calls)");
+}
+
+/// Rejected placements always clear the block before probing the player,
+/// skip the refund only in creative, and send the warning even if a write fails.
+pub(super) fn refunds() {
+    let players = [
+        "player:live",
+        "player:empty",
+        "player:unicode",
+        "player:entity-missing",
+        "player:entity-bad",
+        "player:entity-unavailable",
+        "player:missing",
+        "player:bad",
+        "player:unavailable",
+    ];
+    let dimensions = [
+        "effects:ok",
+        "effects:missing",
+        "effects:refused",
+        "effects:malformed",
+        "玩家🌍",
+    ];
+    let mut cases = 0;
+    let mut calls = 0;
+    for player in players {
+        refund_oracle(player);
+        let expected = drain();
+        ys_RefundPart(player);
+        assert_eq!(drain(), expected);
+        assert_eq!(expected.len(), if player == "player:live" { 1 } else { 2 });
+        calls += expected.len();
+        cases += 1;
+        for dimension in dimensions {
+            let at = BlockPos::new(-16, 319, 31);
+            let message = "Нет места для дисплея 🌍";
+            yog_api::event::block::set_state(dimension, at, yog_api::yog_ids::game::AIR);
+            refund_oracle(player);
+            yog_api::event::chat::actionbar(player, message);
+            let expected = drain();
+            ys_RejectPlacement(dimension, at, player, message);
+            assert_eq!(drain(), expected);
+            assert_eq!(expected.len(), if player == "player:live" { 3 } else { 4 });
+            calls += expected.len();
+            cases += 1;
+        }
+    }
+    assert_eq!(cases, 54);
+    assert_eq!(calls, 192);
+    println!(
+        "PASS {cases} display placement denial and part refund cases ({calls} exact packed SDK calls)"
+    );
+}
+
+fn refund_oracle(player: &str) {
+    if !yog_api::event::player::info(player)
+        .is_some_and(|p| p.gamemode == yog_api::yog_ids::gamemode::CREATIVE)
+    {
+        yog_api::event::player::give_item(player, "yog-vlsi:display", 1u32);
+    }
 }

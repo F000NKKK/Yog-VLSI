@@ -24,12 +24,29 @@ mod DisplayPlacementService {
     /// World writes have historically been best-effort; retain their exact ordering.
     public static void Stand(string dimension, BlockPos origin, DisplayFootprint footprint, string facing) {
         let suffix = "[facing=" + facing + "]";
-        new World(dimension).FillRegion(footprint.From, footprint.To, Blocks.DisplayPart + suffix);
-        new World(dimension).SetState(origin, Blocks.Display + suffix);
+        let world = new World(dimension);
+        world.FillRegion(footprint.From, footprint.To, Blocks.DisplayPart + suffix);
+        world.SetState(origin, Blocks.Display + suffix);
     }
 
     /// Remove exactly the old inclusive footprint before updating the display.
     public static void Clear(string dimension, DisplayFootprint footprint) {
         new World(dimension).FillRegion(footprint.From, footprint.To, "minecraft:air");
+    }
+
+    /// Undo a denied placement, refund the consumed item, then notify its owner.
+    public static void RejectPlacement(string dimension, BlockPos origin, string player, string message) {
+        new World(dimension).SetState(origin, "minecraft:air");
+        RefundPart(player);
+        new Player(player).Actionbar(message);
+    }
+
+    /// The controller drops itself; only another part needs this manual refund.
+    public static void RefundPart(string name) {
+        let player = new Player(name);
+        let info = player.Info();
+        if (info == null || info.Gamemode != "creative") {
+            player.GiveItem(Blocks.Display, (i64)1);
+        }
     }
 }

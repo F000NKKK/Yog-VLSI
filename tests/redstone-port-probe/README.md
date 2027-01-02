@@ -88,3 +88,8 @@ bit first, only when TOGGLE changes. A real native callback receives the
 register, data and new TOGGLE before ACK is emitted. Provider business
 errors, unavailable transport, malformed replies, Unicode and nonzero
 high-byte levels retain their previous behavior.
+
+Display placement denial/refund: 54 cases compare 192 exact SDK frames
+against the previous Rust effects. All player modes, unknown or missing
+player data, and missing/malformed world replies preserve the order of
+anchor clearing, player lookup, item return and actionbar notification.
