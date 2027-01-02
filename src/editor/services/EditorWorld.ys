@@ -41,6 +41,19 @@ mod EditorWorld {
         }
     }
 
+    /// Visit occupied cells once, preserving the snapshot's order and full state.
+    /// The caller retains ownership of captured inventories and board state.
+    public static void Capture(string dimension, EditorRegion region,
+            Action<BlockPos, BlockPos, string> capture) {
+        let blocks = new World(dimension).ScanRegion(Start(region), End(region));
+        foreach (let placed in blocks) {
+            let position = placed.Pos;
+            let relative = new BlockPos(position.X - region.MinX,
+                position.Y - region.MinY, position.Z - region.MinZ);
+            capture(position, relative, placed.State);
+        }
+    }
+
     /// Place supporting blocks first, preserving order within both groups.
     /// Only support-dependent indices are retained; the native circuit remains borrowed.
     /// Inventory/port state is restored with each block, and topology only after all writes.

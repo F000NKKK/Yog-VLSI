@@ -370,16 +370,10 @@ fn scan(session: &EditorSession) -> Blueprint {
     let mut blocks = Vec::new();
     let mut ports = Vec::new();
     let mut alus = Vec::new();
-    let (lo, hi) = interior(session.origin_x, session.origin_z, session.size as i32);
-    for yog_api::PlacedBlock { pos: p, state } in
-        yog_api::event::world::scan_region(DIMENSION_ID, lo, hi)
-    {
-        let (x, y, z) = (
-            (p.x - lo.x) as u32,
-            (p.y - lo.y) as u32,
-            (p.z - lo.z) as u32,
-        );
-        let id = yog_api::split_state(&state).0;
+    let region = room(session.origin_x, session.origin_z, session.size as i32).ys_Bounds(0);
+    yog_script_native::ys_Capture(DIMENSION_ID, region, |p, relative, state| {
+        let (x, y, z) = (relative.x as u32, relative.y as u32, relative.z as u32);
+        let id = yog_api::split_state(state).0;
         if let Some(dir) = port::dir_for_block(id) {
             let label = port::read_label(DIMENSION_ID, p)
                 .unwrap_or_else(|| format!("Port {}", ports.len()));
@@ -390,7 +384,7 @@ fn scan(session: &EditorSession) -> Blueprint {
                 z,
                 dir,
             });
-            continue;
+            return;
         }
         // An ALU: its chips and its board go into the design with it.
         if let Some(tier) = Tier::from_alu(id) {
@@ -433,7 +427,7 @@ fn scan(session: &EditorSession) -> Blueprint {
             items,
             redstone_port,
         });
-    }
+    });
     Blueprint {
         name: session.name.clone(),
         tier: session.tier,

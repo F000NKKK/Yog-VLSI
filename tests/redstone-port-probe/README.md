@@ -111,3 +111,7 @@ Editor restoration: 91 support IDs and 240 schedules (24,544 ordered SDK
 frames and callbacks in Debug), including duplicated positions, reversed
 blueprints, missing/malformed/refused state writes and all five topology
 reply outcomes. The historical stable partition is the reference.
+
+Editor capture: 144 sparse snapshots, 444 exact ordered scan/capture
+records; the generated loop lends state text and passes world/relative
+BlockPos values without an intermediate collection.

@@ -33,6 +33,7 @@ enum Call {
     SetState(String, BlockPos, String, Vec<u8>),
     SetBlock(String, BlockPos, String, Vec<u8>),
     EditorWarning(String),
+    EditorCapture(BlockPos, BlockPos, String),
     ForgetEditorPort(BlockPos),
     RestoreEditorItems(BlockPos),
     RestoreEditorPort(BlockPos),
@@ -854,6 +855,7 @@ fn main() {
     editor_skin::cases();
     editor_skin::shell_cases();
     editor_interior::cases();
+    editor_interior::capture_cases();
     editor_placement::cases();
     editor_data_cases();
     editor_player_cases();
