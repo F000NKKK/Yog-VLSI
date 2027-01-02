@@ -14,7 +14,7 @@ use yog_api::graphics::Vec3;
 use yog_api::{GfxContext, Registry};
 
 use super::{FRAME_CHANNEL, Frame, Key};
-use yog_script_native::ys_OnFace;
+use yog_script_native::YsDisplaySurface;
 
 #[cfg(test)]
 mod tests;
@@ -128,7 +128,7 @@ fn render(gfx: &GfxContext) {
         let Some(texture) = &s.texture else { continue };
         let size = s.frame.size as f32;
         let (x, y, z) = s.frame.pos;
-        let surface = ys_OnFace(
+        let surface = YsDisplaySurface::ys_OnFace(
             BlockPos { x, y, z },
             s.frame.facing.word(),
             size,

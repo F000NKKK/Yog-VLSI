@@ -48,7 +48,7 @@ fn display_world_surface_matches_original_packed_vertices() {
                         Vec3::new(0.125, -0.5, 1.25),
                         Vec3::new(-2e7, 32.0, 2e7),
                     ] {
-                        let surface = ys_OnFace(at, facing.word(), size, height);
+                        let surface = YsDisplaySurface::ys_OnFace(at, facing.word(), size, height);
                         assert_eq!(
                             textured_quad_bytes(
                                 surface.ys_Origin(),
