@@ -1,4 +1,8 @@
+import dev.yog.script.collections.generic.List;
 import vlsi.parity.GraphCameraScript.GraphCamera;
+import vlsi.parity.GraphNodeScript.GraphNode;
+import vlsi.parity.GraphNodeGeometryScript.GraphNodeGeometry;
+import vlsi.parity.GraphLabelScript.GraphLabel;
 import vlsi.parity.GraphWireCurveScript.GraphWireCurve;
 import dev.yog.script.numerics.Vector2;
 
@@ -94,6 +98,38 @@ public final class GraphCameraProbe {
         System.out.println("ALU GRID JVM PASS: 256 grids, 256 fits");
     }
 
+    private static void fitNodes() {
+        int cases = 0;
+        for (float width : new float[]{0, 10, 100, 1000, Float.NaN}) {
+            for (float height : new float[]{0, 10, 100, 1000, Float.NaN}) {
+                for (int count : new int[]{0, 1, 2, 9, 64, 256}) {
+                    for (int seed = 0; seed < 8; seed++) {
+                        var nodes = new List<GraphNode>();
+                        float right = width, bottom = height;
+                        for (int i = 0; i < count; i++) {
+                            float x = (i + seed) % 13 == 0 ? Float.NaN : (i * 37 + seed * 17) % 1000 - 200;
+                            float y = (i + seed) % 7 == 0 ? Float.NaN : (i * 23 + seed * 67) % 1300 - 100;
+                            var g = new GraphNodeGeometry(new Vector2(x, y), new Vector2(27.5f, 43.25f), 5, 1);
+                            nodes.add(new GraphNode(i, g, "", true, new List<GraphLabel>()));
+                            if (!Float.isNaN(x) && (Float.isNaN(right) || x + 27.5f > right)) right = x + 27.5f;
+                            if (!Float.isNaN(y) && (Float.isNaN(bottom) || y + 43.25f > bottom)) bottom = y + 43.25f;
+                        }
+                        float h = width / (right + 4), v = height / (bottom + 4);
+                        float scale = Float.isNaN(h) ? v : Float.isNaN(v) ? h : Math.min(h, v);
+                        var actual = GraphCamera.FitNodes(new Vector2(width, height), nodes);
+                        same(actual.Zoom, Math.min(1, Math.max(0.4f, scale)));
+                        same(actual.Pan.X, 0);
+                        same(actual.Pan.Y, 0);
+                        if (nodes.size() != count) throw new AssertionError("borrowed nodes changed");
+                        cases++;
+                    }
+                }
+            }
+        }
+        if (cases != 1200) throw new AssertionError("node fit cases");
+        System.out.println("ALU NODE FIT JVM PASS: 1200 cases using production GraphNode");
+    }
+
     private static void wireStroke() {
         int cases = 0;
         for (float x1 : new float[]{-1000, -0.0f, 0, 10, 100, 5000}) {
@@ -132,6 +168,7 @@ public final class GraphCameraProbe {
     public static void main(String[] args) {
         new GraphCameraProbe().run();
         gridAndFit();
+        fitNodes();
         wireStroke();
     }
 }

@@ -7,21 +7,22 @@ fn main() {
     let [root, api, javac, work] = args.as_slice() else {
         panic!("mod, API jar, javac, work directory required")
     };
-    let sources = [
-        "GraphCamera.ys",
-        "GraphWireCurve.ys",
-        "GraphWireTrace.ys",
-        "GraphPositionIndex.ys",
-        "GraphColumnLayout.ys",
-        "GraphColumnGeometry.ys",
-        "GraphRowLayout.ys",
-        "GraphRowGeometry.ys",
-    ]
+    // Compile the actual domain as a project, so new dependencies (including
+    // owned graph nodes) cannot silently disappear from the parity fixture.
+    let mut paths = fs::read_dir(root.join("src/alu/models"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "ys"))
+        .collect::<Vec<_>>();
+    paths.sort();
+    paths.push(root.join("src/board/services/BoardBusTopology.ys"));
+    paths.push(root.join("obj/generated/res.g.ys"));
+    let sources = paths
         .into_iter()
-        .map(|name| {
+        .map(|path| {
             (
-                name.to_owned(),
-                fs::read_to_string(root.join("src/alu/models").join(name)).unwrap(),
+                path.file_name().unwrap().to_string_lossy().into_owned(),
+                fs::read_to_string(path).unwrap(),
             )
         })
         .collect::<Vec<_>>();

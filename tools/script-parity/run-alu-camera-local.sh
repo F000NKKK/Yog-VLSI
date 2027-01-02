@@ -4,11 +4,13 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 : "${YOG_LOADER_SOURCE:?Loader checkout required}"
 : "${YOG_JAVA_API_JAR:?Actual SDK Java API jar required}"
+: "${YOG_SCRIPT_GENERATOR:?Source-built generator required}"
 : "${JAVA_HOME:?JDK 21 required}"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 loader=$(realpath "$YOG_LOADER_SOURCE")
 api=$(realpath "$YOG_JAVA_API_JAR")
+"$YOG_SCRIPT_GENERATOR" resources
 mkdir -p "$work/src" "$work/classes"
 cat > "$work/Cargo.toml" <<TOML
 [package]
