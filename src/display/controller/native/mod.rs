@@ -387,7 +387,8 @@ fn broken(e: &yog_api::event::block::Break, part: bool) {
     let Some(at) = at else { return };
     crate::ui::display::invalidate_pending(&e.dimension, at);
     let key = (e.dimension.clone(), at.x, at.y, at.z);
-    if let Some(d) = DISPLAYS.lock().remove(&key) {
+    let removed = DISPLAYS.lock().remove(&key);
+    if let Some(d) = removed {
         ys_Remove(&e.dimension, at, d.facing.word(), d.size);
         if part {
             ys_RefundPart(&e.player_name);
@@ -404,7 +405,7 @@ fn broken(e: &yog_api::event::block::Break, part: bool) {
             ops: Vec::new(),
         };
         let bytes = yog_api::yog_data::to_bytes(&gone);
-        yog_script_native::ys_BroadcastRemoval(FRAME_CHANNEL, &bytes);
+        yog_api::net::broadcast_to_players(FRAME_CHANNEL, bytes);
     }
     SENT.lock().retain(|(_, k), _| *k != key);
 }

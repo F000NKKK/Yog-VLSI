@@ -2,7 +2,7 @@
 // resolvable player. Preserve traversal order, including callbacks.
 use super::{drain, status, Call, YogReply, YogStatus, CALLS};
 use std::sync::Mutex;
-use yog_api::event::{entity::Info, net::SendToPlayer, player::Online};
+use yog_api::event::{entity::Info, net::BroadcastToPlayers, player::Online};
 use yog_api::{EntityInfo, Message, Point};
 
 static PLAYERS: Mutex<Result<Vec<String>, bool>> = Mutex::new(Ok(Vec::new()));
@@ -125,62 +125,55 @@ pub(super) fn cases() {
     println!("PASS {cases} audience discovery cases, {calls} exact ordered SDK/callback records");
 }
 
-pub(super) unsafe fn send_reply(bytes: &[u8], reply: *const YogReply) -> YogStatus {
-    let Some(request) = SendToPlayer::from_bytes(bytes) else {
+static BROADCAST_REPLY: Mutex<Result<bool, YogStatus>> = Mutex::new(Ok(true));
+
+pub(super) unsafe fn broadcast_reply(bytes: &[u8], reply: *const YogReply) -> YogStatus {
+    let Some(request) = BroadcastToPlayers::from_bytes(bytes) else {
         return status::BAD_PAYLOAD;
     };
     assert_eq!(request.to_bytes(), bytes);
-    CALLS.lock().unwrap().push(Call::SendToPlayer(
-        request.player.clone(),
+    CALLS.lock().unwrap().push(Call::BroadcastToPlayers(
         request.channel,
         request.payload,
         bytes.to_vec(),
     ));
-    let frame = match request.player.as_str() {
-        "player:bad" => vec![255],
-        "player:unavailable" => return status::NO_HANDLER,
-        "player:failed" => return status::FAILED,
-        "player:declined" => false.to_bytes(),
-        _ => true.to_bytes(),
+    let frame = match *BROADCAST_REPLY.lock().unwrap() {
+        Ok(value) => value.to_bytes(),
+        Err(code) => return code,
     };
     unsafe { YogReply::send(reply, &frame) };
     status::OK
 }
 
 pub(super) fn removals() {
-    let all = [
-        "player:live",
-        "player:declined",
-        "玩家🌍",
-        "player:bad",
-        "player:unavailable",
-        "player:failed",
-        "player:live",
-    ];
+    // The SDK handles the live audience; the mod never asks for Online or
+    // issues per-player sends, even when the host declines the broadcast.
     let mut cases = 0;
-    let mut calls = 0;
-    for list in [
-        Ok(Vec::new()),
-        Ok(all.iter().map(|name| (*name).into()).collect()),
-        Ok(all.iter().rev().map(|name| (*name).into()).collect()),
-        Err(true),
-        Err(false),
+    for response in [
+        Ok(true),
+        Ok(false),
+        Err(status::NO_HANDLER),
+        Err(status::FAILED),
     ] {
-        *PLAYERS.lock().unwrap() = list;
+        *BROADCAST_REPLY.lock().unwrap() = response;
         for channel in ["yog-vlsi:display_frame_v3", "测试🌍"] {
             for payload in [vec![], vec![0, 127, 128, 255], (0..=255).collect()] {
-                for player in yog_api::event::player::online() {
-                    yog_api::event::net::send_to_player(&player, channel, &payload);
-                }
-                let expected = drain();
-                yog_script_native::ys_BroadcastRemoval(channel, &payload);
+                let request = BroadcastToPlayers {
+                    channel: channel.into(),
+                    payload: payload.clone(),
+                };
+                let expected = vec![Call::BroadcastToPlayers(
+                    request.channel.clone(),
+                    payload.clone(),
+                    request.to_bytes(),
+                )];
+                let accepted = yog_api::net::broadcast_to_players(channel, payload);
+                assert_eq!(accepted, response.unwrap_or(false));
                 assert_eq!(drain(), expected, "removal broadcast {channel}");
-                calls += expected.len();
                 cases += 1;
             }
         }
     }
-    assert_eq!(cases, 30);
-    assert_eq!(calls, 114);
-    println!("PASS {cases} removal broadcasts, {calls} exact ordered SDK frames");
+    assert_eq!(cases, 24);
+    println!("PASS {cases} removal broadcasts, one exact SDK frame each");
 }

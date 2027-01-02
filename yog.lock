@@ -825,9 +825,9 @@ dependencies = [
 
 [[package]]
 name = "yog-api"
-version = "0.110.14"
+version = "0.110.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "75739b0b3d2b62c82d323896fdb96156ef539329f672b292f4d0d66034ce5f95"
+checksum = "3d9061a32df99d9f8b16bdab18d1374becefb323b65396223720d5a3a1ab551a"
 dependencies = [
  "ctor",
  "substrate-data",
@@ -972,9 +972,9 @@ dependencies = [
 
 [[package]]
 name = "yog-event"
-version = "0.16.7"
+version = "0.16.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "66f2deaeb5d499d99d99cc483d926d27adf1d7ab06ad6952d1fb6991742e219a"
+checksum = "08c3f6dcea279a5f7f750871e5a59d9e9a5cf9e45f3b061e445a81ebd39153d1"
 dependencies = [
  "pastey",
  "substrate-data",
@@ -1047,9 +1047,9 @@ dependencies = [
 
 [[package]]
 name = "yog-ids"
-version = "0.11.6"
+version = "0.11.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2c824159492210816a7b6b5a55664528adc2b32bcda7fe30b5a77d5fa0447b0f"
+checksum = "1af177f3a23c5ee6e66256fbe6963e7d7c463eead60da6b39c11ef4d0c4e651a"
 dependencies = [
  "const_format",
  "yog-codegen",
@@ -1139,7 +1139,7 @@ dependencies = [
 
 [[package]]
 name = "yog-script-native"
-version = "0.64.19"
+version = "0.64.20"
 dependencies = [
  "yog-api",
  "yog-di",

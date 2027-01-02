@@ -34,7 +34,7 @@ enum Call {
     PipeEmit(String, String, BlockPos, u8, u8, Vec<u8>),
     PlayerRead(String),
     Online(Vec<u8>),
-    SendToPlayer(String, String, Vec<u8>, Vec<u8>),
+    BroadcastToPlayers(String, Vec<u8>, Vec<u8>),
     EntityInfoRead(String, Vec<u8>),
     Viewer(String, String, [u64; 3]),
     GiveItem(String, String, u32, Vec<u8>),
@@ -238,8 +238,8 @@ unsafe extern "C" fn call(
         }
     } else if id == address(yog_api::event::player::Online::ADDRESS) {
         return unsafe { display_audience::online_reply(bytes, reply) };
-    } else if id == address(yog_api::event::net::SendToPlayer::ADDRESS) {
-        return unsafe { display_audience::send_reply(bytes, reply) };
+    } else if id == address(yog_api::event::net::BroadcastToPlayers::ADDRESS) {
+        return unsafe { display_audience::broadcast_reply(bytes, reply) };
     } else if id == address(yog_api::event::entity::Info::ADDRESS) {
         return unsafe { display_audience::entity_reply(bytes, reply) };
     } else if id == address(Info::ADDRESS) {
