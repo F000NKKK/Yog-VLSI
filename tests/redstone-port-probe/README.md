@@ -98,3 +98,11 @@ Display audience: 1027 scenarios compare the old Rust online-player and
 entity lookup with the authored YS visitor, including duplicate viewers,
 Unicode, order, empty and unavailable lists, failed player and entity replies.
 The probe compares 10,249 ordered SDK/callback records in each build profile.
+
+With Loader source a0b125c or later, the display audience probe also
+compares the removal broadcast with the original Rust networking loop.
+Thirty scenarios cover empty/unavailable lists, repeated and Unicode
+recipients, original raw byte payloads (including all 256 byte values),
+and failed or malformed provider replies. The expected 114 ordered frames
+include the initial online-list request and every recipient send; a failed
+recipient does not terminate the broadcast.

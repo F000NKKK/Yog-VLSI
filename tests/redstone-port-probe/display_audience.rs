@@ -2,7 +2,7 @@
 // resolvable player. Preserve traversal order, including callbacks.
 use super::{CALLS, Call, YogReply, YogStatus, drain, status};
 use std::sync::Mutex;
-use yog_api::event::{entity::Info, player::Online};
+use yog_api::event::{entity::Info, net::SendToPlayer, player::Online};
 use yog_api::{EntityInfo, Message, Point};
 
 static PLAYERS: Mutex<Result<Vec<String>, bool>> = Mutex::new(Ok(Vec::new()));
@@ -123,4 +123,64 @@ pub(super) fn cases() {
         cases += 1;
     }
     println!("PASS {cases} audience discovery cases, {calls} exact ordered SDK/callback records");
+}
+
+pub(super) unsafe fn send_reply(bytes: &[u8], reply: *const YogReply) -> YogStatus {
+    let Some(request) = SendToPlayer::from_bytes(bytes) else {
+        return status::BAD_PAYLOAD;
+    };
+    assert_eq!(request.to_bytes(), bytes);
+    CALLS.lock().unwrap().push(Call::SendToPlayer(
+        request.player.clone(),
+        request.channel,
+        request.payload,
+        bytes.to_vec(),
+    ));
+    let frame = match request.player.as_str() {
+        "player:bad" => vec![255],
+        "player:unavailable" => return status::NO_HANDLER,
+        "player:failed" => return status::FAILED,
+        "player:declined" => false.to_bytes(),
+        _ => true.to_bytes(),
+    };
+    unsafe { YogReply::send(reply, &frame) };
+    status::OK
+}
+
+pub(super) fn removals() {
+    let all = [
+        "player:live",
+        "player:declined",
+        "玩家🌍",
+        "player:bad",
+        "player:unavailable",
+        "player:failed",
+        "player:live",
+    ];
+    let mut cases = 0;
+    let mut calls = 0;
+    for list in [
+        Ok(Vec::new()),
+        Ok(all.iter().map(|name| (*name).into()).collect()),
+        Ok(all.iter().rev().map(|name| (*name).into()).collect()),
+        Err(true),
+        Err(false),
+    ] {
+        *PLAYERS.lock().unwrap() = list;
+        for channel in ["yog-vlsi:display_frame_v3", "测试🌍"] {
+            for payload in [vec![], vec![0, 127, 128, 255], (0..=255).collect()] {
+                for player in yog_api::event::player::online() {
+                    yog_api::event::net::send_to_player(&player, channel, &payload);
+                }
+                let expected = drain();
+                yog_script_native::ys_BroadcastRemoval(channel, &payload);
+                assert_eq!(drain(), expected, "removal broadcast {channel}");
+                calls += expected.len();
+                cases += 1;
+            }
+        }
+    }
+    assert_eq!(cases, 30);
+    assert_eq!(calls, 114);
+    println!("PASS {cases} removal broadcasts, {calls} exact ordered SDK frames");
 }

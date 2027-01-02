@@ -12,4 +12,12 @@ mod DisplayAudience {
             visit(name, entity.Dimension, entity.Pos);
         }
     }
+
+    /// Removal frames go to all online players, including those outside visibility.
+    public static void BroadcastRemoval(string channel, in u8[] payload) {
+        let players = Player.Online();
+        foreach (string name in players) {
+            new Player(name).SendToPlayer(channel, in payload);
+        }
+    }
 }

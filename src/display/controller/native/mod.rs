@@ -408,9 +408,7 @@ fn broken(e: &yog_api::event::block::Break, part: bool) {
             ops: Vec::new(),
         };
         let bytes = yog_api::yog_data::to_bytes(&gone);
-        for player in yog_api::event::player::online() {
-            yog_api::event::net::send_to_player(&player, FRAME_CHANNEL, &bytes);
-        }
+        yog_script_native::ys_BroadcastRemoval(FRAME_CHANNEL, &bytes);
     }
     SENT.lock().retain(|(_, k), _| *k != key);
 }
