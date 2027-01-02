@@ -212,3 +212,67 @@ fn new_server_epoch_releases_old_textures_and_accepts_reused_counter() {
     cache.receive(next, now);
     assert!(cache.visible.contains_key(&key(OVERWORLD)));
 }
+
+#[test]
+fn frame_stamp_matches_legacy_delivery_rules() {
+    // Includes unsigned values above i64::MAX and reused counters after a new
+    // incarnation; no signed casts or packet copies are involved.
+    let instances = [0, 1, 2, i64::MAX as u64 + 1, u64::MAX];
+    let versions = [0, 1, i64::MAX as u64 + 1, u64::MAX];
+    let sizes = [0, 1, 8, 1024, u16::MAX];
+    let faces = [Facing::N, Facing::S, Facing::E, Facing::W];
+    let mut checked = 0;
+    for instance in instances {
+        for version in versions {
+            for size in sizes {
+                for facing in faces {
+                    let mut incoming = frame(size, version);
+                    incoming.instance = instance;
+                    incoming.facing = facing;
+                    let stamp = incoming.delivery_stamp();
+                    assert_eq!(stamp.ys_IsRemoval(), size == 0);
+                    assert!(stamp.ys_Accepts(None, None));
+                    for old_instance in instances {
+                        assert_eq!(
+                            stamp.ys_Accepts(None, Some(old_instance)),
+                            old_instance < instance,
+                        );
+                        for old_version in versions {
+                            for old_size in sizes {
+                                for old_facing in faces {
+                                    let previous = yog_script_native::YsDisplayFrameStamp::new(
+                                        old_instance,
+                                        old_version,
+                                        old_size,
+                                        old_facing as u8,
+                                    );
+                                    assert_eq!(
+                                        stamp.ys_Accepts(Some(previous), None),
+                                        old_instance <= instance,
+                                    );
+                                    assert_eq!(
+                                        stamp.ys_IsStale(previous),
+                                        old_instance == instance && old_version > version,
+                                    );
+                                    assert_eq!(
+                                        stamp.ys_Matches(previous),
+                                        (instance, version, size, facing)
+                                            == (old_instance, old_version, old_size, old_facing),
+                                    );
+                                    for removed in instances {
+                                        assert_eq!(
+                                            stamp.ys_Accepts(Some(previous), Some(removed)),
+                                            old_instance <= instance && removed < instance,
+                                        );
+                                        checked += 1;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(checked, 800_000);
+}

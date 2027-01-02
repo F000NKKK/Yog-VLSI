@@ -1,0 +1,26 @@
+//! Build the actual authored display frame stamp with the source SDK.
+use std::{env, fs, path::PathBuf};
+use yog_script_build::{JvmBuild, build_jar};
+fn main() {
+    let args: Vec<PathBuf> = env::args_os().skip(1).map(PathBuf::from).collect();
+    let [root, api, javac, work] = args.as_slice() else {
+        panic!("mod, API jar, javac, work directory required")
+    };
+    let sources = vec![(
+        "DisplayFrameStamp.ys".to_owned(),
+        fs::read_to_string(root.join("src/display/controller/services/DisplayFrameStamp.ys"))
+            .unwrap(),
+    )];
+    let build = JvmBuild {
+        javac,
+        release: 17,
+        classpath: std::slice::from_ref(api),
+        package: "vlsi.parity",
+        work: &work.join("jvm"),
+        to_server: true,
+        files: None,
+        mod_id: "yog-vlsi",
+        content: &[],
+    };
+    build_jar(&sources, &build, &work.join("stamp.jar")).unwrap();
+}

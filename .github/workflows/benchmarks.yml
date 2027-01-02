@@ -95,6 +95,7 @@ jobs:
           tools/script-parity/run-workbench-codebehind-local.sh
           tools/script-parity/run-port-codebehind-local.sh
           tools/script-parity/run-display-codebehind-local.sh
+          tools/script-parity/run-display-frame-stamp-local.sh
           tools/script-parity/run-alu-codebehind-local.sh
           tools/script-parity/run-alu-camera-local.sh
       - name: Compare native display and cable bus ABI

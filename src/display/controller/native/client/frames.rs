@@ -42,34 +42,27 @@ impl DisplayFrames {
             frame.pos.1,
             frame.pos.2,
         );
-        // The same coordinates can now denote a completely different GPU.
-        if self
+        let stamp = frame.delivery_stamp();
+        let previous = self
             .visible
             .get(&key)
-            .is_some_and(|shown| shown.frame.instance > frame.instance)
-            || self
-                .tombstones
-                .get(&key)
-                .is_some_and(|(instance, _)| *instance >= frame.instance)
-        {
+            .map(|shown| shown.frame.delivery_stamp());
+        let removed = self.tombstones.get(&key).map(|(instance, _)| *instance);
+        if !stamp.ys_Accepts(previous, removed) {
             return;
         }
-        if frame.size == 0 {
+        if stamp.ys_IsRemoval() {
             self.remove(&key);
             self.tombstones.insert(key, (frame.instance, now));
             return;
         }
         self.tombstones.remove(&key);
-        if let Some(shown) = self.visible.get_mut(&key)
-            && shown.frame.instance == frame.instance
-        {
-            if shown.frame.version > frame.version {
+        if let Some(shown) = self.visible.get_mut(&key) {
+            let previous = shown.frame.delivery_stamp();
+            if stamp.ys_IsStale(previous) {
                 return;
             }
-            if shown.frame.version == frame.version
-                && shown.frame.size == frame.size
-                && shown.frame.facing == frame.facing
-            {
+            if stamp.ys_Matches(previous) {
                 shown.heard = now;
                 return;
             }

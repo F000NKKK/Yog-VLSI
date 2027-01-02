@@ -27,7 +27,8 @@ use yog_api::sync::{LazyLock, Mutex};
 use yog_api::Schema;
 use yog_api::{BlockPos, EventPhase, Registry};
 use yog_script_native::{
-    YsDisplayFootprint, ys_Area, ys_Clear, ys_Fits, ys_RefundPart, ys_RejectPlacement, ys_Stand,
+    YsDisplayFootprint, YsDisplayFrameStamp, ys_Area, ys_Clear, ys_Fits, ys_RefundPart,
+    ys_RejectPlacement, ys_Stand,
 };
 
 use crate::cables;
@@ -100,16 +101,19 @@ impl Display {
         }
     }
 
-    fn delivery_stamp(&self) -> DeliveryStamp {
-        (self.instance, self.gpu.version, self.size, self.facing)
+    fn delivery_stamp(&self) -> YsDisplayFrameStamp {
+        YsDisplayFrameStamp::new(
+            self.instance,
+            self.gpu.version,
+            self.size,
+            self.facing as u8,
+        )
     }
 }
 
 static DISPLAYS: LazyLock<Mutex<HashMap<Key, Display>>> = LazyLock::new(Default::default);
-/// Incarnation, frame version, size and facing in the delivery ledger.
-type DeliveryStamp = (u64, u64, u16, Facing);
 /// What each player was last sent.
-static SENT: LazyLock<Mutex<HashMap<(String, Key), DeliveryStamp>>> =
+static SENT: LazyLock<Mutex<HashMap<(String, Key), YsDisplayFrameStamp>>> =
     LazyLock::new(Default::default);
 static TICKS: Mutex<u64> = Mutex::new(0);
 static BUS: LazyLock<yog_script_native::YsDisplayBusService> = LazyLock::new(|| {
@@ -130,6 +134,12 @@ pub struct Frame {
     /// Ticks since it was shown (its spin has gone on that long).
     pub age: u64,
     pub ops: Vec<Op>,
+}
+
+impl Frame {
+    fn delivery_stamp(&self) -> YsDisplayFrameStamp {
+        YsDisplayFrameStamp::new(self.instance, self.version, self.size, self.facing as u8)
+    }
 }
 
 pub fn get(dim: &str, pos: BlockPos) -> Option<Display> {
@@ -264,7 +274,7 @@ fn send(n: u64) {
                 d.shown_at,
                 || {
                     sent.get(id.get_or_init(|| (player.to_owned(), key.clone())))
-                        == Some(&d.delivery_stamp())
+                        .is_some_and(|stamp| stamp.ys_Matches(d.delivery_stamp()))
                 },
                 |age| {
                     let frame = Frame {
@@ -426,7 +436,7 @@ mod tests {
         let mut second = first.clone();
         second.instance = next_instance();
         assert_ne!(first.instance, second.instance);
-        assert_ne!(first.delivery_stamp(), second.delivery_stamp());
+        assert!(!first.delivery_stamp().ys_Matches(second.delivery_stamp()));
         let one = yog_api::yog_data::to_bytes(&first);
         let two = yog_api::yog_data::to_bytes(&second);
         assert_eq!(one, two);

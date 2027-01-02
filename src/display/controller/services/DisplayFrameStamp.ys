@@ -1,0 +1,31 @@
+/// Identity and version of the picture, independent of GPU resource ownership.
+public readonly struct DisplayFrameStamp(u64 instance, u64 version, u16 size, u8 facing) {
+    public readonly u64 Instance = instance;
+    public readonly u64 Version = version;
+    public readonly u16 Size = size;
+    public readonly u8 Facing = facing;
+
+    public readonly bool Matches(DisplayFrameStamp other) {
+        return Instance == other.Instance && Version == other.Version &&
+            Size == other.Size && Facing == other.Facing;
+    }
+
+    /// An older incarnation (including a removed one) cannot recreate a display.
+    public readonly bool Accepts(DisplayFrameStamp? previous, u64? removedInstance) {
+        if (previous != null && previous.Instance > Instance) {
+            return false;
+        }
+        if (removedInstance != null && removedInstance >= Instance) {
+            return false;
+        }
+        return true;
+    }
+
+    /// A frame with no picture explicitly removes that display.
+    public readonly bool IsRemoval() => Size == (u16)0;
+
+    /// A new incarnation may legitimately restart the version counter.
+    public readonly bool IsStale(DisplayFrameStamp previous) {
+        return previous.Instance == Instance && previous.Version > Version;
+    }
+}

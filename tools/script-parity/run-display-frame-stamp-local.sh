@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Compile the authored value type on the JVM and compare unsigned frame rules.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+root=$PWD
+: "${YOG_LOADER_SOURCE:?Loader checkout required}"
+: "${YOG_JAVA_API_JAR:?Actual SDK Java API jar required}"
+: "${JAVA_HOME:?JDK 21 required}"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+loader=$(realpath "$YOG_LOADER_SOURCE")
+api=$(realpath "$YOG_JAVA_API_JAR")
+mkdir -p "$work/src" "$work/classes"
+cat > "$work/Cargo.toml" <<TOML
+[package]
+name = "vlsi-frame-stamp-probe"
+version = "0.0.0"
+edition = "2024"
+[dependencies]
+yog-script-build = { path = "$loader/rust/crates/yog-script-build" }
+TOML
+cp "$loader/rust/Cargo.lock" "$work/Cargo.lock"
+cp tools/script-parity/display-frame-stamp/build.rs.txt "$work/src/main.rs"
+cargo run --offline --quiet --manifest-path "$work/Cargo.toml" -- "$root" "$api" "$JAVA_HOME/bin/javac" "$work"
+"$JAVA_HOME/bin/javac" --release 17 -cp "$api:$work/stamp.jar" -d "$work/classes" tools/script-parity/display-frame-stamp/Probe.java
+"$JAVA_HOME/bin/java" -cp "$work/classes:$api:$work/stamp.jar" Probe
