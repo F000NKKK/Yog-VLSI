@@ -1,13 +1,12 @@
 use std::{ffi::c_void, ptr, sync::Mutex};
 use yog_abi::{
-    status, YogApi, YogBus, YogBytes, YogGfxApi, YogHandlerFn, YogReply, YogStatus, YogStr,
-    ABI_VERSION,
+    ABI_VERSION, YogApi, YogBus, YogBytes, YogGfxApi, YogHandlerFn, YogReply, YogStatus, YogStr,
+    status,
 };
 use yog_api::{BlockPos, Message, Registry, Schema, Service};
 use yog_pipes::PipePos;
 use yog_script_native::{
-    ys_ReadAnalogSide, ys_ReadBusLevel, ys_RefreshCable, ys_RemoveEditorBlock, ys_WriteAnalogSide,
-    ys_WriteBusLevel,
+    ys_ReadAnalogSide, ys_ReadBusLevel, ys_RefreshCable, ys_WriteAnalogSide, ys_WriteBusLevel,
 };
 
 #[derive(Schema)]
@@ -362,47 +361,6 @@ fn main() {
     assert_eq!(refresh_cases, 56);
     println!(
         "PASS {refresh_cases} actual generated YS editor refresh cases: 24 exact single frames, 32 no-call cases, malformed unit rejected."
-    );
-
-    let mut removals = 0;
-    for dim in [
-        "test:ok",
-        "玩家🌍",
-        "test:error",
-        "test:missing",
-        "test:bad-unit",
-    ] {
-        for block in [ids[0], ids[1], ids[2], "minecraft:stone", "minecraft:air"] {
-            let expected = ys_RefreshCable(
-                dim,
-                BlockPos::new(-30_000_000, -64, 30_000_000),
-                block,
-                ids[0],
-                ids[1],
-                ids[2],
-            );
-            let refresh_frames = std::mem::take(&mut *CALLS.lock().unwrap());
-            let actual = ys_RemoveEditorBlock(
-                dim,
-                BlockPos::new(-30_000_000, -64, 30_000_000),
-                block,
-                ids[0],
-                ids[1],
-                ids[2],
-                "minecraft:air",
-            );
-            assert_eq!(actual, expected);
-            let frames = std::mem::take(&mut *CALLS.lock().unwrap());
-            assert_eq!(frames.len(), 1 + refresh_frames.len());
-            assert_eq!(frames[0].0, "set-block");
-            assert_eq!(frames[0].1, dim);
-            assert_eq!(&frames[1..], refresh_frames.as_slice());
-            removals += 1;
-        }
-    }
-    assert_eq!(removals, 25);
-    println!(
-        "PASS {removals} generated editor removals: world write before topology refresh, no refresh for unrelated blocks."
     );
 
     let mut analog_reads = 0;

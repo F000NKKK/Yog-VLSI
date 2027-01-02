@@ -2,7 +2,7 @@
 use super::{ANALOG, CALLS, Call, DIGITAL, PORT, drain};
 use std::sync::Mutex;
 use yog_api::{BlockPos, Message, PlacedBlock, event::world};
-use yog_script_native::{YsEditorRegion, ys_ClearInterior, ys_RemoveEditorBlock};
+use yog_script_native::{YsEditorRegion, ys_ClearInterior, ys_RefreshCable};
 
 static BLOCKS: Mutex<Vec<PlacedBlock>> = Mutex::new(Vec::new());
 
@@ -24,9 +24,8 @@ fn forget(pos: BlockPos) {
 fn historical(dim: &str, from: BlockPos, to: BlockPos) {
     for PlacedBlock { pos, state } in world::scan_region(dim, from, to) {
         let id = yog_api::split_state(&state).0;
-        if let Some(error) =
-            ys_RemoveEditorBlock(dim, pos, id, ANALOG, DIGITAL, PORT, "minecraft:air")
-        {
+        world::set_block(dim, pos, "minecraft:air");
+        if let Some(error) = ys_RefreshCable(dim, pos, id, ANALOG, DIGITAL, PORT) {
             warn(&error);
         }
         if id == PORT {

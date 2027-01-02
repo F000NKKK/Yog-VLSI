@@ -42,8 +42,5 @@ fallback, cached disabled connection, nonzero/zero level, all 256 outgoing
 levels, business/transport failures and exact packed frames. The stricter
 malformed-unit behavior remains intentional.
 
-Editor cleanup: the generated `RemoveEditorBlock` writes air through the world
-service before revalidating the old cable or endpoint. All 25 block/outcome
-pairs check the real ordered native frames (including unrelated blocks that
-must not refresh). Both room preparation and removal use the same path;
-programmatic world edits do not emit Pipes' player-place/break events.
+Editor cleanup is covered by the redstone-port probe: its full sparse
+region snapshots verify ordered writes, topology refresh, and cache invalidation.

@@ -179,13 +179,6 @@ mod CableNetworkService {
         return reply.ErrorOrNull();
     }
 
-    /// Programmatic world edits bypass Pipes' player-place/break events.
-    /// Remove first, then invalidate the old cable or endpoint's topology.
-    public static string? RemoveEditorBlock(string dimension, BlockPos position, string block, string analog, string digital, string port, string air) {
-        new World(dimension).SetBlock(position, air);
-        return RefreshCable(dimension, position, block, analog, digital, port);
-    }
-
     /// Rejoin the center and each real adjacent cable, in face order.
     /// The provider's refresh errors have always been best-effort here.
     public static void RefreshAround(string dimension, BlockPos position, string analog, string digital) {

@@ -275,46 +275,53 @@ pub fn enter(
 /// A circuit's blocks into the field (`at`: a cell's place), their items
 /// and ports' settings with them.
 fn place_blocks(circuit: &CircuitData, at: &dyn Fn(u32, u32, u32) -> BlockPos) {
-    // What stands on or hangs from another block goes in after it: placed
-    // first, the next block set beside it would knock it off.
-    let (hanging, standing): (Vec<_>, Vec<_>) =
-        circuit.blocks.iter().partition(|b| needs_support(b.id()));
-    for block in standing.into_iter().chain(hanging) {
-        let pos = at(block.x, block.y, block.z);
-        yog_api::event::block::set_state(DIMENSION_ID, pos, &block.state);
-        for (slot, item, count) in &block.items {
-            yog_api::event::block::set_inventory_slot(
+    let blocks = &circuit.blocks;
+    yog_script_native::ys_RestoreBlocks(
+        blocks.len() as i32,
+        |index| yog_script_native::ys_NeedsSupport(blocks[index as usize].id()),
+        |index| {
+            let block = &blocks[index as usize];
+            let pos = at(block.x, block.y, block.z);
+            yog_script_native::ys_PlaceBlock(
                 DIMENSION_ID,
                 pos,
-                *slot as u32,
-                item,
-                *count as u32,
-                "",
+                &block.state,
+                || {
+                    for (slot, item, count) in &block.items {
+                        yog_api::event::block::set_inventory_slot(
+                            DIMENSION_ID,
+                            pos,
+                            *slot as u32,
+                            item,
+                            *count as u32,
+                            "",
+                        );
+                    }
+                },
+                || {
+                    let port = block
+                        .redstone_port
+                        .clone()
+                        .unwrap_or_else(RedstonePort::new);
+                    cables::set_redstone_port(DIMENSION_ID, pos, port);
+                },
             );
-        }
-        // A Redstone Port as it was set (an old design's: an unnamed input).
-        if block.id() == Blocks::REDSTONE_PORT {
-            let port = block
-                .redstone_port
-                .clone()
-                .unwrap_or_else(RedstonePort::new);
-            cables::set_redstone_port(DIMENSION_ID, pos, port);
-        }
-    }
-    // Cables and ports placed, Yog Pipes joins them up.
-    for block in &circuit.blocks {
-        let pos = at(block.x, block.y, block.z);
-        if let Some(e) = yog_script_native::ys_RefreshCable(
-            DIMENSION_ID,
-            pos,
-            block.id(),
-            Blocks::ANALOG_CABLE,
-            Blocks::DIGITAL_CABLE,
-            Blocks::REDSTONE_PORT,
-        ) {
-            yog_api::warn!("[yog-vlsi] Yog Pipes: {e}");
-        }
-    }
+        },
+        |index| {
+            let block = &blocks[index as usize];
+            let pos = at(block.x, block.y, block.z);
+            if let Some(e) = yog_script_native::ys_RefreshCable(
+                DIMENSION_ID,
+                pos,
+                block.id(),
+                Blocks::ANALOG_CABLE,
+                Blocks::DIGITAL_CABLE,
+                Blocks::REDSTONE_PORT,
+            ) {
+                yog_api::warn!("[yog-vlsi] Yog Pipes: {e}");
+            }
+        },
+    );
 }
 
 /// A circuit's ports, and its ALUs as they were: their chips in their
@@ -527,30 +534,6 @@ fn remove_room(origin_x: i32, origin_z: i32, size: i32) {
 /// Keeps every session for the next run (the server stops).
 pub fn save_sessions() {
     persist();
-}
-
-/// Blocks that break without the block they stand on or hang from.
-fn needs_support(id: &str) -> bool {
-    const PARTS: [&str; 16] = [
-        "torch",
-        "button",
-        "lever",
-        "repeater",
-        "comparator",
-        "redstone_wire",
-        "rail",
-        "pressure_plate",
-        "door",
-        "carpet",
-        "ladder",
-        "sign",
-        "banner",
-        "tripwire",
-        "lantern",
-        "vine",
-    ];
-    let path = yog_api::yog_ids::game_path(id).unwrap_or(id);
-    PARTS.iter().any(|p| path.contains(p))
 }
 
 /// Whether a block in the editor dimension is part of a lane's shell.

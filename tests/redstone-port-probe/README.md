@@ -106,3 +106,8 @@ recipients, original raw byte payloads (including all 256 byte values),
 and failed or malformed provider replies. The expected 114 ordered frames
 include the initial online-list request and every recipient send; a failed
 recipient does not terminate the broadcast.
+
+Editor restoration: 91 support IDs and 240 schedules (24,544 ordered SDK
+frames and callbacks in Debug), including duplicated positions, reversed
+blueprints, missing/malformed/refused state writes and all five topology
+reply outcomes. The historical stable partition is the reference.

@@ -41,6 +41,49 @@ mod EditorWorld {
         }
     }
 
+    /// Place supporting blocks first, preserving order within both groups.
+    /// Only support-dependent indices are retained; the native circuit remains borrowed.
+    /// Inventory/port state is restored with each block, and topology only after all writes.
+    public static void RestoreBlocks(i32 count, Func<i32, bool> needsSupport,
+            Action<i32> place, Action<i32> refresh) {
+        let mut hanging = new List<i32>();
+        for (let mut index = 0; index < count; index += 1) {
+            if (needsSupport(index)) {
+                hanging.Add(index);
+            } else {
+                place(index);
+            }
+        }
+        for (let mut index = 0; index < hanging.Count; index += 1) {
+            place(hanging[index]);
+        }
+        for (let mut index = 0; index < count; index += 1) {
+            refresh(index);
+        }
+    }
+
+    /// The caller supplies the block ID, not its state properties.
+    /// The vanilla namespace contains none of these markers, so stripping it is unnecessary.
+    public static bool NeedsSupport(string id) =>
+        id.Contains("torch") || id.Contains("button") || id.Contains("lever") ||
+        id.Contains("repeater") || id.Contains("comparator") || id.Contains("redstone_wire") ||
+        id.Contains("rail") || id.Contains("pressure_plate") || id.Contains("door") ||
+        id.Contains("carpet") || id.Contains("ladder") || id.Contains("sign") ||
+        id.Contains("banner") || id.Contains("tripwire") || id.Contains("lantern") ||
+        id.Contains("vine");
+
+    /// Restore the full block state before its owned contents and optional redstone settings.
+    public static void PlaceBlock(string dimension, BlockPos position, string state,
+            Action restoreItems, Action restorePort) {
+        new World(dimension).SetState(position, state);
+        restoreItems();
+        let bracket = state.IndexOf("[");
+        let end = bracket < 0 ? state.Length : bracket;
+        if (MatchesBlock(state, end, Blocks.RedstonePort)) {
+            restorePort();
+        }
+    }
+
     private static bool MatchesBlock(string state, i32 end, string id) =>
         end == id.Length && state.StartsWith(id);
 

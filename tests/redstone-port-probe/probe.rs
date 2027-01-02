@@ -5,6 +5,7 @@ mod display_audience;
 mod display_bus;
 mod display_placement;
 mod editor_interior;
+mod editor_placement;
 mod editor_skin;
 mod named_port;
 use yog_abi::{
@@ -33,6 +34,8 @@ enum Call {
     SetBlock(String, BlockPos, String, Vec<u8>),
     EditorWarning(String),
     ForgetEditorPort(BlockPos),
+    RestoreEditorItems(BlockPos),
+    RestoreEditorPort(BlockPos),
     PipeRefresh(String, BlockPos, Vec<u8>),
     PipeNetwork(String, String, BlockPos, Vec<u8>),
     PipeLevel(String, String, BlockPos, u8, Vec<u8>),
@@ -171,10 +174,14 @@ unsafe extern "C" fn call(
             .lock()
             .unwrap()
             .push(Call::SetState(r.dim, r.pos, r.state, bytes.to_vec()));
-        match dim.as_str() {
-            "effects:missing" => return status::NO_HANDLER,
-            "effects:malformed" => vec![255],
-            "effects:refused" => false.to_bytes(),
+        match dim
+            .strip_prefix("effects:")
+            .or_else(|| dim.strip_prefix("restore:"))
+            .and_then(|tail| tail.split(':').next())
+        {
+            Some("missing") => return status::NO_HANDLER,
+            Some("malformed") => vec![255],
+            Some("refused") => false.to_bytes(),
             _ => true.to_bytes(),
         }
     } else if id == address(SetBlock::ADDRESS) {
@@ -847,6 +854,7 @@ fn main() {
     editor_skin::cases();
     editor_skin::shell_cases();
     editor_interior::cases();
+    editor_placement::cases();
     editor_data_cases();
     editor_player_cases();
     let mut checks = 0;
