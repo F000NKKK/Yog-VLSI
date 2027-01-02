@@ -5,20 +5,14 @@ use std::collections::{HashMap, HashSet};
 
 use yog_api::gfx_draw2d::{Canvas2D, ClippedCanvas};
 use yog_api::ui::{Rect, Vec2};
-use yog_script_native::{YsGraphView, YsGraphWireCurve};
+use yog_script_native::{YsGraphContact, YsGraphView, YsGraphWireCurve};
 
 use super::chip_lookup::ChipLookup;
-use super::layout::{PinAt, layout};
-use super::{
-    BG, BORDER, Camera, Drag, GRID, Graph, NODE, PIN_IN, PIN_OUT, PIN_RIM, SHADOW, TEXT_DIM,
-    TEXT_H, WIRE_GLOW, WIRE_NEW, level_color,
-};
+use super::layout::{layout, node_from_key};
+use super::{BG, BORDER, Camera, Drag, GRID, Graph, NODE, PIN_RIM, SHADOW, TEXT_DIM, TEXT_H};
 use crate::board::{BoardView, ChipView, Node, Pin, Wire};
 use crate::res::Strings;
-
-/// A wire's width, and its glow's.
-const WIRE_W: f32 = 1.5;
-const GLOW_W: f32 = 3.0;
+use crate::vm::MAX_POWER;
 
 /// Draws the graph `g` into `rect`.
 pub(super) fn draw(d2: &dyn Canvas2D, g: &mut Graph, rect: Rect) {
@@ -90,22 +84,24 @@ fn wires(c: &ClippedCanvas<'_>, graph_view: &YsGraphView, g: &Graph, view: &Boar
         let (Some(a), Some(b)) = (g.layout.pin(from, true), g.layout.pin(to, false)) else {
             continue;
         };
-        let (a, b) = (c.at(Vec2::new(a.x, a.y)), c.at(Vec2::new(b.x, b.y)));
+        let (a, b) = (c.at(a.ys_Position()), c.at(b.ys_Position()));
         let level = levels.get(from).copied().unwrap_or(0);
         let curve = YsGraphWireCurve::new(a, b);
-        if level > 0 {
-            graph_view.ys_Wire(c, &curve, GLOW_W, WIRE_GLOW);
-        }
-        graph_view.ys_Wire(c, &curve, WIRE_W, level_color(level));
+        graph_view.ys_SignalWire(c, &curve, level, MAX_POWER);
     }
 }
 
 /// Every pin: hollow while nothing is wired to it.
 fn pins(c: &ClippedCanvas<'_>, graph_view: &YsGraphView, g: &Graph, view: &BoardView) {
-    let wired: HashSet<(&Pin, bool)> = view
+    let wired: HashSet<(Node, &str, bool)> = view
         .wires
         .iter()
-        .flat_map(|w| [(&w.from, true), (&w.to, false)])
+        .flat_map(|w| {
+            [
+                (w.from.node, w.from.name.as_str(), true),
+                (w.to.node, w.to.name.as_str(), false),
+            ]
+        })
         .collect();
     let chips = ChipLookup::for_pin_colors(view, &g.layout.pins);
     // Select the lookup once per paint rather than branching at every dot.
@@ -123,15 +119,20 @@ fn pins(c: &ClippedCanvas<'_>, graph_view: &YsGraphView, g: &Graph, view: &Board
 fn paint_pins<'a>(
     c: &ClippedCanvas<'_>,
     view: &YsGraphView,
-    pins: &[PinAt],
-    wired: &HashSet<(&Pin, bool)>,
+    pins: &[YsGraphContact],
+    wired: &HashSet<(Node, &str, bool)>,
     chip: impl Fn(u8) -> Option<&'a ChipView>,
 ) {
-    for p in pins {
-        let at = c.at(Vec2::new(p.x, p.y));
-        let hollow = p.usable && !wired.contains(&(&p.pin, p.source));
-        view.ys_Pin(c, at, pin_color(p, &chip), hollow);
-    }
+    view.ys_Contacts(
+        c,
+        pins,
+        c.at(Vec2::new(0.0, 0.0)),
+        |index| {
+            let p = &pins[index as usize];
+            wired.contains(&(node_from_key(p.ys_Key()), p.ys_Name(), p.ys_Source()))
+        },
+        |index| chip_pin_color(&pins[index as usize], &chip),
+    );
 }
 
 /// The wire being drawn, from its pin to the pointer.
@@ -140,37 +141,28 @@ fn new_wire(c: &ClippedCanvas<'_>, graph_view: &YsGraphView, g: &Graph) {
     match &g.drag {
         Drag::FromSource { from, .. } => {
             if let Some(a) = g.layout.pin(from, true) {
-                let curve =
-                    YsGraphWireCurve::new(c.at(Vec2::new(a.x, a.y)), c.at(Vec2::new(px, py)));
-                graph_view.ys_Wire(c, &curve, WIRE_W, WIRE_NEW);
+                let curve = YsGraphWireCurve::new(c.at(a.ys_Position()), c.at(Vec2::new(px, py)));
+                graph_view.ys_PreviewWire(c, &curve);
             }
         }
         Drag::FromSink { to } => {
             if let Some(b) = g.layout.pin(to, false) {
-                let curve =
-                    YsGraphWireCurve::new(c.at(Vec2::new(px, py)), c.at(Vec2::new(b.x, b.y)));
-                graph_view.ys_Wire(c, &curve, WIRE_W, WIRE_NEW);
+                let curve = YsGraphWireCurve::new(c.at(Vec2::new(px, py)), c.at(b.ys_Position()));
+                graph_view.ys_PreviewWire(c, &curve);
             }
         }
         _ => {}
     }
 }
 
-/// The pin's mode color.
-fn pin_color<'a>(p: &PinAt, chip: &impl Fn(u8) -> Option<&'a ChipView>) -> u32 {
-    if !p.usable {
-        return TEXT_DIM;
-    }
-    match p.pin.node {
-        Node::In => PIN_OUT,
-        Node::Out => PIN_IN,
-        Node::Chip(slot) => chip(slot)
-            .and_then(|c| c.pins.iter().find(|(n, _)| *n == p.pin.name))
-            .map_or(TEXT_DIM, |(_, m)| m.color()),
-        // Left: driven onto the bus; right: read from it.
-        Node::Bus(_) if p.source => PIN_OUT,
-        Node::Bus(_) => PIN_IN,
-    }
+/// Read the live board's chip port mode; all visual policy belongs to GraphContact.
+fn chip_pin_color<'a>(p: &YsGraphContact, chip: &impl Fn(u8) -> Option<&'a ChipView>) -> u32 {
+    let Node::Chip(slot) = node_from_key(p.ys_Key()) else {
+        unreachable!("only chip contacts request a port mode")
+    };
+    chip(slot)
+        .and_then(|c| c.pins.iter().find(|(n, _)| *n == p.ys_Name()))
+        .map_or(TEXT_DIM, |(_, m)| m.color())
 }
 
 #[cfg(test)]

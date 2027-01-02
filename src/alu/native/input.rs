@@ -3,10 +3,10 @@
 
 use yog_api::ui::Pointer;
 
-use super::layout::PinAt;
-use super::{Camera, Drag, GRIP, Graph, OFF_GRAPH, graph_coordinates, graph_point};
+use super::layout::contact_pin;
+use super::{Camera, Drag, Graph, OFF_GRAPH, graph_coordinates, graph_point};
 use crate::board::{self, AluId, BoardView, Node, Request, Wire};
-use yog_script_native::{YsGraphBusLayout, YsGraphView};
+use yog_script_native::{YsGraphBusLayout, YsGraphContact, YsGraphView};
 
 /// What the pointer did on the graph `g`; whether the graph took it.
 pub(super) fn pointer(g: &mut Graph, ev: Pointer, size: (f32, f32)) -> bool {
@@ -35,10 +35,10 @@ fn pointer_with(g: &mut Graph, ev: Pointer, size: (f32, f32), send: impl FnOnce(
             if matches!(g.drag, Drag::Rows { .. }) {
                 dragged(g, x, y);
             }
-            let target = g.layout.hit(x, y).cloned();
+            let target = g.layout.hit(x, y);
             let drag = std::mem::replace(&mut g.drag, Drag::None);
             if matches!(drag, Drag::FromSource { .. } | Drag::FromSink { .. })
-                && invalid_wire_drop(g, (x, y), size, target.as_ref())
+                && invalid_wire_drop(g, (x, y), size, target)
             {
                 return true;
             }
@@ -68,7 +68,7 @@ fn invalid_wire_drop(
     g: &Graph,
     (x, y): (f32, f32),
     (w, h): (f32, f32),
-    target: Option<&PinAt>,
+    target: Option<&YsGraphContact>,
 ) -> bool {
     YsGraphView::ys_RejectWireDrop(
         &g.layout.nodes,
@@ -81,42 +81,42 @@ fn invalid_wire_drop(
 /// What pressing at `(x, y)` starts: pulling a bus's bar, a wire from a
 /// pin (or one lifted off it), moving a node by its title, else the view.
 fn pressed(g: &Graph, view: &BoardView, x: f32, y: f32) -> Drag {
-    let grip =
-        g.layout
-            .nodes
+    let mut live = None;
+    let hit = YsGraphView::ys_TopmostBusGrip(&g.layout.nodes, graph_point((x, y)), |key| {
+        let Node::Bus(side) = super::layout::node_from_key(key) else {
+            return false;
+        };
+        live = view
+            .buses
             .iter()
-            .rev()
-            .find_map(|n| match super::layout::node_from_key(n.ys_Key()) {
-                Node::Bus(side) if n.ys_Geometry().ys_ContainsGrip(graph_point((x, y)), GRIP) => {
-                    let bus = view
-                        .buses
-                        .iter()
-                        .find(|bus| bus.index == side && bus.channels > 0)?;
-                    let geometry =
-                        YsGraphBusLayout::new(n.ys_LabelCount(), i32::from(bus.channels));
-                    Some((side, geometry.ys_Rows() as u16))
-                }
-                _ => None,
-            });
-    if let Some((side, start_rows)) = grip {
+            .find(|bus| bus.index == side && bus.channels > 0);
+        live.is_some()
+    });
+    if let Some(bus) = live {
+        let node = &g.layout.nodes[hit as usize];
+        let geometry = YsGraphBusLayout::new(node.ys_LabelCount(), i32::from(bus.channels));
         return Drag::Rows {
-            side,
-            start_rows,
+            side: bus.index,
+            start_rows: geometry.ys_Rows() as u16,
             grabbed_world_y: g.camera.ys_ToWorld(graph_point((x, y))).y,
-            prior_rows: g.edits.rows.get(&side).copied(),
+            prior_rows: g.edits.rows.get(&bus.index).copied(),
         };
     }
-    match g.layout.hit(x, y).cloned() {
-        Some(p) if p.usable && p.source => Drag::FromSource {
-            from: p.pin,
+    match g.layout.hit(x, y) {
+        Some(p) if p.ys_Usable() && p.ys_Source() => Drag::FromSource {
+            from: contact_pin(p),
             lifted: None,
         },
-        Some(p) if p.usable => match Wire::driver(&view.wires, p.pin.node, &p.pin.name) {
+        Some(p) if p.ys_Usable() => match Wire::driver(
+            &view.wires,
+            super::layout::node_from_key(p.ys_Key()),
+            p.ys_Name(),
+        ) {
             Some(w) => Drag::FromSource {
                 from: w.from.clone(),
-                lifted: Some(p.pin),
+                lifted: Some(contact_pin(p)),
             },
-            None => Drag::FromSink { to: p.pin },
+            None => Drag::FromSink { to: contact_pin(p) },
         },
         Some(_) => Drag::None,
         None => match g.layout.header(x, y) {
@@ -182,21 +182,25 @@ fn dragged(g: &mut Graph, x: f32, y: f32) {
 }
 
 /// What `drag` ended on `target` asks of the server.
-fn request(g: &Graph, alu: &AluId, drag: Drag, target: Option<PinAt>) -> Option<Request> {
+fn request(g: &Graph, alu: &AluId, drag: Drag, target: Option<&YsGraphContact>) -> Option<Request> {
     match drag {
         Drag::FromSource { from, lifted } => match target {
-            Some(t) if t.usable && !t.source => match lifted {
-                Some(old_to) if old_to == t.pin => None,
+            Some(t) if t.ys_Usable() && !t.ys_Source() => match lifted {
+                Some(old_to)
+                    if t.ys_Matches(super::layout::node_key(old_to.node), &old_to.name, false) =>
+                {
+                    None
+                }
                 Some(old_to) => Some(Request::Reconnect {
                     alu: alu.clone(),
                     from,
                     old_to,
-                    to: t.pin,
+                    to: contact_pin(t),
                 }),
                 None => Some(Request::Connect {
                     alu: alu.clone(),
                     from,
-                    to: t.pin,
+                    to: contact_pin(t),
                 }),
             },
             // A pin that cannot take the connection is a cancelled drop,
@@ -210,10 +214,10 @@ fn request(g: &Graph, alu: &AluId, drag: Drag, target: Option<PinAt>) -> Option<
         },
         Drag::FromSink { to } => {
             target
-                .filter(|t| t.source && t.usable)
+                .filter(|t| t.ys_Source() && t.ys_Usable())
                 .map(|t| Request::Connect {
                     alu: alu.clone(),
-                    from: t.pin,
+                    from: contact_pin(t),
                     to,
                 })
         }

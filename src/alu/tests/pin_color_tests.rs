@@ -1,21 +1,29 @@
 use super::*;
 use crate::{ui::alu::tests::view, vm::PortMode};
 
-fn legacy_color(view: &BoardView, p: &PinAt) -> u32 {
-    if !p.usable {
+fn pin_color<'a>(p: &YsGraphContact, chip: &impl Fn(u8) -> Option<&'a ChipView>) -> u32 {
+    if p.ys_UsesChipColor() {
+        chip_pin_color(p, chip)
+    } else {
+        p.ys_Color()
+    }
+}
+
+fn legacy_color(view: &BoardView, p: &YsGraphContact) -> u32 {
+    if !p.ys_Usable() {
         return TEXT_DIM;
     }
-    match p.pin.node {
-        Node::In => PIN_OUT,
-        Node::Out => PIN_IN,
+    match node_from_key(p.ys_Key()) {
+        Node::In => crate::res::Colors::PIN_OUTPUT,
+        Node::Out => crate::res::Colors::PIN_INPUT,
         Node::Chip(slot) => view
             .chips
             .iter()
             .find(|chip| chip.slot == slot)
-            .and_then(|chip| chip.pins.iter().find(|(name, _)| *name == p.pin.name))
+            .and_then(|chip| chip.pins.iter().find(|(name, _)| *name == p.ys_Name()))
             .map_or(TEXT_DIM, |(_, mode)| mode.color()),
-        Node::Bus(_) if p.source => PIN_OUT,
-        Node::Bus(_) => PIN_IN,
+        Node::Bus(_) if p.ys_Source() => crate::res::Colors::PIN_OUTPUT,
+        Node::Bus(_) => crate::res::Colors::PIN_INPUT,
     }
 }
 
@@ -35,7 +43,7 @@ fn board(count: usize) -> BoardView {
     result
 }
 
-fn contacts(board: &BoardView) -> Vec<PinAt> {
+fn contacts(board: &BoardView) -> Vec<YsGraphContact> {
     layout(
         board,
         &Default::default(),
@@ -67,18 +75,18 @@ fn pin_color_preserves_first_slot_and_name_including_unwired_duplicate_and_missi
                 pin_color(p, &|slot| chips.get(slot)),
                 legacy_color(&board, p),
                 "{count}: {}",
-                p.pin.name
+                p.ys_Name()
             );
         }
         for slot in 0..=u8::MAX {
-            let p = PinAt {
-                pin: Pin::new(Node::Chip(slot), "Absent"),
-                x: 0.0,
-                y: 0.0,
-                reach_y: 1.0,
-                source: true,
-                usable: true,
-            };
+            let p = YsGraphContact::new(
+                super::super::layout::node_key(Node::Chip(slot)),
+                "Absent".into(),
+                Vec2::new(0.0, 0.0),
+                1.0,
+                true,
+                true,
+            );
             assert_eq!(
                 pin_color(&p, &|slot| chips.get(slot)),
                 legacy_color(&board, &p)

@@ -153,10 +153,7 @@ fn chip_lookup_amortized_cost() {
 
 #[test]
 fn pin_color_workload_indexes_only_usable_chip_contacts() {
-    use crate::ui::alu::{
-        Camera, Edits,
-        layout::{PinAt, layout},
-    };
+    use crate::ui::alu::{Camera, Edits, layout::layout};
     let small = board(1, 0);
     let large = board(64, 0);
     let contacts = |view: &BoardView| {
@@ -176,13 +173,21 @@ fn pin_color_workload_indexes_only_usable_chip_contacts() {
     );
     let pins = contacts(&large);
     assert!(ChipLookup::for_pin_colors(&large, &pins).index.is_some());
-    let panel_or_disabled: Vec<PinAt> = pins
+    let panel_or_disabled: Vec<YsGraphContact> = pins
         .into_iter()
-        .map(|mut pin| {
-            if matches!(pin.pin.node, Node::Chip(_)) {
-                pin.usable = false;
-            }
-            pin
+        .map(|pin| {
+            YsGraphContact::new(
+                pin.ys_Key(),
+                pin.ys_Name().to_owned(),
+                pin.ys_Position(),
+                pin.ys_Reach(),
+                pin.ys_Source(),
+                pin.ys_Usable()
+                    && !matches!(
+                        crate::ui::alu::layout::node_from_key(pin.ys_Key()),
+                        Node::Chip(_)
+                    ),
+            )
         })
         .collect();
     assert!(

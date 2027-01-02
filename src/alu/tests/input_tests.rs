@@ -185,13 +185,13 @@ fn dragging_existing_wire_moves_once_and_wrong_direction_cancels() {
         graph.camera,
         &|s| s.len() as f32 * 6.0,
     );
-    let start = graph.layout.pin(&old, false).unwrap().clone();
-    let end = graph.layout.pin(&destination, false).unwrap().clone();
+    let start = graph.layout.pin(&old, false).unwrap().ys_Position();
+    let end = graph.layout.pin(&destination, false).unwrap().ys_Position();
     let wrong = graph
         .layout
         .pin(&Pin::new(Node::Chip(0), "S"), true)
         .unwrap()
-        .clone();
+        .ys_Position();
     let chip = graph
         .layout
         .nodes
@@ -281,11 +281,12 @@ fn a_grabbed_bus_keeps_rows_under_the_pointer_and_resolves_the_release() {
     // At minimum zoom the hit tolerance and grip height span more than
     // half a row. The former absolute-height calculation lost one row.
     let y = bus.ys_Geometry().ys_Origin().y + bus.ys_Geometry().ys_Size().y
-        - GRIP * bus.ys_Geometry().ys_Scale()
+        - YsGraphBusLayout::k_GripHeight * bus.ys_Geometry().ys_Scale()
         - 0.9;
     let legacy = ((y
         - bus.ys_Geometry().ys_Origin().y
-        - (super::super::HEAD + 2.0 + GRIP) * bus.ys_Geometry().ys_Scale())
+        - (super::super::HEAD + 2.0 + YsGraphBusLayout::k_GripHeight)
+            * bus.ys_Geometry().ys_Scale())
         / (super::super::ROW * bus.ys_Geometry().ys_Scale()))
     .round();
     assert_eq!(legacy, 2.0);
@@ -337,7 +338,10 @@ fn resize_uses_the_current_bus_limit_and_does_not_create_phantom_channels() {
             assert_eq!(geometry.ys_Rows(), i32::from(expected));
             assert_eq!(
                 geometry.ys_Height().to_bits(),
-                (super::super::HEAD + f32::from(expected) * super::super::ROW + 2.0 + GRIP)
+                (super::super::HEAD
+                    + f32::from(expected) * super::super::ROW
+                    + 2.0
+                    + YsGraphBusLayout::k_GripHeight)
                     .to_bits()
             );
             assert_eq!(geometry.ys_Resize(100.0, 100.0), i32::from(expected));
@@ -361,7 +365,12 @@ fn resize_uses_the_current_bus_limit_and_does_not_create_phantom_channels() {
         Camera::ys_Default(),
         &|s| s.len() as f32 * 6.0,
     );
-    assert!(!empty.pins.iter().any(|pin| pin.pin.node == Node::Bus(2)));
+    assert!(
+        !empty
+            .pins
+            .iter()
+            .any(|pin| super::super::layout::node_from_key(pin.ys_Key()) == Node::Bus(2))
+    );
     let mut graph = Graph::new(Some(view()));
     graph.drag = Drag::Rows {
         side: 2,
@@ -450,4 +459,61 @@ fn canceling_a_resize_does_not_restore_an_acknowledged_or_overwrite_a_remote_row
     );
     assert!(sent.is_empty());
     assert_eq!(graph.edits.rows.get(&2), Some(&5));
+}
+
+#[test]
+fn overlapping_grips_skip_removed_and_empty_buses_using_current_board() {
+    use yog_script_native::{YsGraphNode, YsGraphNodeGeometry};
+    let mut board = view();
+    let mut empty = board.buses[0].clone();
+    empty.index = 3;
+    empty.channels = 0;
+    board.buses.push(empty);
+    let mut graph = Graph::new(Some(board));
+    let geometry = YsGraphNodeGeometry::new(
+        graph_point((10.0, 10.0)),
+        graph_point((40.0, 30.0)),
+        10.0,
+        1.0,
+    );
+    for side in [2, 3, 4] {
+        let key = super::super::layout::node_key(Node::Bus(side));
+        graph.layout.nodes.push(YsGraphNode::new(
+            key,
+            geometry,
+            String::new(),
+            true,
+            Vec::new(),
+        ));
+    }
+    let at = (30.0, 38.0);
+    let current = graph.view.as_ref().unwrap();
+    assert!(matches!(
+        pressed(&graph, current, at.0, at.1),
+        Drag::Rows {
+            side: 2,
+            start_rows: 1,
+            ..
+        }
+    ));
+
+    // A formerly empty bus becomes available without a new layout pass.
+    graph.view.as_mut().unwrap().buses[1].channels = 8;
+    let current = graph.view.as_ref().unwrap();
+    assert!(matches!(
+        pressed(&graph, current, at.0, at.1),
+        Drag::Rows {
+            side: 3,
+            start_rows: 1,
+            ..
+        }
+    ));
+
+    // Remove every bus without painting: a stale grip is not a drag target.
+    graph.view.as_mut().unwrap().buses.clear();
+    let current = graph.view.as_ref().unwrap();
+    assert!(matches!(
+        pressed(&graph, current, at.0, at.1),
+        Drag::Pan { .. }
+    ));
 }

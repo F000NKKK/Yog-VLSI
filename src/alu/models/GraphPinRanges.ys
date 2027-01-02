@@ -7,6 +7,36 @@ public sealed class GraphPinRanges {
     // Two bounds per node: 2 * (2 panels + 256 chips + 256 buses).
     private i32[] _ranges = new i32[1028];
 
+    // Decide with division instead of overflowing the estimated lookup work.
+    public static bool ShouldIndex(i32 contacts, u64 wires) {
+        if (contacts <= 0) { return false; }
+        let count = (u64)contacts;
+        let words = (u64)(2 * (PanelCount + 2 * SlotCount));
+        return wires > (count + words) / count;
+    }
+
+    public void Build(in List<GraphContact> contacts) {
+        for (let mut i = 0; i < contacts.Count; i += 1) {
+            Include(contacts[i].Key, i);
+        }
+    }
+
+    // A conservative range can contain other nodes or duplicate contacts;
+    // checking the full identity preserves the first matching occurrence.
+    public static i32 Find(in List<GraphContact> contacts, GraphPinRange range,
+            i32 key, string name, bool source) {
+        let mut start = range.Start;
+        let mut end = range.End;
+        if (start < 0 || end < start || end > contacts.Count) {
+            start = 0;
+            end = contacts.Count;
+        }
+        for (let mut i = start; i < end; i += 1) {
+            if (contacts[i].Matches(key, name, source)) { return i; }
+        }
+        return -1;
+    }
+
     public void Include(i32 node, i32 position) {
         let slot = node * 2;
         if (_ranges[slot + 1] == 0) {

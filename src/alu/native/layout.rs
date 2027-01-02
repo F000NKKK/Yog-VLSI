@@ -5,31 +5,22 @@
 use std::collections::HashMap;
 use yog_api::graphics::Vec2;
 use yog_script_native::{
-    YsGraphBusLayout, YsGraphColumnLayout, YsGraphLabel, YsGraphNode, YsGraphNodeGeometry,
-    YsGraphPinHit, YsGraphPinRanges, YsGraphRowLayout, YsGraphView,
+    YsGraphBusLayout, YsGraphColumnLayout, YsGraphContact, YsGraphLabel, YsGraphNode,
+    YsGraphNodeGeometry, YsGraphPinRange, YsGraphPinRanges, YsGraphRowLayout, YsGraphView,
 };
 
 use super::flow::{flow_depths, flow_layout};
 use super::placement_lookup::PlacementLookup;
 use super::{
     BUS_W, CHIP_LABEL_INSET, CHIP_W, Camera, EDGE, Edits, GAP, HEAD, LABEL_INSET, PANEL_PAD,
-    PIN_NAME_CUT, REACH, ROW, SIDE_GAP, SIDE_MIN_W, TEXT, TEXT_DIM, TITLE_CUT, graph_coordinates,
-    graph_point,
+    PIN_NAME_CUT, REACH, ROW, SIDE_GAP, SIDE_MIN_W, TEXT, TEXT_DIM, TITLE_CUT, graph_point,
 };
 use crate::board::{BoardView, ChipView, Node, Pin, SideView};
 use crate::res::Strings;
 
-/// A pin where it's drawn (local to the graph).
-#[derive(Clone)]
-pub(super) struct PinAt {
-    pub(super) pin: Pin,
-    pub(super) x: f32,
-    pub(super) y: f32,
-    /// How far up and down from `y` it takes the pointer (half a row, zoomed).
-    pub(super) reach_y: f32,
-    /// A source (a dot on a right edge); else a sink.
-    pub(super) source: bool,
-    pub(super) usable: bool,
+/// The protocol identity is materialized only for an outgoing edit request.
+pub(super) fn contact_pin(contact: &YsGraphContact) -> Pin {
+    Pin::new(node_from_key(contact.ys_Key()), contact.ys_Name())
 }
 
 #[derive(Default)]
@@ -38,63 +29,47 @@ pub(super) struct Layout {
     /// subsequent paints of this fitted board, not the visible world span.
     pub(super) world_width: Option<f32>,
     pub(super) nodes: Vec<YsGraphNode>,
-    pub(super) pins: Vec<PinAt>,
+    pub(super) pins: Vec<YsGraphContact>,
     pin_ranges: Option<YsGraphPinRanges>,
 }
 
 impl Layout {
-    pub(super) fn pin(&self, pin: &Pin, source: bool) -> Option<&PinAt> {
-        let candidates = self
-            .pin_ranges
-            .as_ref()
-            .and_then(|index| {
-                let range = index.ys_Range(node_key(pin.node));
-                self.pins
-                    .get(range.ys_Start() as usize..range.ys_End() as usize)
-            })
-            .unwrap_or(&self.pins);
-        candidates
-            .iter()
-            .find(|p| &p.pin == pin && p.source == source)
+    pub(super) fn pin(&self, pin: &Pin, source: bool) -> Option<&YsGraphContact> {
+        let key = node_key(pin.node);
+        let Ok(count) = i32::try_from(self.pins.len()) else {
+            return self
+                .pins
+                .iter()
+                .find(|p| p.ys_Matches(key, &pin.name, source));
+        };
+        let range = self.pin_ranges.as_ref().map_or_else(
+            || YsGraphPinRange::new(0, count),
+            |index| index.ys_Range(key),
+        );
+        let at = YsGraphPinRanges::ys_Find(&self.pins, range, key, &pin.name, source);
+        usize::try_from(at).ok().and_then(|i| self.pins.get(i))
     }
 
-    /// Two lookups per wire scan about one full contact list on average.
-    /// Build the dense index only when that estimated work exceeds its
-    /// initialization and one pass over contacts; tiny/few-wire graphs keep
-    /// the allocation-free linear lookup. This is a cost choice, not a limit.
+    /// The shared policy selects dense indexing only when it repays its cost.
     fn prepare_pin_ranges(&mut self, wire_count: usize) {
-        let pins = self.pins.len();
-        let words =
-            2 * (YsGraphPinRanges::k_PanelCount + 2 * YsGraphPinRanges::k_SlotCount) as usize;
-        if wire_count.saturating_mul(pins) <= pins.saturating_add(words)
-            || i32::try_from(pins).is_err()
-        {
+        let Ok(pins) = i32::try_from(self.pins.len()) else {
             return;
+        };
+        if YsGraphPinRanges::ys_ShouldIndex(pins, wire_count as u64) {
+            self.build_pin_ranges();
         }
-        self.build_pin_ranges();
     }
 
     fn build_pin_ranges(&mut self) {
         let mut index = YsGraphPinRanges::new();
-        for (position, pin) in self.pins.iter().enumerate() {
-            index.ys_Include(node_key(pin.pin.node), position as i32);
-        }
+        index.ys_Build(&self.pins);
         self.pin_ranges = Some(index);
     }
 
     /// The pin nearest `(x, y)` within reach.
-    pub(super) fn hit(&self, x: f32, y: f32) -> Option<&PinAt> {
-        let mut hit = YsGraphPinHit::new(Vec2::new(x, y), REACH * 2.0);
-        let mut nearest = None;
-        for pin in &self.pins {
-            if hit.ys_Consider(Vec2::new(pin.x, pin.y), pin.reach_y) {
-                nearest = Some(pin);
-                if hit.ys_Exact() {
-                    break;
-                }
-            }
-        }
-        nearest
+    pub(super) fn hit(&self, x: f32, y: f32) -> Option<&YsGraphContact> {
+        let index = YsGraphView::ys_NearestContact(&self.pins, Vec2::new(x, y), REACH * 2.0);
+        usize::try_from(index).ok().and_then(|i| self.pins.get(i))
     }
 
     /// The node whose title bar is at `(x, y)` (the topmost).
@@ -243,15 +218,14 @@ impl Layouter<'_> {
 
     /// A pin at world `at`.
     fn pin(&mut self, pin: Pin, at: (f32, f32), source: bool, usable: bool) {
-        let (x, y) = graph_coordinates(self.cam.ys_ToLocal(graph_point(at)));
-        self.out.pins.push(PinAt {
-            pin,
-            x,
-            y,
-            reach_y: ROW * self.cam.ys_Zoom() / 2.0,
+        self.out.pins.push(YsGraphContact::new(
+            node_key(pin.node),
+            pin.name,
+            self.cam.ys_ToLocal(graph_point(at)),
+            ROW * self.cam.ys_Zoom() / 2.0,
             source,
             usable,
-        });
+        ));
     }
 
     /// The In or Out panel's width: its title's and its rows' widest.

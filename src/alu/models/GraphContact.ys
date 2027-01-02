@@ -1,0 +1,40 @@
+using System.Numerics;
+
+// A placed board contact owns the protocol name and the geometry used by
+// both painting and pointer hit testing. The board keeps its own wire identity.
+public sealed class GraphContact {
+    private readonly i32 _key;
+    private readonly string _name;
+    private readonly Vector2 _position;
+    private readonly f32 _reach;
+    private readonly bool _source;
+    private readonly bool _usable;
+
+    public GraphContact(i32 key, move string name, Vector2 position, f32 reach, bool source, bool usable) {
+        _key = key;
+        _name = move name;
+        _position = position;
+        _reach = reach;
+        _source = source;
+        _usable = usable;
+    }
+
+    public i32 Key => _key;
+    public string Name => _name;
+    public Vector2 Position => _position;
+    public f32 Reach => _reach;
+    public bool Source => _source;
+    public bool Usable => _usable;
+
+    public bool UsesChipColor => _usable && _key >= GraphPinRanges.PanelCount
+        && _key < GraphPinRanges.PanelCount + GraphPinRanges.SlotCount;
+    public u32 Color => !_usable ? Res.Colors.AluTextDim :
+        (_key == 0 ? Res.Colors.PinOutput :
+        (_key == 1 ? Res.Colors.PinInput :
+        (_key >= GraphPinRanges.PanelCount + GraphPinRanges.SlotCount ?
+            (_source ? Res.Colors.PinOutput : Res.Colors.PinInput) : Res.Colors.AluTextDim)));
+
+    public readonly bool Matches(i32 key, string name, bool source) {
+        return _key == key && _source == source && _name == name;
+    }
+}

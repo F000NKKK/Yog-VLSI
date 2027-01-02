@@ -39,8 +39,51 @@ public sealed class GraphView {
         }
     }
 
+    // Contacts share the same geometry used by hit testing. The board
+    // supplies live wire and chip-mode lookups, not separate render records.
+    public readonly void Contacts(in ICanvas2D canvas, in List<GraphContact> contacts, Vector2 offset,
+            Func<i32, bool> isWired, Func<i32, u32> chipColor) {
+        for (let mut i = 0; i < contacts.Count; i += 1) {
+            let contact = contacts[i];
+            let hollow = contact.Usable && !isWired(i);
+            let color = contact.UsesChipColor ? chipColor(i) : contact.Color;
+            Pin(in canvas, offset + contact.Position, color, hollow);
+        }
+    }
+
     public readonly void Wire(in ICanvas2D canvas, in GraphWireCurve curve, f32 width, u32 color) {
         curve.VisitStroke(width, (min, max) => canvas.Fill(min, max, color));
+    }
+
+    // A powered wire paints its glow first and then its brightness-scaled stroke.
+    public readonly void SignalWire(in ICanvas2D canvas, in GraphWireCurve curve, u8 level, u8 maximum) {
+        if (level > 0u8) {
+            Wire(in canvas, in curve, 3.0f32, Res.Colors.AluWireGlow);
+        }
+        Wire(in canvas, in curve, 1.5f32, SignalColor(level, maximum));
+    }
+
+    public readonly void PreviewWire(in ICanvas2D canvas, in GraphWireCurve curve) {
+        Wire(in canvas, in curve, 1.5f32, Res.Colors.AluWireNew);
+    }
+
+    private readonly u32 SignalColor(u8 level, u8 maximum) {
+        let off = Res.Colors.AluWireOff;
+        if (level == 0u8) { return off; }
+        let on = Res.Colors.AluWireOn;
+        let power = level < maximum ? level : maximum;
+        let t = (f32)power / (f32)maximum;
+        let k = 0.4f32 + (1.0f32 - 0.4f32) * t;
+        let red = MixChannel(off >> 16, on >> 16, k) << 16;
+        let green = MixChannel(off >> 8, on >> 8, k) << 8;
+        let blue = MixChannel(off, on, k);
+        return 4278190080u32 | red | green | blue;
+    }
+
+    private readonly u32 MixChannel(u32 off, u32 on, f32 k) {
+        let start = (f32)(off & 255u32);
+        let end = (f32)(on & 255u32);
+        return (u32)(start + (end - start) * k);
     }
 
     public readonly void Grid(in ICanvas2D canvas, GraphCamera camera, Vector2 origin, Vector2 end, u32 color) {
@@ -94,6 +137,33 @@ public sealed class GraphView {
             if (nodes[i].Geometry.ContainsHeader(at)) { return i; }
         }
         return -1;
+    }
+
+    // A grip belongs to the topmost matching bus that still exists in the board.
+    public static i32 TopmostBusGrip(in List<GraphNode> nodes, Vector2 at, Func<i32, bool> isLive) {
+        for (let mut i = nodes.Count - 1; i >= 0; i -= 1) {
+            let node = nodes[i];
+            if (node.IsBus && node.Geometry.ContainsGrip(at, GraphBusLayout.GripHeight)
+                    && isLive(node.Key)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    // Equal distances keep the earliest contact, and an exact horizontal
+    // hit cannot be improved. The original contact list is borrowed.
+    public static i32 NearestContact(in List<GraphContact> contacts, Vector2 at, f32 reachX) {
+        let mut hit = new GraphPinHit(at, reachX);
+        let mut nearest = -1;
+        for (let mut i = 0; i < contacts.Count; i += 1) {
+            let contact = contacts[i];
+            if (hit.Consider(contact.Position, contact.Reach)) {
+                nearest = i;
+                if (hit.Exact) { break; }
+            }
+        }
+        return nearest;
     }
 
     // Only deliberate empty canvas space removes a lifted wire.

@@ -1,22 +1,29 @@
 use super::*;
 
-fn previous_hit(layout: &Layout, x: f32, y: f32) -> Option<&PinAt> {
+fn previous_hit(layout: &Layout, x: f32, y: f32) -> Option<&YsGraphContact> {
     layout
         .pins
         .iter()
-        .filter(|p| (p.y - y).abs() <= p.reach_y && (p.x - x).abs() <= REACH * 2.0)
-        .min_by(|a, b| (a.x - x).abs().total_cmp(&(b.x - x).abs()))
+        .filter(|p| {
+            (p.ys_Position().y - y).abs() <= p.ys_Reach()
+                && (p.ys_Position().x - x).abs() <= REACH * 2.0
+        })
+        .min_by(|a, b| {
+            (a.ys_Position().x - x)
+                .abs()
+                .total_cmp(&(b.ys_Position().x - x).abs())
+        })
 }
 
-fn contact(index: usize, x: f32, y: f32, reach: f32) -> PinAt {
-    PinAt {
-        pin: Pin::new(Node::Chip(0), index.to_string()),
-        x,
-        y,
-        reach_y: reach,
-        source: index.is_multiple_of(2),
-        usable: !index.is_multiple_of(3),
-    }
+fn contact(index: usize, x: f32, y: f32, reach: f32) -> YsGraphContact {
+    YsGraphContact::new(
+        node_key(Node::Chip(0)),
+        index.to_string(),
+        Vec2::new(x, y),
+        reach,
+        index.is_multiple_of(2),
+        !index.is_multiple_of(3),
+    )
 }
 
 fn assert_hit(layout: &Layout, x: f32, y: f32) {
@@ -74,8 +81,8 @@ fn hit_matches_real_graph_before_and_after_zoom() {
         let layout = layout(&view, &edits, 460.0, camera, &|s| s.len() as f32 * 6.0);
         for pin in &layout.pins {
             for dx in [-12.1, -12.0, -6.0, 0.0, 6.0, 12.0, 12.1] {
-                for dy in [-pin.reach_y, 0.0, pin.reach_y, pin.reach_y + 0.1] {
-                    assert_hit(&layout, pin.x + dx, pin.y + dy);
+                for dy in [-pin.ys_Reach(), 0.0, pin.ys_Reach(), pin.ys_Reach() + 0.1] {
+                    assert_hit(&layout, pin.ys_Position().x + dx, pin.ys_Position().y + dy);
                 }
             }
         }
@@ -101,7 +108,11 @@ fn pin_hit_cost() {
         };
         for (name, x, y) in [
             ("early", 0.0, 0.0),
-            ("late", layout.pins[count - 1].x, layout.pins[count - 1].y),
+            (
+                "late",
+                layout.pins[count - 1].ys_Position().x,
+                layout.pins[count - 1].ys_Position().y,
+            ),
             ("miss", -32.0, -32.0),
             ("near", 1.0, 0.0),
         ] {

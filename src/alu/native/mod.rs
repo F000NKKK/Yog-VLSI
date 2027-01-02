@@ -41,13 +41,11 @@ use yog_api::sync::{Arc, LazyLock, Mutex, Once};
 use yog_api::ui::{Pointer, Rect, Surface, Vec2};
 use yog_api::{GfxContext, Registry, Schema};
 use yog_script_native::{
-    YsBoardScreenSession, YsGraphBusLayout, YsGraphCamera as Camera, YsGraphColumnLayout,
-    YsGraphRowLayout,
+    YsBoardScreenSession, YsGraphCamera as Camera, YsGraphColumnLayout, YsGraphRowLayout,
 };
 
 use crate::board::{self, BoardFrame, BoardView, Node, Pin, Request};
 use crate::res::{Colors, Strings};
-use crate::vm::MAX_POWER;
 use layout::Layout;
 
 // Coordinate conversions at the remaining native Canvas tuple boundary.
@@ -122,7 +120,6 @@ const GAP: f32 = YsGraphColumnLayout::k_Gap;
 const SIDE_GAP: f32 = YsGraphColumnLayout::k_SideGap;
 /// A bus node's width and the height of the bar that pulls it open.
 const BUS_W: f32 = 64.0;
-const GRIP: f32 = YsGraphBusLayout::k_GripHeight;
 /// How near a pin the pointer has to be to take it.
 const REACH: f32 = 6.0;
 /// How far in from a node's edge its labels and title start.
@@ -147,17 +144,7 @@ const BORDER: u32 = Colors::ALU_BORDER;
 const SHADOW: u32 = Colors::ALU_SHADOW;
 const TEXT: u32 = Colors::ALU_TEXT;
 const TEXT_DIM: u32 = Colors::ALU_TEXT_DIM;
-const PIN_IN: u32 = Colors::PIN_INPUT;
-const PIN_OUT: u32 = Colors::PIN_OUTPUT;
 const PIN_RIM: u32 = Colors::ALU_PIN_RIM;
-const WIRE_OFF: u32 = Colors::ALU_WIRE_OFF;
-const WIRE_ON: u32 = Colors::ALU_WIRE_ON;
-const WIRE_GLOW: u32 = Colors::ALU_WIRE_GLOW;
-const WIRE_NEW: u32 = Colors::ALU_WIRE_NEW;
-/// How bright the weakest signal's wire is, between off and on.
-const WIRE_MIN_BRIGHT: f32 = 0.4;
-/// A title bar's bottom edge: its color times this.
-
 /// What the player changed here that the server hasn't echoed back yet:
 /// nodes moved, buses pulled open or closed.
 #[derive(Default)]
@@ -294,18 +281,6 @@ impl Graph {
 }
 
 static GRAPH: LazyLock<Mutex<Graph>> = LazyLock::new(|| Mutex::new(Graph::new(None)));
-
-/// A wire's color carrying `level`: off, else brighter the stronger.
-fn level_color(level: u8) -> u32 {
-    if level == 0 {
-        return WIRE_OFF;
-    }
-    let t = f32::from(level.min(MAX_POWER)) / f32::from(MAX_POWER);
-    let k = WIRE_MIN_BRIGHT + (1.0 - WIRE_MIN_BRIGHT) * t;
-    let (off, on) = (WIRE_OFF.to_be_bytes(), WIRE_ON.to_be_bytes());
-    let mix = |i: usize| (f32::from(off[i]) + (f32::from(on[i]) - f32::from(off[i])) * k) as u8;
-    u32::from_be_bytes([u8::MAX, mix(1), mix(2), mix(3)])
-}
 
 struct GraphSurface;
 

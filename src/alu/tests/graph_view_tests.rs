@@ -529,3 +529,184 @@ fn graph_pointer_selection_matches_original_reverse_order_and_drop_policy() {
     }
     assert_eq!(cases, 3600);
 }
+
+#[test]
+fn graph_signal_wire_preserves_all_levels_glow_and_preview_order() {
+    use crate::res::Colors;
+    use crate::vm::MAX_POWER;
+    let view = YsGraphView::new(0xff101214, 0xff232629, 0xff3d444b, 0x60000000);
+    let bounds = Rect::from_edges(-120.0, -70.0, 130.0, 110.0);
+    let off = Colors::ALU_WIRE_OFF;
+    let on = Colors::ALU_WIRE_ON;
+    let old_color = |level: u8| {
+        if level == 0 {
+            return off;
+        }
+        let t = f32::from(level.min(MAX_POWER)) / f32::from(MAX_POWER);
+        let k = 0.4 + (1.0 - 0.4) * t;
+        let (off, on) = (off.to_be_bytes(), on.to_be_bytes());
+        let mix = |i: usize| (f32::from(off[i]) + (f32::from(on[i]) - f32::from(off[i])) * k) as u8;
+        u32::from_be_bytes([u8::MAX, mix(1), mix(2), mix(3)])
+    };
+    for (a, b) in [
+        (Vec2::new(-200.0, -50.0), Vec2::new(160.0, 100.0)),
+        (Vec2::new(0.0, 0.0), Vec2::new(0.0, 0.0)),
+        (Vec2::new(70.0, 100.0), Vec2::new(-85.0, -80.0)),
+        (Vec2::new(-0.0, 25.25), Vec2::new(20.0, -50.75)),
+    ] {
+        let curve = YsGraphWireCurve::new(a, b);
+        for level in 0..=u8::MAX {
+            let previous = Recorder::default();
+            let current = Recorder::default();
+            let before = ClippedCanvas::new(&previous, bounds, 8.0);
+            let after = ClippedCanvas::new(&current, bounds, 8.0);
+            if level > 0 {
+                view.ys_Wire(&before, &curve, 3.0, Colors::ALU_WIRE_GLOW);
+            }
+            view.ys_Wire(&before, &curve, 1.5, old_color(level));
+            view.ys_Wire(&before, &curve, 1.5, Colors::ALU_WIRE_NEW);
+            view.ys_SignalWire(&after, &curve, level, MAX_POWER);
+            view.ys_PreviewWire(&after, &curve);
+            assert_eq!(
+                previous.0.into_inner(),
+                current.0.into_inner(),
+                "level={level}, {a:?} -> {b:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn graph_bus_grip_selects_only_live_buses_in_reverse_painter_order() {
+    use yog_script_native::{YsGraphBusLayout, YsGraphNode, YsGraphNodeGeometry, YsGraphPinRanges};
+    let first = YsGraphPinRanges::k_PanelCount + YsGraphPinRanges::k_SlotCount;
+    for scale in [0.4f32, 1.0, 3.0] {
+        let nodes: Vec<_> = [first, first + 1, 0, first + 2, first + 3]
+            .into_iter()
+            .enumerate()
+            .map(|(index, key)| {
+                let origin = Vec2::new((index % 2) as f32 * scale, 0.0);
+                let geometry = YsGraphNodeGeometry::new(
+                    origin,
+                    Vec2::new(12.0, 18.0) * scale,
+                    5.0 * scale,
+                    scale,
+                );
+                YsGraphNode::new(key, geometry, String::new(), true, Vec::new())
+            })
+            .collect();
+        for mask in 0u32..16 {
+            for x in [-1.0f32, 0.0, 2.0, 12.0, 13.0, 14.0, f32::NAN] {
+                for y in [0.0f32, 13.0, 14.0, 17.0, 18.0, 19.0, 20.0, f32::NAN] {
+                    let at = Vec2::new(x, y) * scale;
+                    let mut expected_calls = Vec::new();
+                    let expected = nodes
+                        .iter()
+                        .enumerate()
+                        .rev()
+                        .find_map(|(index, node)| {
+                            let key = node.ys_Key();
+                            if key < first
+                                || !node
+                                    .ys_Geometry()
+                                    .ys_ContainsGrip(at, YsGraphBusLayout::k_GripHeight)
+                            {
+                                return None;
+                            }
+                            expected_calls.push(key);
+                            (mask & (1 << (key - first)) != 0).then_some(index as i32)
+                        })
+                        .unwrap_or(-1);
+                    let mut actual_calls = Vec::new();
+                    let actual = YsGraphView::ys_TopmostBusGrip(&nodes, at, |key| {
+                        actual_calls.push(key);
+                        mask & (1 << (key - first)) != 0
+                    });
+                    assert_eq!(
+                        (actual, actual_calls),
+                        (expected, expected_calls),
+                        "scale={scale}, mask={mask}, at={at:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn graph_contacts_borrow_names_and_preserve_painter_and_lookup_order() {
+    use crate::res::Colors;
+    use yog_script_native::{YsGraphContact, YsGraphPinRanges};
+
+    let view = YsGraphView::new(0xff101214, 0xff232629, 0xff3d444b, 0x60000000);
+    let chip = YsGraphPinRanges::k_PanelCount;
+    let bus = chip + YsGraphPinRanges::k_SlotCount;
+    let contacts: Vec<_> = (0..256)
+        .map(|i| {
+            let key = [0, 1, chip, chip + 255, bus, bus + 255][i % 6];
+            let name = format!("Контакт {i} Ω");
+            let address = name.as_ptr();
+            let contact = YsGraphContact::new(
+                key,
+                name,
+                Vec2::new((i % 16) as f32 * 4.5, (i / 16) as f32 * 3.25),
+                4.0,
+                i % 2 == 0,
+                i % 3 != 0,
+            );
+            assert_eq!(contact.ys_Name().as_ptr(), address);
+            assert!(contact.ys_Matches(key, &format!("Контакт {i} Ω"), i % 2 == 0));
+            assert!(!contact.ys_Matches(key, &format!("Контакт {i} Ω"), i % 2 != 0));
+            contact
+        })
+        .collect();
+    let bounds = Rect::from_edges(-12.0, -8.0, 71.0, 53.0);
+    for offset in [
+        Vec2::new(0.0, 0.0),
+        Vec2::new(-8.75, -16.25),
+        Vec2::new(30.0, 11.5),
+    ] {
+        for mask in [0, 1, 3, 7, 15, 255] {
+            let before = Recorder::default();
+            let after = Recorder::default();
+            let old = ClippedCanvas::new(&before, bounds, 8.0);
+            let current = ClippedCanvas::new(&after, bounds, 8.0);
+            let mut expected = Vec::new();
+            let actual = RefCell::new(Vec::new());
+            for (i, p) in contacts.iter().enumerate() {
+                let key = [0, 1, chip, chip + 255, bus, bus + 255][i % 6];
+                let usable = i % 3 != 0;
+                let hollow = usable && {
+                    expected.push((i, false));
+                    i & mask == 0
+                };
+                let color = if !usable {
+                    Colors::ALU_TEXT_DIM
+                } else if key == 0 || key >= bus && i % 2 == 0 {
+                    Colors::PIN_OUTPUT
+                } else if key == 1 || key >= bus {
+                    Colors::PIN_INPUT
+                } else {
+                    expected.push((i, true));
+                    0xff000000 | i as u32
+                };
+                view.ys_Pin(&old, offset + p.ys_Position(), color, hollow);
+            }
+            view.ys_Contacts(
+                &current,
+                &contacts,
+                offset,
+                |i| {
+                    actual.borrow_mut().push((i as usize, false));
+                    i as usize & mask != 0
+                },
+                |i| {
+                    actual.borrow_mut().push((i as usize, true));
+                    0xff000000 | i as u32
+                },
+            );
+            assert_eq!(actual.into_inner(), expected);
+            assert_eq!(after.0.into_inner(), before.0.into_inner());
+        }
+    }
+}

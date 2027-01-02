@@ -63,9 +63,13 @@ impl WorldLayout {
                 .iter()
                 .map(|p| {
                     (
-                        p.pin.clone(),
-                        p.source,
-                        graph_coordinates(graph.camera.ys_ToWorld(graph_point((p.x, p.y)))),
+                        super::super::layout::contact_pin(p),
+                        p.ys_Source(),
+                        graph_coordinates(
+                            graph
+                                .camera
+                                .ys_ToWorld(graph_point((p.ys_Position().x, p.ys_Position().y))),
+                        ),
                     )
                 })
                 .collect(),
@@ -90,7 +94,11 @@ impl WorldLayout {
         for (pin, source, world) in &self.pins {
             let at = graph.layout.pin(pin, *source).unwrap();
             same_point(
-                graph_coordinates(graph.camera.ys_ToWorld(graph_point((at.x, at.y)))),
+                graph_coordinates(
+                    graph
+                        .camera
+                        .ys_ToWorld(graph_point((at.ys_Position().x, at.ys_Position().y))),
+                ),
                 *world,
             );
         }
@@ -211,12 +219,15 @@ fn edge_nodes_stay_put_through_repeated_pointer_zoom_and_pan() {
 
     let source = Pin::new(Node::Chip(0), "S");
     let at = graph.layout.pin(&source, true).unwrap();
-    let at = (at.x, at.y);
+    let at = (at.ys_Position().x, at.ys_Position().y);
     zoom(&mut graph, rect, 1.0 / ZOOM_STEP, at);
     initial.assert_unchanged(&graph);
     assert_eq!(
-        graph.layout.hit(at.0, at.1).map(|p| (&p.pin, p.source)),
-        Some((&source, true))
+        graph
+            .layout
+            .hit(at.0, at.1)
+            .map(|p| (super::super::layout::contact_pin(p), p.ys_Source())),
+        Some((source, true))
     );
 }
 

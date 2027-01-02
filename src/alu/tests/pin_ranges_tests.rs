@@ -1,16 +1,16 @@
-use super::{Layout, PinAt};
+use super::{Layout, Vec2, YsGraphContact, node_key};
 use crate::board::{Node, Pin};
 use std::{hint::black_box, time::Instant};
 
 fn add(layout: &mut Layout, node: Node, name: &str, source: bool, rank: f32) {
-    layout.pins.push(PinAt {
-        pin: Pin::new(node, name),
-        x: rank,
-        y: 0.0,
-        reach_y: 1.0,
+    layout.pins.push(YsGraphContact::new(
+        node_key(node),
+        name.to_string(),
+        Vec2::new(rank, 0.0),
+        1.0,
         source,
-        usable: true,
-    });
+        true,
+    ));
 }
 
 #[test]
@@ -33,9 +33,16 @@ fn indexed_pins_match_linear_order_including_duplicate_nodes() {
                 let expected = layout
                     .pins
                     .iter()
-                    .find(|p| p.pin == pin && p.source == source)
-                    .map(|p| p.x);
-                assert_eq!(layout.pin(&pin, source).map(|p| p.x), expected);
+                    .find(|p| {
+                        p.ys_Key() == node_key(pin.node)
+                            && p.ys_Name() == pin.name
+                            && p.ys_Source() == source
+                    })
+                    .map(|p| p.ys_Position().x);
+                assert_eq!(
+                    layout.pin(&pin, source).map(|p| p.ys_Position().x),
+                    expected
+                );
             }
         }
     }
@@ -75,14 +82,15 @@ fn pin_lookup_cost() {
                 let mut checksum = 0.0;
                 for query in &queries {
                     let result = if mode == 0 {
-                        black_box(&layout)
-                            .pins
-                            .iter()
-                            .find(|p| p.pin == *black_box(query) && p.source)
+                        black_box(&layout).pins.iter().find(|p| {
+                            p.ys_Key() == node_key(black_box(query).node)
+                                && p.ys_Name() == query.name
+                                && p.ys_Source()
+                        })
                     } else {
                         black_box(&layout).pin(black_box(query), true)
                     };
-                    checksum += black_box(result.unwrap().x);
+                    checksum += black_box(result.unwrap().ys_Position().x);
                 }
                 black_box(checksum);
                 timings[mode].push(start.elapsed().as_nanos() as f64 / queries.len() as f64);
@@ -111,7 +119,11 @@ fn tiny_or_sparse_layouts_skip_the_dense_allocation() {
     layout.prepare_pin_ranges(256);
     assert!(layout.pin_ranges.is_some());
     assert_eq!(
-        layout.pin(&Pin::new(Node::Chip(255), "A"), true).unwrap().x,
+        layout
+            .pin(&Pin::new(Node::Chip(255), "A"), true)
+            .unwrap()
+            .ys_Position()
+            .x,
         255.0
     );
 }
@@ -125,4 +137,66 @@ fn protocol_node_keys_round_trip_all_panels_chips_and_buses() {
     {
         assert_eq!(node_from_key(node_key(node)), node);
     }
+}
+
+#[test]
+fn shared_index_policy_preserves_saturating_host_threshold_and_exact_lookup() {
+    use yog_script_native::{YsGraphPinRange, YsGraphPinRanges};
+    let words = 2 * (2 + 2 * 256);
+    for contacts in (0..=2048).chain([i32::MAX - 1, i32::MAX]) {
+        let c = contacts as u64;
+        let threshold = (c + words) / c.max(1);
+        for wires in [
+            0,
+            1,
+            threshold.saturating_sub(1),
+            threshold,
+            threshold + 1,
+            u64::MAX,
+        ] {
+            assert_eq!(
+                YsGraphPinRanges::ys_ShouldIndex(contacts, wires),
+                wires.saturating_mul(c) > c.saturating_add(words),
+                "contacts={contacts}, wires={wires}",
+            );
+        }
+    }
+    assert!(!YsGraphPinRanges::ys_ShouldIndex(-1, u64::MAX));
+
+    let mut layout = Layout::default();
+    for (i, (node, name, source)) in [
+        (Node::Chip(0), "α", true),
+        (Node::Bus(7), "α", true),
+        (Node::Chip(0), "α", true),
+        (Node::Chip(0), "α", false),
+        (Node::Chip(0), "β", true),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        add(&mut layout, node, name, source, i as f32);
+    }
+    let key = node_key(Node::Chip(0));
+    for (start, end, expected) in [
+        (0, 5, 0),
+        (1, 5, 2),
+        (1, 1, -1),
+        (-1, 1, 0),
+        (4, 3, 0),
+        (1, 6, 0),
+    ] {
+        assert_eq!(
+            YsGraphPinRanges::ys_Find(
+                &layout.pins,
+                YsGraphPinRange::new(start, end),
+                key,
+                "α",
+                true
+            ),
+            expected,
+        );
+    }
+    layout.build_pin_ranges();
+    let actual = layout.pin(&Pin::new(Node::Chip(0), "α"), true).unwrap();
+    assert!(std::ptr::eq(actual, &layout.pins[0]));
 }

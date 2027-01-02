@@ -63,15 +63,15 @@ fn pins_sit_on_their_edges() {
         .unwrap();
     let a = l.pin(&Pin::new(Node::Chip(0), "A"), false).unwrap();
     let s = l.pin(&Pin::new(Node::Chip(0), "S"), true).unwrap();
-    assert_eq!(a.x, chip.ys_Geometry().ys_Origin().x);
-    assert_eq!(s.x, chip.ys_Geometry().ys_Origin().x + CHIP_W);
+    assert_eq!(a.ys_Position().x, chip.ys_Geometry().ys_Origin().x);
+    assert_eq!(s.ys_Position().x, chip.ys_Geometry().ys_Origin().x + CHIP_W);
     assert!(
         l.pin(&Pin::new(Node::Chip(0), "A"), true).is_none(),
         "an input is no source"
     );
     // In:E is an output side now: drawn, not usable.
-    assert!(!l.pin(&Pin::new(Node::In, "E"), true).unwrap().usable);
-    assert!(l.pin(&Pin::new(Node::Out, "E"), false).unwrap().usable);
+    assert!(!l.pin(&Pin::new(Node::In, "E"), true).unwrap().ys_Usable());
+    assert!(l.pin(&Pin::new(Node::Out, "E"), false).unwrap().ys_Usable());
     // Nothing overlaps the panels.
     let (inp, outp) = (
         l.nodes
@@ -184,7 +184,7 @@ fn a_bus_shows_its_rows_each_a_pin_to_drive_and_one_to_read() {
     let drive = l.pin(&Pin::new(Node::Bus(2), "3"), false).unwrap();
     let read = l.pin(&Pin::new(Node::Bus(2), "3"), true).unwrap();
     assert_eq!(
-        (drive.x, read.x),
+        (drive.ys_Position().x, read.ys_Position().x),
         (
             bus.ys_Geometry().ys_Origin().x,
             bus.ys_Geometry().ys_Origin().x + BUS_W
@@ -238,8 +238,9 @@ fn hits_the_nearest_pin() {
         Camera::ys_Default(),
         &|t| t.len() as f32 * 6.0,
     );
-    let s = l.pin(&Pin::new(Node::Chip(0), "S"), true).unwrap().clone();
-    assert_eq!(l.hit(s.x + 3.0, s.y - 2.0).map(|p| &p.pin), Some(&s.pin));
+    let s = l.pin(&Pin::new(Node::Chip(0), "S"), true).unwrap();
+    let at = s.ys_Position();
+    assert!(std::ptr::eq(l.hit(at.x + 3.0, at.y - 2.0).unwrap(), s));
     assert!(l.hit(180.0, 139.0).is_none());
 }
 
