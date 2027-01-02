@@ -1,6 +1,6 @@
 use yog_script_native::{YsGraphChipIndex, YsGraphPinRanges};
 
-use super::{Edits, layout::node_key};
+use super::{layout::node_key, Edits};
 use crate::board::{BoardView, Node};
 
 /// Immutable placement metadata for one layout pass. Coordinates remain in

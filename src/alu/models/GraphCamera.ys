@@ -17,10 +17,10 @@ public readonly struct GraphCamera(f32 zoom, Vector2 pan) {
         let horizontal = viewport.X / extent.X;
         let vertical = viewport.Y / extent.Y;
         let scale = horizontal != horizontal ? vertical
-            : vertical != vertical ? horizontal
-            : horizontal < vertical ? horizontal : vertical;
+        : vertical != vertical ? horizontal
+        : horizontal < vertical ? horizontal : vertical;
         let bounded = scale < MinimumZoom ? MinimumZoom
-            : scale > 1.0f32 ? 1.0f32 : scale;
+        : scale > 1.0f32 ? 1.0f32 : scale;
         return new GraphCamera(bounded, new Vector2(0.0f32, 0.0f32));
     }
 
@@ -31,8 +31,12 @@ public readonly struct GraphCamera(f32 zoom, Vector2 pan) {
         foreach (let node in nodes) {
             let geometry = node.Geometry;
             let edge = geometry.Origin + geometry.Size;
-            if (right != right || edge.X > right) { right = edge.X; }
-            if (bottom != bottom || edge.Y > bottom) { bottom = edge.Y; }
+            if (right != right || edge.X > right) {
+                right = edge.X;
+            }
+            if (bottom != bottom || edge.Y > bottom) {
+                bottom = edge.Y;
+            }
         }
         let padding = 2.0f32 * GraphColumnLayout.Edge;
         return Fitted(viewport, new Vector2(right + padding, bottom + padding));
@@ -41,7 +45,9 @@ public readonly struct GraphCamera(f32 zoom, Vector2 pan) {
     // Visit visible grid points in drawing order, without allocating a collection.
     public void VisitGrid(Vector2 origin, Vector2 end, Action<Vector2> visit) {
         let step = GridStep * Zoom;
-        if (step < MinimumGridPixels) { return; }
+        if (step < MinimumGridPixels) {
+            return;
+        }
         let offsetX = Pan.X % step;
         let offsetY = Pan.Y % step;
         let mut x = origin.X + (offsetX < 0.0f32 ? offsetX + step : offsetX);

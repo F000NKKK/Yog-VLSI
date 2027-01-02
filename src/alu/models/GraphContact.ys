@@ -27,12 +27,12 @@ public sealed class GraphContact {
     public bool Usable => _usable;
 
     public bool UsesChipColor => _usable && _key >= GraphPinRanges.PanelCount
-        && _key < GraphPinRanges.PanelCount + GraphPinRanges.SlotCount;
+    && _key < GraphPinRanges.PanelCount + GraphPinRanges.SlotCount;
     public u32 Color => !_usable ? Res.Colors.AluTextDim :
-        (_key == 0 ? Res.Colors.PinOutput :
+    (_key == 0 ? Res.Colors.PinOutput :
         (_key == 1 ? Res.Colors.PinInput :
-        (_key >= GraphPinRanges.PanelCount + GraphPinRanges.SlotCount ?
-            (_source ? Res.Colors.PinOutput : Res.Colors.PinInput) : Res.Colors.AluTextDim)));
+            (_key >= GraphPinRanges.PanelCount + GraphPinRanges.SlotCount ?
+                (_source ? Res.Colors.PinOutput : Res.Colors.PinInput) : Res.Colors.AluTextDim)));
 
     public readonly bool Matches(i32 key, string name, bool source) {
         return _key == key && _source == source && _name == name;

@@ -3,7 +3,7 @@ use crate::{
     board, cables, display, editor,
     ui::{self, port, workbench},
 };
-use yog_api::{Registry, di::Scope};
+use yog_api::{di::Scope, Registry};
 
 #[yog_api::script_export(ServerLifecycleHost)]
 pub(crate) fn register(registry: &mut Registry, services: &Scope) {

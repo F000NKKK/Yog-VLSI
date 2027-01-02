@@ -2,7 +2,7 @@
 //! circuit around it.
 
 use super::settled_sample::SettledSample;
-use super::{CellMap, FACES, FastMap, FastSet, PortMode, RedstoneVM};
+use super::{CellMap, FastMap, FastSet, PortMode, RedstoneVM, FACES};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use yog_api::Schema;

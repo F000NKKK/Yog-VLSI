@@ -11,7 +11,10 @@ public sealed class WorkbenchViewModel {
     private List<WorkbenchCostRow> _costRows = new List<WorkbenchCostRow>();
     private bool _canFabricate = false;
 
-    public string Name { get; set; } = "";
+    public string Name {
+        get;
+        set;
+    } = "";
     public bool NoBlueprint => _snapshot == null || _snapshot.BlueprintState == 0;
     public bool Blank => _snapshot != null && _snapshot.BlueprintState == 1;
     public bool HasDesign => _snapshot != null && _snapshot.BlueprintState == 2;
@@ -22,7 +25,7 @@ public sealed class WorkbenchViewModel {
     public bool CanFabricate => HasDesign && _canFabricate;
     public List<WorkbenchCostRow> CostRows => _costRows;
     public string TierText => _snapshot == null ? "" :
-        Res.Strings.ScreenWorkbenchTier.With(_snapshot.Tiers[_tier]).Resolve();
+    Res.Strings.ScreenWorkbenchTier.With(_snapshot.Tiers[_tier]).Resolve();
     public string TemplateText => Res.Strings.ScreenWorkbenchTemplate.With(
         _snapshot == null || _template == 0 ? Res.Strings.ScreenWorkbenchTemplateEmpty.Resolve() :
             _snapshot.Templates[_template - 1]).Resolve();

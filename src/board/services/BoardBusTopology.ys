@@ -5,17 +5,17 @@ public sealed class BoardBusTopology {
     public const i32 DefaultRows = 4;
 
     public static i32 Channels(i32 tierChannels, i32 capacity) =>
-        Math.Min(tierChannels * 4, capacity);
+    Math.Min(tierChannels * 4, capacity);
 
     public static i32 VisibleRows(i32 rows, i32 channels) =>
-        channels <= 0 ? 0 : Math.Clamp(rows, 1, channels);
+    channels <= 0 ? 0 : Math.Clamp(rows, 1, channels);
 
     public static i32 PhysicalIndex(bool present, i32 channels, i32 number) =>
-        present && number >= 1 && number <= channels ? number - 1 : -1;
+    present && number >= 1 && number <= channels ? number - 1 : -1;
 
     // Nested designs can retain channels beyond an installed board's tier.
     public static i32 NestedIndex(i32 number) =>
-        number >= 1 && number <= 65535 ? number - 1 : -1;
+    number >= 1 && number <= 65535 ? number - 1 : -1;
 
     /// Canonical displayed rows first, then all valid wired labels in save
     /// order, including repeated aliases and channels outside the view.

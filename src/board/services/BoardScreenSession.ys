@@ -20,7 +20,9 @@ public sealed class BoardScreenSession {
     }
 
     public readonly u64? Current() {
-        if (_open) { return _generation; }
+        if (_open) {
+            return _generation;
+        }
         return null;
     }
 
@@ -33,10 +35,12 @@ public sealed class BoardScreenSession {
     public readonly bool Matches(u64 session) => _open && _generation == session;
 
     public readonly bool Accept(u64 session, Func<bool> sameBoard) =>
-        Matches(session) && sameBoard();
+    Matches(session) && sameBoard();
 
     public readonly u64? Frame(Func<bool> unchanged) {
-        if (!_open || unchanged()) { return null; }
+        if (!_open || unchanged()) {
+            return null;
+        }
         return _generation;
     }
 }

@@ -5,13 +5,13 @@
 
 use yog_script_native::{YsGraphColumnLayout, YsGraphFlowDepths};
 
-use super::EDGE;
 use super::chip_lookup::ChipLookup;
 use super::column_groups::ColumnGroups;
 use super::column_order::ColumnOrder;
 use super::connections::Connections;
 use super::flow_positions::FlowPositions;
 use super::layout::{chip_height, row_y};
+use super::EDGE;
 use crate::board::{BoardView, ChipView, Node, Pin};
 
 /// Project board protocol slots and links into the authored depth model.

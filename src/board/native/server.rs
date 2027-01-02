@@ -2,8 +2,8 @@
 //! whoever has its screen open.
 
 use super::{
-    AluId, Board, BoardFrame, BoardView, Node, Pin, REQUEST_CHANNEL, Request, SIDES, Saved,
-    VIEW_CHANNEL, Wire,
+    AluId, Board, BoardFrame, BoardView, Node, Pin, Request, Saved, Wire, REQUEST_CHANNEL, SIDES,
+    VIEW_CHANNEL,
 };
 use crate::cables;
 use crate::content::Tier;

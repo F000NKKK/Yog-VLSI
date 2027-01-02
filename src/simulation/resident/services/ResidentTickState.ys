@@ -12,7 +12,9 @@ public sealed class ResidentTickState {
     public bool Pending => _pending;
 
     public void Request() {
-        if (_nested) { _pending = true; }
+        if (_nested) {
+            _pending = true;
+        }
     }
 
     public bool Take() {

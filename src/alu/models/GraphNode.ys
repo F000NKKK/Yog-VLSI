@@ -24,9 +24,9 @@ public sealed class GraphNode {
     public i32 LabelCount => _labels.Count;
     public bool IsBus => _key >= GraphPinRanges.PanelCount + GraphPinRanges.SlotCount;
     public u32 HeadColor => _key == 0 ? Res.Colors.AluHeadIn :
-        (_key == 1 ? Res.Colors.AluHeadOut :
+    (_key == 1 ? Res.Colors.AluHeadOut :
         (IsBus ? Res.Colors.AluHeadBus :
-        (_awake ? Res.Colors.AluHeadChip : Res.Colors.AluHeadSleeping)));
+            (_awake ? Res.Colors.AluHeadChip : Res.Colors.AluHeadSleeping)));
     public u32 TextColor => _awake ? Res.Colors.AluText : Res.Colors.AluTextDim;
 
     public readonly void PaintLabels(in ICanvas2D canvas, Vector2 offset, f32 scale) {

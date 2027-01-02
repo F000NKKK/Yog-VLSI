@@ -22,7 +22,7 @@ public sealed class DisplayPlayback {
     }
 
     public static bool Expired(u64 now, u64 heard) =>
-        Math.SaturatingSubtract(now, heard) >= ExpirationInterval;
+    Math.SaturatingSubtract(now, heard) >= ExpirationInterval;
 
     public readonly bool IsExpired(u64 now) => Expired(now, _heard);
 
@@ -30,20 +30,24 @@ public sealed class DisplayPlayback {
 
     public readonly bool NeedsRedraw(u64 now) {
         let last = _lastDraw;
-        if (last == null) { return true; }
+        if (last == null) {
+            return true;
+        }
         return _spins && Math.SaturatingSubtract(now, last) >= RedrawInterval;
     }
 
     /// The host callback creates or replaces the actual texture and returns
     /// its aspect. An unchanged still picture never invokes the callback.
     public void Refresh(u64 now, f32 ticksPerSecond, Func<u64, f32> seconds,
-            Func<f32, f32> redraw) {
-        if (!NeedsRedraw(now)) { return; }
+        Func<f32, f32> redraw) {
+        if (!NeedsRedraw(now)) {
+            return;
+        }
         let ticks = (f32)_age + seconds(Elapsed(now)) * ticksPerSecond;
         _aspect = redraw(ticks);
         _lastDraw = now;
     }
 
     public readonly DisplaySurface Surface(BlockPos position, string facing, f32 size) =>
-        DisplaySurface.OnFace(position, facing, size, size / _aspect);
+    DisplaySurface.OnFace(position, facing, size, size / _aspect);
 }

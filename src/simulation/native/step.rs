@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 
 use super::grid::cell_at_mut;
-use super::{FNV_OFFSET, RedstoneVM};
+use super::{RedstoneVM, FNV_OFFSET};
 use yog_script_native::{
     YsCircuitFingerprint, YsSimulationSettleLoop, YsSimulationStepSchedule, YsTableEligibility,
 };

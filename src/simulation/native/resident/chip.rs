@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 use std::time::Instant;
 
-use super::super::{MAX_POWER, RedstoneVM};
+use super::super::{RedstoneVM, MAX_POWER};
 use super::batch_host;
 use super::checkpoint::{inventory_checkpoint, pending_inputs, resident_outputs};
 use super::nested_definition::NestedDefinition;

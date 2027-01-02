@@ -12,8 +12,8 @@ use yog_script_native::{
 use super::flow::{flow_depths, flow_layout};
 use super::placement_lookup::PlacementLookup;
 use super::{
-    BUS_W, CHIP_LABEL_INSET, CHIP_W, Camera, EDGE, Edits, GAP, HEAD, LABEL_INSET, PANEL_PAD,
-    PIN_NAME_CUT, REACH, ROW, SIDE_GAP, SIDE_MIN_W, TEXT, TEXT_DIM, TITLE_CUT, graph_point,
+    graph_point, Camera, Edits, BUS_W, CHIP_LABEL_INSET, CHIP_W, EDGE, GAP, HEAD, LABEL_INSET,
+    PANEL_PAD, PIN_NAME_CUT, REACH, ROW, SIDE_GAP, SIDE_MIN_W, TEXT, TEXT_DIM, TITLE_CUT,
 };
 use crate::board::{BoardView, ChipView, Node, Pin, SideView};
 use crate::res::Strings;

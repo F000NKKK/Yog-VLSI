@@ -1,5 +1,5 @@
 use std::cell::RefCell;
-use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use yog_script_native::YsResidentJournal;
 
 #[derive(Debug, PartialEq, Eq)]

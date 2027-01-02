@@ -15,11 +15,11 @@ public sealed class DisplayBusService {
 
     public readonly i32 FirstChannel(i32 storedChannel) {
         return storedChannel < 1 ? 1 :
-            (storedChannel > _capacity - Width + 1 ? _capacity - Width + 1 : storedChannel);
+        (storedChannel > _capacity - Width + 1 ? _capacity - Width + 1 : storedChannel);
     }
 
     public readonly string? Tick(string dimension, BlockPos position, i32 storedChannel,
-            bool previous, Action<u8, u8, bool> writeRegister) {
+        bool previous, Action<u8, u8, bool> writeRegister) {
         let start = FirstChannel(storedChannel) - 1;
         let address = new PipePos(dimension, position.X, position.Y, position.Z);
         let toggle = ReadBit(address, start + ToggleOffset);

@@ -42,7 +42,7 @@ public sealed class GraphView {
     // Contacts share the same geometry used by hit testing. The board
     // supplies live wire and chip-mode lookups, not separate render records.
     public readonly void Contacts(in ICanvas2D canvas, in List<GraphContact> contacts, Vector2 offset,
-            Func<i32, bool> isWired, Func<i32, u32> chipColor) {
+        Func<i32, bool> isWired, Func<i32, u32> chipColor) {
         for (let mut i = 0; i < contacts.Count; i += 1) {
             let contact = contacts[i];
             let hollow = contact.Usable && !isWired(i);

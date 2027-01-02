@@ -15,7 +15,9 @@ public sealed class SimulationSettleLoop {
     /// Capture occurs before the first step, even at zero budget, unless quiet.
     public readonly i64 Run(Func<CircuitFingerprint> capture, Action step,
         Action markQuiet, Func<bool> idle, Func<i64> minTimer, Action<i64> countDown) {
-        if (_quiet) { return 0i64; }
+        if (_quiet) {
+            return 0i64;
+        }
         let initial = capture();
         let mut beforeFull = initial.Full;
         let mut beforeUntimed = initial.Untimed;

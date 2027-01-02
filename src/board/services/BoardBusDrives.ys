@@ -10,7 +10,9 @@ public sealed class BoardBusDrives {
 
     public void Stage(u8 side, u8 channel, u8 level) {
         let face = (i32)side;
-        if (face >= 6) { return; }
+        if (face >= 6) {
+            return;
+        }
         if (_faces[face] == null) {
             _faces[face] = new BoardBusDriveState();
         }

@@ -5,9 +5,9 @@
 mod script;
 
 use std::collections::HashMap;
-use yog_api::Schema;
 use yog_api::sync::{LazyLock, Mutex};
-use yog_api::{BlockPos, EventPhase, Registry, di::Scope};
+use yog_api::Schema;
+use yog_api::{di::Scope, BlockPos, EventPhase, Registry};
 
 use crate::cables::BUS_CHANNELS;
 use crate::content::Blocks;

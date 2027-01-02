@@ -18,7 +18,9 @@ public sealed class SimulationBatch {
     /// A trailing incomplete pair is ignored, as in the wire decoder.
     /// The native settle result is returned without copying its owned frame.
     public readonly i32[] Apply(Action begin, Action<i32, i32> input, Func<u32, i32[]> settle) {
-        if (_newTick) { begin(); }
+        if (_newTick) {
+            begin();
+        }
         for (let mut at = 0; at < _updates.Length - 1; at += 2) {
             input(_updates[at], _updates[at + 1]);
         }

@@ -132,7 +132,11 @@ fn graph_view_streams_grid_with_original_order_and_zoom_threshold() {
                     if step >= 6.0 {
                         let shift = |v: f32| {
                             let n = v % step;
-                            if n < 0.0 { n + step } else { n }
+                            if n < 0.0 {
+                                n + step
+                            } else {
+                                n
+                            }
                         };
                         let mut x = origin.x + shift(pan_x);
                         while x < end.x {

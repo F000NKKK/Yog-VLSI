@@ -29,17 +29,23 @@ public class Workbench {
 
     public void Create() {
         let command = _model.Create();
-        if (command != null && Send(command)) { _model.Name = ""; }
+        if (command != null && Send(command)) {
+            _model.Name = "";
+        }
     }
 
     public void Edit() {
         let command = _model.Edit();
-        if (command != null) { Send(command); }
+        if (command != null) {
+            Send(command);
+        }
     }
 
     public void Fabricate() {
         let command = _model.Fabricate();
-        if (command != null) { Send(command); }
+        if (command != null) {
+            Send(command);
+        }
     }
 
     [Provide("yog-vlsi:workbench_load")]

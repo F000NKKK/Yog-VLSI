@@ -72,11 +72,9 @@ fn edit_submission_validates_domain_fields_and_retains_target() {
         let out = original.with_fields(label, PortMode::Output, "");
         valid_fields(&out).then_some(out)
     };
-    assert!(
-        session
-            .prepare(|original| prepare(original, "bad\nname"))
-            .is_none()
-    );
+    assert!(session
+        .prepare(|original| prepare(original, "bad\nname"))
+        .is_none());
     let command = session
         .prepare(|original| prepare(original, "changed"))
         .unwrap();

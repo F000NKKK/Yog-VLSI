@@ -1,4 +1,4 @@
-use super::{Layout, LayoutAccess, Vec2, YsGraphContact, node_key};
+use super::{node_key, Layout, LayoutAccess, Vec2, YsGraphContact};
 use crate::board::{Node, Pin};
 use std::{hint::black_box, time::Instant};
 
@@ -49,11 +49,9 @@ fn indexed_pins_match_linear_order_including_duplicate_nodes() {
     }
     let mut empty = Layout::new(0.0, Vec::new(), Vec::new());
     empty.ys_Prepare(u64::MAX);
-    assert!(
-        empty
-            .pin(&Pin::new(Node::Bus(255), "none"), false)
-            .is_none()
-    );
+    assert!(empty
+        .pin(&Pin::new(Node::Bus(255), "none"), false)
+        .is_none());
 }
 
 #[test]

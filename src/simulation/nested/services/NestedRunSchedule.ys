@@ -10,15 +10,25 @@ public sealed class NestedRunSchedule {
         let mut previous = -1i64;
         while (a >= 0i64 || b >= 0i64 || c >= 0i64) {
             let mut next = a;
-            if (next < 0i64 || (b >= 0i64 && b < next)) { next = b; }
-            if (next < 0i64 || (c >= 0i64 && c < next)) { next = c; }
+            if (next < 0i64 || (b >= 0i64 && b < next)) {
+                next = b;
+            }
+            if (next < 0i64 || (c >= 0i64 && c < next)) {
+                next = c;
+            }
             if (next != previous) {
                 append(next);
                 previous = next;
             }
-            if (a == next) { a = dirty(); }
-            if (b == next) { b = unstable(); }
-            if (c == next) { c = always(); }
+            if (a == next) {
+                a = dirty();
+            }
+            if (b == next) {
+                b = unstable();
+            }
+            if (c == next) {
+                c = always();
+            }
         }
     }
 }

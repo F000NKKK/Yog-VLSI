@@ -25,7 +25,9 @@ public sealed class NestedChipFrame {
         start += Indices.Length;
         Array.Copy(in frame, start, ref Cells, 0, Cells.Length);
         start += Cells.Length;
-        if (!ReadPorts(in frame, start)) { return -1; }
+        if (!ReadPorts(in frame, start)) {
+            return -1;
+        }
         start += Inputs.Length + Outputs.Length;
         return ReadConnections(in frame, start);
     }

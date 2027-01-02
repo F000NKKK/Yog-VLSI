@@ -1,4 +1,4 @@
-use super::{BUFFER, Gpu};
+use super::{Gpu, BUFFER};
 use std::hint::black_box;
 
 fn original(gpu: &Gpu, indices: &[u16]) -> (Vec<[i16; 3]>, Vec<u16>) {

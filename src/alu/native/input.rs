@@ -3,8 +3,8 @@
 
 use yog_api::ui::Pointer;
 
-use super::layout::{LayoutAccess, contact_pin};
-use super::{Camera, Drag, Graph, OFF_GRAPH, graph_coordinates, graph_point};
+use super::layout::{contact_pin, LayoutAccess};
+use super::{graph_coordinates, graph_point, Camera, Drag, Graph, OFF_GRAPH};
 use crate::board::{self, AluId, BoardView, Node, Request, Wire};
 use yog_script_native::{YsGraphBusLayout, YsGraphContact};
 

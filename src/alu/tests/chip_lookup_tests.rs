@@ -153,7 +153,7 @@ fn chip_lookup_amortized_cost() {
 
 #[test]
 fn pin_color_workload_indexes_only_usable_chip_contacts() {
-    use crate::ui::alu::{Camera, Edits, layout::layout};
+    use crate::ui::alu::{layout::layout, Camera, Edits};
     let small = board(1, 0);
     let large = board(64, 0);
     let contacts = |view: &BoardView| {
@@ -190,11 +190,9 @@ fn pin_color_workload_indexes_only_usable_chip_contacts() {
             )
         })
         .collect();
-    assert!(
-        ChipLookup::for_pin_colors(&large, &panel_or_disabled)
-            .index
-            .is_none()
-    );
+    assert!(ChipLookup::for_pin_colors(&large, &panel_or_disabled)
+        .index
+        .is_none());
 }
 
 #[test]

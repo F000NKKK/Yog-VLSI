@@ -1,4 +1,4 @@
-use super::{Camera, graph_coordinates, graph_point};
+use super::{graph_coordinates, graph_point, Camera};
 
 fn same_float(actual: f32, expected: f32) {
     if expected.is_nan() {

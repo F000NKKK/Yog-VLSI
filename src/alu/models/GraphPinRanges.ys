@@ -10,7 +10,9 @@ public sealed class GraphPinRanges {
 
     // Decide with division instead of overflowing the estimated lookup work.
     public static bool ShouldIndex(i32 contacts, u64 wires) {
-        if (contacts <= 0) { return false; }
+        if (contacts <= 0) {
+            return false;
+        }
         let count = (u64)contacts;
         let words = (u64)(2 * (PanelCount + 2 * SlotCount));
         return wires > (count + words) / count;

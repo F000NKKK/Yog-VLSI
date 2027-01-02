@@ -1,7 +1,7 @@
 use super::countdown_host_tests::measured;
 use super::nested_child_policy_host_tests::warmed_leaf;
 use crate::vm::resident::{assert_nested_native, nested_fixture};
-use crate::vm::{FACES, NestedAlu};
+use crate::vm::{NestedAlu, FACES};
 use std::cell::RefCell;
 use std::hint::black_box;
 use yog_script_native::YsNestedAluRun;
@@ -421,7 +421,7 @@ fn bus_drive_matches_previous_loop_with_duplicate_raw_routes() {
 
 #[test]
 fn bus_drive_sources_are_lazy_and_failure_keeps_previous_changes() {
-    use std::panic::{AssertUnwindSafe, catch_unwind};
+    use std::panic::{catch_unwind, AssertUnwindSafe};
 
     let mut actual = NestedAlu::new(vec![], vec![]);
     actual.board.drives = vec![

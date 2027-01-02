@@ -57,7 +57,9 @@ mod RedstonePortService {
 
     /// Keep vanilla output lazy and derive the bus address in YS.
     public static void TickPortOutput(string dimension, BlockPos position, bool output, i32 storedChannel, string analog, string digital, i32 capacity, i32 sideChannel) {
-        if (!output) { return; }
+        if (!output) {
+            return;
+        }
         let link = new RedstonePortLink(storedChannel);
         let channel = (u8)link.Index(capacity, sideChannel);
         if (link.Digital) {
@@ -73,7 +75,9 @@ mod RedstonePortService {
     public static void ConfigurePort(string dimension, BlockPos position, bool output, Func<i32> replace, string analog, string digital, i32 capacity, i32 sideChannel) {
         ClearInput(dimension, position, output);
         let oldChannel = replace();
-        if (oldChannel < 0) { return; }
+        if (oldChannel < 0) {
+            return;
+        }
         let link = new RedstonePortLink(oldChannel);
         let channel = (u8)link.Index(capacity, sideChannel);
         if (link.Digital) {

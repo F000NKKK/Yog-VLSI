@@ -1,4 +1,4 @@
-using Yog;
+
 using System.DependencyInjection;
 
 /// Component registration for the authored mod.

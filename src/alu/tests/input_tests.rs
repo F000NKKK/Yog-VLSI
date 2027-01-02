@@ -365,12 +365,10 @@ fn resize_uses_the_current_bus_limit_and_does_not_create_phantom_channels() {
         Camera::ys_Default(),
         &|s| s.len() as f32 * 6.0,
     );
-    assert!(
-        !empty
-            .ys_Contacts()
-            .iter()
-            .any(|pin| super::super::layout::node_from_key(pin.ys_Key()) == Node::Bus(2))
-    );
+    assert!(!empty
+        .ys_Contacts()
+        .iter()
+        .any(|pin| super::super::layout::node_from_key(pin.ys_Key()) == Node::Bus(2)));
     let mut graph = Graph::new(Some(view()));
     graph.drag = Drag::Rows {
         side: 2,

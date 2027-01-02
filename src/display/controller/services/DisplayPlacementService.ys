@@ -13,11 +13,15 @@ mod DisplayPlacementService {
     /// Commit the authoritative persisted size after clearing the old area,
     /// before placing the new blocks. No world call on an unchanged size.
     public static bool TryResize(string dimension, BlockPos origin, string facing,
-            u16 current, u16 size, Action<u16> commit) {
-        if (size == current) { return true; }
+        u16 current, u16 size, Action<u16> commit) {
+        if (size == current) {
+            return true;
+        }
         let oldArea = Area(origin, facing, (i32)current);
         let nextArea = Area(origin, facing, (i32)size);
-        if (!Fits(dimension, origin, nextArea, oldArea)) { return false; }
+        if (!Fits(dimension, origin, nextArea, oldArea)) {
+            return false;
+        }
         Clear(dimension, oldArea);
         commit(size);
         Stand(dimension, origin, nextArea, facing);
@@ -39,12 +43,16 @@ mod DisplayPlacementService {
 
     /// The previous footprint is just the anchor during initial placement.
     public static bool Fits(string dimension, BlockPos origin, DisplayFootprint requested,
-            DisplayFootprint previous) {
-        if (requested.To.Y > 319) { return false; }
+        DisplayFootprint previous) {
+        if (requested.To.Y > 319) {
+            return false;
+        }
         let blocks = new World(dimension).ScanRegion(requested.From, requested.To);
         foreach (let placed in blocks) {
             let at = placed.Pos;
-            if (at != origin && !previous.Contains(at)) { return false; }
+            if (at != origin && !previous.Contains(at)) {
+                return false;
+            }
         }
         return true;
     }

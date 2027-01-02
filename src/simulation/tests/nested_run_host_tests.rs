@@ -1,7 +1,7 @@
 use super::countdown_host_tests::measured;
-use crate::vm::RedstoneVM;
 use crate::vm::nested::Buses;
 use crate::vm::resident::nested_fixture;
+use crate::vm::RedstoneVM;
 use std::hint::black_box;
 use yog_script_native::YsNestedRunSchedule;
 

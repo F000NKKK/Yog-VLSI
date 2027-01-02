@@ -1,7 +1,16 @@
 public sealed class AluViewModel {
-    public string Title { get; private set; } = "";
-    public string SlotsText { get; private set; } = "";
-    public bool HasWires { get; private set; } = false;
+    public string Title {
+        get;
+        private set;
+    } = "";
+    public string SlotsText {
+        get;
+        private set;
+    } = "";
+    public bool HasWires {
+        get;
+        private set;
+    } = false;
 
     private bool _open = false;
 
@@ -20,13 +29,13 @@ public sealed class AluViewModel {
 
     public bool Apply(AluSnapshot snapshot) {
         if (!_open || snapshot.Maximum < 1 || snapshot.Maximum > 8
-                || snapshot.Working < 0 || snapshot.Working > snapshot.Maximum) {
+            || snapshot.Working < 0 || snapshot.Working > snapshot.Maximum) {
             return false;
         }
         let max = snapshot.Maximum.ToString();
         Title = snapshot.TitleFormat.Replace("""{tier}""", snapshot.Tier)
-            .Replace("""{chips}""", snapshot.Working.ToString())
-            .Replace("""{max}""", max);
+        .Replace("""{chips}""", snapshot.Working.ToString())
+        .Replace("""{max}""", max);
         SlotsText = snapshot.SlotsFormat.Replace("""{max}""", max);
         HasWires = snapshot.HasWires;
         return true;

@@ -44,12 +44,10 @@ fn packed_column_sort_matches_previous_stable_total_order() {
             calls.set(calls.get() + 1);
             key(slot)
         });
-        assert!(
-            actual
-                .iter()
-                .zip(&expected)
-                .all(|(a, b)| std::ptr::eq(*a, *b))
-        );
+        assert!(actual
+            .iter()
+            .zip(&expected)
+            .all(|(a, b)| std::ptr::eq(*a, *b)));
         assert_eq!(calls.get(), if count < 2 { 0 } else { count });
     }
 }

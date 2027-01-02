@@ -2,17 +2,21 @@
 /// The adapters own the saved port records and topology invalidation flag.
 mod CableBlockLifecycle {
     public static void PlaceCableBlock(bool before, string block, string analog,
-            string digital, string port, Action createPort, Action topologyChanged) {
+        string digital, string port, Action createPort, Action topologyChanged) {
         if (before) {
-            if (block == port) { createPort(); }
+            if (block == port) {
+                createPort();
+            }
         } else if (IsCableBlock(block, analog, digital)) {
             topologyChanged();
         }
     }
 
     public static void BreakCableBlock(bool before, string block, string analog,
-            string digital, string port, Action forgetPort, Action topologyChanged) {
-        if (before) { return; }
+        string digital, string port, Action forgetPort, Action topologyChanged) {
+        if (before) {
+            return;
+        }
         if (block == port) {
             forgetPort();
         } else if (IsCableBlock(block, analog, digital)) {

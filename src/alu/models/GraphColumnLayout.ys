@@ -54,15 +54,19 @@ public sealed class GraphColumnLayout {
         if (combine && incoming != null && outgoing != null) {
             return (incoming + outgoing) / 2.0f32;
         }
-        if (incoming != null) { return incoming; }
+        if (incoming != null) {
+            return incoming;
+        }
         return outgoing;
     }
 
     // Missing or NaN sources keep the current column floor.
     public static f32 Place(f32 floor, f32? sourceY) {
-        if (sourceY == null) { return floor; }
+        if (sourceY == null) {
+            return floor;
+        }
         let preferred = sourceY - GraphRowLayout.HeaderHeight
-            - GraphRowLayout.RowHeight / 2.0f32;
+        - GraphRowLayout.RowHeight / 2.0f32;
         return preferred > floor ? preferred : floor;
     }
 

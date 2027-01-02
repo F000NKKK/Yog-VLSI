@@ -10,7 +10,9 @@ public sealed class GraphPositionIndex {
 
     public readonly Vector2? Position(i32 slot) {
         if (_positions.Length == 0) {
-            if (_singleSlot == slot) { return _singlePosition; }
+            if (_singleSlot == slot) {
+                return _singlePosition;
+            }
             return null;
         }
         if (_present[slot]) { return _positions[slot]; }

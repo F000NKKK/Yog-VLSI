@@ -11,8 +11,8 @@ public sealed class DisplayDeliveryService {
     }
 
     public readonly bool Deliver(string dimension, string viewerDimension,
-            BlockPos origin, i32 size, Point viewer,
-            u64 shownAt, Func<bool> hasVersion, Action<u64> publish) {
+        BlockPos origin, i32 size, Point viewer,
+        u64 shownAt, Func<bool> hasVersion, Action<u64> publish) {
         let half = (f64)size / 2.0;
         let dx = viewer.X - (f64)origin.X;
         let dy = viewer.Y - ((f64)origin.Y + half);

@@ -36,8 +36,8 @@ fn circuit(case: u32) -> RedstoneVM {
     vm.set_block(5, 0, 5, hopper(Facing::Down)); // no target below
     vm.set_block(5, 1, 5, chest(5, None));
     vm.set_block(6, 0, 5, BlockType::RedstoneBlock); // locked hopper
-    // Distinct topology cases: reverse destination, missing reciprocal
-    // chest half, different slot counts and a zero-slot half.
+                                                     // Distinct topology cases: reverse destination, missing reciprocal
+                                                     // chest half, different slot counts and a zero-slot half.
     match case % 7 {
         4 => vm.set_block(2, 0, 1, hopper(Facing::West)),
         5 => vm.set_block(4, 0, 1, chest(1, None)),

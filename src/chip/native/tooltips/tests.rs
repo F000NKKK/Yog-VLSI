@@ -158,27 +158,21 @@ fn tooltip_exports_use_native_frames() {
             ..meta
         };
         let reply = serve("tooltip_chip", &empty.to_nbt().to_bytes());
-        assert!(
-            Option::<ChipTextData>::from_bytes(&reply)
-                .flatten()
-                .unwrap()
-                .ports
-                .is_empty()
-        );
+        assert!(Option::<ChipTextData>::from_bytes(&reply)
+            .flatten()
+            .unwrap()
+            .ports
+            .is_empty());
         capture(&format!("empty-{}", tier.id()), &reply);
     }
     let reply = serve("tooltip_blueprint", &"{}".to_owned().to_bytes());
-    assert!(
-        Option::<BlueprintTextData>::from_bytes(&reply)
-            .unwrap()
-            .is_none()
-    );
+    assert!(Option::<BlueprintTextData>::from_bytes(&reply)
+        .unwrap()
+        .is_none());
     capture("blank-blueprint", &reply);
     let reply = serve("tooltip_chip", &"{}".to_owned().to_bytes());
-    assert!(
-        Option::<ChipTextData>::from_bytes(&reply)
-            .unwrap()
-            .is_none()
-    );
+    assert!(Option::<ChipTextData>::from_bytes(&reply)
+        .unwrap()
+        .is_none());
     capture("blank-chip", &reply);
 }

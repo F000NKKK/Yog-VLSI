@@ -27,7 +27,9 @@ mod CableNetworkService {
         let kinds = new List<string>();
         let indicators = new List<IndicatorDef>();
         let reply = YogPipes.RegisterCapability(new CapabilityDef(capability, move kinds, true, prefix, move indicators, Distribution.Nearest, null, Mechanic.Signal(channels, 0u8)));
-        if (reply == null) { return "Yog Pipes isn't loaded"; }
+        if (reply == null) {
+            return "Yog Pipes isn't loaded";
+        }
         return reply.ErrorOrNull();
     }
 
@@ -36,7 +38,9 @@ mod CableNetworkService {
         groups.Add(group);
         let parameters = new Dictionary<string, f64>();
         let reply = YogPipes.Attach(new AttachDef(block, capability, move groups, move parameters));
-        if (reply == null) { return "Yog Pipes isn't loaded"; }
+        if (reply == null) {
+            return "Yog Pipes isn't loaded";
+        }
         return reply.ErrorOrNull();
     }
 
@@ -44,7 +48,9 @@ mod CableNetworkService {
         let kinds = new List<string>();
         let groups = new List<string>();
         let reply = YogPipes.RegisterEndpoint(new EndpointDef(capability, EndpointTarget.Block(block), move kinds, false, false, true, false, move groups, 0, 0u64, 0u32, null));
-        if (reply == null) { return "Yog Pipes isn't loaded"; }
+        if (reply == null) {
+            return "Yog Pipes isn't loaded";
+        }
         return reply.ErrorOrNull();
     }
 
@@ -81,9 +87,13 @@ mod CableNetworkService {
     /// a present network ID, including zero and the full unsigned range.
     public static u64? NetworkId(string capability, string dimension, BlockPos position) {
         let reply = YogPipes.NetworkInfo(capability, new PipePos(dimension, position.X, position.Y, position.Z));
-        if (reply == null || reply.IsErr()) { return null; }
+        if (reply == null || reply.IsErr()) {
+            return null;
+        }
         let info = reply.Unwrap();
-        if (info == null) { return null; }
+        if (info == null) {
+            return null;
+        }
         return info.Network;
     }
 
@@ -190,7 +200,9 @@ mod CableNetworkService {
             let at = new BlockPos(position.X + offset.X, position.Y + offset.Y, position.Z + offset.Z);
             if (CableIndex(dimension, at, analogBlock, digitalBlock) == 0) {
                 let network = NetworkId(capability, dimension, at);
-                if (network != null) { visit(network); }
+                if (network != null) {
+                    visit(network);
+                }
             }
         }
     }

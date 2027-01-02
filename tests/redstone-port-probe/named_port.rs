@@ -1,6 +1,6 @@
 use super::{
-    ANALOG, AROUND_BASE, AROUND_DELTAS, BlockPos, CALLS, Call, DIGITAL, Schema, YogReply,
-    YogStatus, drain, status,
+    drain, status, BlockPos, Call, Schema, YogReply, YogStatus, ANALOG, AROUND_BASE, AROUND_DELTAS,
+    CALLS, DIGITAL,
 };
 use std::collections::BTreeMap;
 use yog_api::Message;

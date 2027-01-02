@@ -8,7 +8,7 @@ use yog_api::gfx_gl::WorldQuadRenderer;
 
 use yog_api::{GfxContext, Registry};
 
-use super::{FRAME_CHANNEL, Frame, Key};
+use super::{Frame, Key, FRAME_CHANNEL};
 #[cfg(test)]
 use yog_script_native::YsDisplaySurface;
 

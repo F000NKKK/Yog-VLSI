@@ -1,4 +1,3 @@
-using Yog;
 using System.Logging;
 using System.DependencyInjection;
 
@@ -6,7 +5,7 @@ using System.DependencyInjection;
 public sealed class Mod {
     public static void ConfigureServices(ref ContainerBuilder builder) {
         builder.Register<DisplayBusService>(Lifetime.Singleton, () => new Shared<DisplayBusService>(
-            new DisplayBusService(CableNetworkContract.Digital, (i32)CableNetworkContract.BusChannels)));
+                new DisplayBusService(CableNetworkContract.Digital, (i32)CableNetworkContract.BusChannels)));
     }
 
     public static void Register(ref Registry registry, in Scope services) {

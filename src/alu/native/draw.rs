@@ -8,8 +8,8 @@ use yog_api::ui::{Rect, Vec2};
 use yog_script_native::{YsGraphContact, YsGraphView, YsGraphWireCurve};
 
 use super::chip_lookup::ChipLookup;
-use super::layout::{LayoutAccess, layout, node_from_key};
-use super::{BG, BORDER, Camera, Drag, GRID, Graph, NODE, PIN_RIM, SHADOW, TEXT_DIM, TEXT_H};
+use super::layout::{layout, node_from_key, LayoutAccess};
+use super::{Camera, Drag, Graph, BG, BORDER, GRID, NODE, PIN_RIM, SHADOW, TEXT_DIM, TEXT_H};
 use crate::board::{BoardView, ChipView, Node, Pin, Wire};
 use crate::res::Strings;
 use crate::vm::MAX_POWER;

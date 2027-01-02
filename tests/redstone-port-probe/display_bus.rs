@@ -1,4 +1,4 @@
-use super::{BlockPos, CALLS, Call, drain};
+use super::{drain, BlockPos, Call, CALLS};
 
 const CAPABILITY: &str = "yog-vlsi:digital";
 const CAPACITY: u16 = 256;
@@ -26,7 +26,11 @@ pub(super) fn pattern(dimension: &str, channel: u8) -> u8 {
         16 => *toggle,
         _ => panic!("read of ACK or a channel outside the display"),
     };
-    if bit == 0 { 0 } else { 128 + relative }
+    if bit == 0 {
+        0
+    } else {
+        128 + relative
+    }
 }
 
 /// The superseded Rust controller, including its little-endian reads, lazy

@@ -17,17 +17,17 @@ public readonly struct GraphNodeGeometry(Vector2 origin, Vector2 size, f32 heade
 
     public bool Contains(Vector2 at) {
         return at.X >= Origin.X && at.X <= Origin.X + Size.X
-            && at.Y >= Origin.Y && at.Y <= Origin.Y + Size.Y;
+        && at.Y >= Origin.Y && at.Y <= Origin.Y + Size.Y;
     }
 
     public bool ContainsHeader(Vector2 at) {
         return at.X >= Origin.X && at.X <= Origin.X + Size.X
-            && at.Y >= Origin.Y && at.Y <= Origin.Y + Header;
+        && at.Y >= Origin.Y && at.Y <= Origin.Y + Header;
     }
 
     public bool ContainsGrip(Vector2 at, f32 gripHeight) {
         return at.X >= Origin.X && at.X <= Origin.X + Size.X
-            && at.Y >= Origin.Y + Size.Y - gripHeight * Scale - 1.0f32
-            && at.Y <= Origin.Y + Size.Y + 1.0f32;
+        && at.Y >= Origin.Y + Size.Y - gripHeight * Scale - 1.0f32
+        && at.Y <= Origin.Y + Size.Y + 1.0f32;
     }
 }

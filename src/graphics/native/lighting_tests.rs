@@ -145,7 +145,7 @@ fn compare_face_lighting() {
 #[test]
 #[ignore = "local complete small-face frame timing, not a CI assertion"]
 fn compare_many_tiny_face_frames() {
-    use super::{Draw, Op, mode, render};
+    use super::{mode, render, Draw, Op};
     use std::{
         hash::{DefaultHasher, Hash, Hasher},
         hint::black_box,
@@ -185,14 +185,12 @@ fn compare_many_tiny_face_frames() {
             }),
         ];
         let frame = render(&ops, 0.0);
-        assert!(
-            frame
-                .2
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .any(|pixel| *pixel != [0, 0, 0, 255])
-        );
+        assert!(frame
+            .2
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|pixel| *pixel != [0, 0, 0, 255]));
         let mut digest = DefaultHasher::new();
         frame.hash(&mut digest);
         let mut samples = Vec::new();

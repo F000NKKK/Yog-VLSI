@@ -1,4 +1,4 @@
-use super::{YsDecodedRgb332, rgba, rgba_bytes};
+use super::{rgba, rgba_bytes, YsDecodedRgb332};
 use std::hint::black_box;
 
 fn original(color: u8, light: f32) -> [u8; 4] {

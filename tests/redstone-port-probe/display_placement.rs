@@ -1,10 +1,10 @@
 // Compare authored YS placement and geometry to the superseded Rust controller.
-use super::{BlockPos, drain};
+use super::{drain, BlockPos};
 use std::sync::Mutex;
 use yog_api::{Message, PlacedBlock};
 use yog_script_native::{
-    YsDisplayFootprint, ys_Area, ys_Clear, ys_Fits, ys_RefundPart, ys_RejectPlacement, ys_Remove,
-    ys_Stand, ys_TryPlace, ys_TryResize,
+    ys_Area, ys_Clear, ys_Fits, ys_RefundPart, ys_RejectPlacement, ys_Remove, ys_Stand,
+    ys_TryPlace, ys_TryResize, YsDisplayFootprint,
 };
 
 static BLOCKS: Mutex<Vec<PlacedBlock>> = Mutex::new(Vec::new());

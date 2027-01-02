@@ -6,9 +6,13 @@ mod DisplayAudience {
         let players = Player.Online();
         foreach (string name in players) {
             let player = new Player(name).Info();
-            if (player == null) { continue; }
+            if (player == null) {
+                continue;
+            }
             let entity = new Entity(player.Uuid).Info();
-            if (entity == null) { continue; }
+            if (entity == null) {
+                continue;
+            }
             visit(name, entity.Dimension, entity.Pos);
         }
     }

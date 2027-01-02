@@ -1,6 +1,6 @@
 // The real SDK receives a fresh online list and one entity lookup per
 // resolvable player. Preserve traversal order, including callbacks.
-use super::{CALLS, Call, YogReply, YogStatus, drain, status};
+use super::{drain, status, Call, YogReply, YogStatus, CALLS};
 use std::sync::Mutex;
 use yog_api::event::{entity::Info, net::SendToPlayer, player::Online};
 use yog_api::{EntityInfo, Message, Point};

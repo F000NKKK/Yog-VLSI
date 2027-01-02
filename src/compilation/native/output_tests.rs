@@ -80,12 +80,10 @@ fn dense_table_frames_match_every_traced_step_and_state() {
         }
         assert!(saw_partial);
         if !outs.is_empty() {
-            assert!(
-                std::panic::catch_unwind(std::panic::AssertUnwindSafe(
-                    || t.state_output(0, outs.len())
-                ))
-                .is_err()
-            );
+            assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(
+                || t.state_output(0, outs.len())
+            ))
+            .is_err());
         }
     }
 }

@@ -85,7 +85,7 @@ fn compact_binding_snapshot_cost() {
 
 #[test]
 fn generated_alu_view_preserves_graph_and_inventory_contract() {
-    use yog_api::ui::{Widget, inventory_ids, widget};
+    use yog_api::ui::{inventory_ids, widget, Widget};
     use yog_kit::View as _;
     fn visit<'a>(item: &'a Widget, out: &mut Vec<&'a Widget>) {
         out.push(item);

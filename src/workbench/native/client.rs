@@ -1,10 +1,10 @@
 //! Transport for the generated Workbench view. The script owns editing and
 //! presentation; this adapter retains the authoritative packet target.
 use super::{
-    BIND_CHANNEL, BenchId, BenchState, BlueprintView, REQUEST_CHANNEL, Request, SessionRequest,
+    BenchId, BenchState, BlueprintView, Request, SessionRequest, BIND_CHANNEL, REQUEST_CHANNEL,
 };
 use crate::{content::Tier, designs, resources::Resource};
-use yog_api::{Schema, sync::Mutex};
+use yog_api::{sync::Mutex, Schema};
 
 #[derive(Default)]
 struct ClientSession {

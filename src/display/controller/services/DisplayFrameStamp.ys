@@ -7,7 +7,7 @@ public readonly struct DisplayFrameStamp(u64 instance, u64 version, u16 size, u8
 
     public readonly bool Matches(DisplayFrameStamp other) {
         return Instance == other.Instance && Version == other.Version &&
-            Size == other.Size && Facing == other.Facing;
+        Size == other.Size && Facing == other.Facing;
     }
 
     /// An older incarnation (including a removed one) cannot recreate a display.

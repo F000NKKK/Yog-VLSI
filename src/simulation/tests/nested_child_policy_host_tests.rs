@@ -1,6 +1,6 @@
-use crate::vm::NestedAlu;
 use crate::vm::resident::{assert_nested_native, nested_fixture};
 use crate::vm::settled_sample::SettledSample;
+use crate::vm::NestedAlu;
 use std::cell::RefCell;
 use yog_script_native::YsNestedChildStepPolicy;
 
@@ -140,7 +140,7 @@ fn child_policy_preserves_failure_order_and_early_pending_clear() {
 /// child-loop publication list and settled-sample ownership costs.
 pub(super) fn warmed_leaf() -> NestedAlu {
     use crate::compile::ChipSim;
-    use crate::vm::{BlockType, FACES, NestedChip, NestedPin, NestedPort, PortMode, RedstoneVM};
+    use crate::vm::{BlockType, NestedChip, NestedPin, NestedPort, PortMode, RedstoneVM, FACES};
 
     let mut vm = RedstoneVM::new(8);
     vm.set_block(0, 0, 0, BlockType::Port(PortMode::Input));

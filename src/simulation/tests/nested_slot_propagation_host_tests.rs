@@ -1,9 +1,9 @@
 use super::countdown_host_tests::measured;
 use super::nested_child_policy_host_tests::warmed_leaf;
-use crate::vm::{FACES, NestedAlu};
+use crate::vm::{NestedAlu, FACES};
 use std::cell::RefCell;
 use std::hint::black_box;
-use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use yog_script_native::YsNestedSlotPropagation;
 
 fn previous_set(alu: &mut NestedAlu, slot: usize, level: u8) {
@@ -216,11 +216,19 @@ fn generated_slot_service_preserves_order_and_all_failure_prefixes() {
             2,
             |i| {
                 emit.borrow_mut()(Face(i));
-                if i == 0 { 0 } else { 255 }
+                if i == 0 {
+                    0
+                } else {
+                    255
+                }
             },
             |i| {
                 emit.borrow_mut()(Channel(i));
-                if i == 0 { 1 } else { 0 }
+                if i == 0 {
+                    1
+                } else {
+                    0
+                }
             },
             |slot, level| emit.borrow_mut()(Write(slot, level)),
         );
@@ -243,15 +251,27 @@ fn generated_slot_service_preserves_order_and_all_failure_prefixes() {
             2,
             |i| {
                 emit.borrow_mut()(Child(i));
-                if i == 0 { 2 } else { 0 }
+                if i == 0 {
+                    2
+                } else {
+                    0
+                }
             },
             |child| {
                 emit.borrow_mut()(Count(child));
-                if child == 2 { 2 } else { 0 }
+                if child == 2 {
+                    2
+                } else {
+                    0
+                }
             },
             |child, out| {
                 emit.borrow_mut()(Output(child, out));
-                if out == 0 { 255 } else { 0 }
+                if out == 0 {
+                    255
+                } else {
+                    0
+                }
             },
             |child, out| {
                 emit.borrow_mut()(Slot(child, out));
@@ -288,7 +308,11 @@ fn generated_slot_service_preserves_order_and_all_failure_prefixes() {
                 },
                 |slot, reader| {
                     emit.borrow_mut()(Reader(slot, reader));
-                    if reader == 2 { 2 } else { 1 }
+                    if reader == 2 {
+                        2
+                    } else {
+                        1
+                    }
                 },
                 |child| emit.borrow_mut()(Invalidate(child)),
             );

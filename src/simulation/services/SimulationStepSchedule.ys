@@ -19,10 +19,12 @@ public sealed class SimulationStepSchedule {
         while (done < limit) {
             let remaining = limit - done;
             let chunk = remaining < (i64)SimulationStepSchedule.ChunkSize
-                ? (i32)remaining : SimulationStepSchedule.ChunkSize;
+            ? (i32)remaining : SimulationStepSchedule.ChunkSize;
             let steps = advance(chunk);
             done += (i64)steps;
-            if (steps < chunk || expired()) { break; }
+            if (steps < chunk || expired()) {
+                break;
+            }
         }
         return done;
     }

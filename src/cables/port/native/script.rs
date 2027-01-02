@@ -3,7 +3,7 @@ use yog_api::sync::{LazyLock, Mutex};
 use yog_api::{Registry, Schema};
 use yog_kit::EditSession;
 
-use super::{CHANNEL, PortEdit, mode_from_wire, valid_fields};
+use super::{mode_from_wire, valid_fields, PortEdit, CHANNEL};
 use crate::{cables, res::Strings, vm::PortMode};
 
 yog_api::ui_include!("cables/port/views/script/Port");

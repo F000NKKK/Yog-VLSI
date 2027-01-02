@@ -1,4 +1,4 @@
-use super::{YsGraphRowLayout, row_y};
+use super::{row_y, YsGraphRowLayout};
 
 fn assert_coordinate(actual: f32, expected: f32) {
     if expected.is_nan() {

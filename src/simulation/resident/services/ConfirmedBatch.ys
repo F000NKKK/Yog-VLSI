@@ -1,4 +1,4 @@
-using System.Linq;
+
 
 /// One confirmed remote frame and its original reply, both uniquely owned.
 public sealed class ConfirmedBatch {

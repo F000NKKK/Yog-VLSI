@@ -1,7 +1,7 @@
 use super::*;
 use crate::board::Wire;
 use crate::ui::alu::tests::view;
-use crate::ui::alu::{ZOOM_STEP, graph_coordinates, graph_point, input};
+use crate::ui::alu::{graph_coordinates, graph_point, input, ZOOM_STEP};
 use yog_api::ui::Pointer;
 
 struct TestCanvas;

@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use yog_script_native::{YsTableAnalysisStep, YsTableMove, YsTableOutputLayout};
 
-use super::{MAX_STEPS, ON, append_outputs, transition_rows::TransitionRows};
+use super::{append_outputs, transition_rows::TransitionRows, MAX_STEPS, ON};
 use crate::vm::RedstoneVM;
 
 /// A circuit's table.

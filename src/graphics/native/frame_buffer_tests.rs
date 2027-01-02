@@ -43,13 +43,11 @@ fn assert_frame(ops: &[Op], ticks: f32, materialized: bool) {
     assert_eq!(!after.depth.is_empty(), materialized);
     if materialized {
         assert_eq!(after.depth.len(), before.depth.len());
-        assert!(
-            after
-                .depth
-                .iter()
-                .zip(&before.depth)
-                .all(|(a, b)| a.to_bits() == b.to_bits())
-        );
+        assert!(after
+            .depth
+            .iter()
+            .zip(&before.depth)
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
     } else {
         assert_eq!(after.depth.capacity(), 0);
         assert!(before.depth.iter().all(|&depth| depth == f32::MIN));
