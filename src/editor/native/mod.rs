@@ -38,8 +38,9 @@ use yog_script_native::{
 #[path = "../tests/geometry_tests.rs"]
 mod geometry_tests;
 
-#[path = "skin.rs"]
-mod skin;
+#[cfg(test)]
+#[path = "../tests/skin_grid_tests.rs"]
+mod skin_grid_tests;
 
 use crate::board;
 use crate::cables::{self, RedstonePort};
@@ -219,7 +220,7 @@ fn build_room(origin_x: i32, origin_z: i32, size: i32) {
     }
     let grid = YsEditorSkinGrid::new(interior);
     for face in faces(room.ys_Bounds(2)) {
-        skin::paint_face(grid.ys_ForFace(face));
+        yog_script_native::ys_PaintSkin(DIMENSION_ID, grid.ys_ForFace(face));
     }
     // What a previous design left inside.
     clear_room_blocks(lo, hi);

@@ -1,7 +1,17 @@
-use super::{paint, Material, SkinTarget};
 use crate::editor::{faces, positions, room};
 use yog_api::BlockPos;
-use yog_script_native::{YsEditorRegion, YsEditorSkinGrid};
+use yog_script_native::{YsEditorGridFace, YsEditorRegion, YsEditorSkinGrid};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Material {
+    Skin,
+    Grid,
+}
+
+trait SkinTarget {
+    fn fill(&mut self, from: BlockPos, to: BlockPos, material: Material);
+    fn lantern(&mut self, at: BlockPos);
+}
 
 #[derive(Debug, PartialEq, Eq)]
 enum Operation {
@@ -19,6 +29,29 @@ impl SkinTarget for Recording {
 
     fn lantern(&mut self, at: BlockPos) {
         self.0.push(Operation::Lantern(at));
+    }
+}
+
+// Replay only the geometry plan for the isolated historical benchmark.
+// The production PaintSkin method is independently checked by the SDK probe.
+fn replay_plan(target: &mut impl SkinTarget, plan: YsEditorGridFace) {
+    let (from, to) = positions(plan.ys_Face());
+    target.fill(from, to, Material::Skin);
+    let first = plan.ys_First().ys_Count();
+    let second = plan.ys_Second().ys_Count();
+    for index in 0..first {
+        let (from, to) = positions(plan.ys_FirstLine(index));
+        target.fill(from, to, Material::Grid);
+    }
+    for index in 0..second {
+        let (from, to) = positions(plan.ys_SecondLine(index));
+        target.fill(from, to, Material::Grid);
+    }
+    for a in 0..first {
+        for b in 0..second {
+            let (at, _) = positions(plan.ys_Crossing(a, b));
+            target.lantern(at);
+        }
     }
 }
 
@@ -71,7 +104,7 @@ fn skin_world_write_order_matches_historical_every_tier_and_axis() {
             let mut generated = Recording::default();
             for face in faces(room.ys_Bounds(2)) {
                 reference(&mut original, face, positions(interior).0);
-                paint(&mut generated, grid.ys_ForFace(face));
+                replay_plan(&mut generated, grid.ys_ForFace(face));
             }
             assert_eq!(generated.0, original.0, "room {x},{z}, size {size}");
             writes += generated.0.len();
@@ -93,12 +126,14 @@ fn partial_face_without_a_grid_coordinate_has_no_lanterns() {
         let mut original = Recording::default();
         let mut generated = Recording::default();
         reference(&mut original, face, positions(interior).0);
-        paint(&mut generated, grid.ys_ForFace(face));
+        replay_plan(&mut generated, grid.ys_ForFace(face));
         assert_eq!(generated.0, original.0);
-        assert!(generated
-            .0
-            .iter()
-            .all(|op| !matches!(op, Operation::Lantern(_))));
+        assert!(
+            generated
+                .0
+                .iter()
+                .all(|op| !matches!(op, Operation::Lantern(_)))
+        );
         writes += generated.0.len();
     }
     assert_eq!(writes, 5);
@@ -152,7 +187,7 @@ fn skin_grid_benchmark() {
                 let grid = YsEditorSkinGrid::new(interior);
                 for face in faces(room.ys_Bounds(2)) {
                     if generated {
-                        paint(&mut target, grid.ys_ForFace(face));
+                        replay_plan(&mut target, grid.ys_ForFace(face));
                     } else {
                         reference(&mut target, face, positions(interior).0);
                     }

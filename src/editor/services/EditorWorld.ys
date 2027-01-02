@@ -1,0 +1,28 @@
+// World operations for the editor shell. Geometry remains independent of the SDK.
+mod EditorWorld {
+    /// Apply the ordered skin plan directly through the shared world SDK.
+    /// A refused write does not skip later grid lines or intersections.
+    public static void PaintSkin(string dimension, EditorGridFace plan) {
+        let world = new World(dimension);
+        world.FillRegion(Start(plan.Face), End(plan.Face), "minecraft:light_gray_wool");
+        for (let mut index = 0; index < plan.First.Count; index += 1) {
+            let line = plan.FirstLine(index);
+            world.FillRegion(Start(line), End(line), "minecraft:cyan_wool");
+        }
+        for (let mut index = 0; index < plan.Second.Count; index += 1) {
+            let line = plan.SecondLine(index);
+            world.FillRegion(Start(line), End(line), "minecraft:cyan_wool");
+        }
+        for (let mut a = 0; a < plan.First.Count; a += 1) {
+            for (let mut b = 0; b < plan.Second.Count; b += 1) {
+                world.SetState(Start(plan.Crossing(a, b)), "minecraft:sea_lantern");
+            }
+        }
+    }
+
+    private static BlockPos Start(EditorRegion region) =>
+        new BlockPos(region.MinX, region.MinY, region.MinZ);
+
+    private static BlockPos End(EditorRegion region) =>
+        new BlockPos(region.MaxX, region.MaxY, region.MaxZ);
+}

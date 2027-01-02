@@ -4,10 +4,11 @@ use std::{ffi::c_void, ptr, sync::Mutex};
 mod display_audience;
 mod display_bus;
 mod display_placement;
+mod editor_skin;
 mod named_port;
 use yog_abi::{
-    status, YogApi, YogBus, YogBytes, YogGfxApi, YogHandlerFn, YogReply, YogStatus, YogStr,
-    ABI_VERSION,
+    ABI_VERSION, YogApi, YogBus, YogBytes, YogGfxApi, YogHandlerFn, YogReply, YogStatus, YogStr,
+    status,
 };
 use yog_api::event::block::{RedstonePower, SetRedstoneOutput, SetState, State};
 use yog_api::event::chat::Actionbar;
@@ -821,6 +822,7 @@ fn main() {
     display_placement::transitions();
     display_audience::cases();
     display_audience::removals();
+    editor_skin::cases();
     editor_data_cases();
     editor_player_cases();
     let mut checks = 0;

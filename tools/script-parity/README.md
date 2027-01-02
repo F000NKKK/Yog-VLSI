@@ -561,8 +561,8 @@ translation catalog. These previews do not launch the client.
 
 ## Editor skin grid
 
-The production skin plan in `src/editor/models/` selects native Rust;
-the world adapter streams the ordered operations to the game. Compare the
+The authored skin plan in `src/editor/models/` selects the native target;
+`EditorWorld.PaintSkin` streams ordered writes through the standard world SDK. Compare the
 same authored models on the JVM before running Minecraft:
 
 ```sh
@@ -577,9 +577,12 @@ cargo run --locked --manifest-path tools/script-parity/Cargo.toml \
 The JVM oracle compares 3,075,845 ordered writes. The native
 `skin_world_write_order_matches_historical_every_tier_and_axis` and
 `partial_face_without_a_grid_coordinate_has_no_lanterns` tests exercise
-the production adapter against the historical geometry, using a recording
-target instead of the game. The ignored `skin_grid_benchmark` uses an
-identical checksum target on both paths to exclude world I/O.
+the geometry plan against the historical scan using a recording target.
+The ignored `skin_grid_benchmark` uses an identical checksum target on both
+paths to exclude world I/O. The `redstone-port` native probe additionally
+executes the actual generated `PaintSkin` method, comparing material, position,
+order and encoded SDK frames with the historical world calls; rejected and
+malformed replies do not interrupt the remaining best-effort writes.
 
 ### Inventory import domains
 
