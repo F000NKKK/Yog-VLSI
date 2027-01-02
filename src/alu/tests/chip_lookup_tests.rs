@@ -164,17 +164,17 @@ fn pin_color_workload_indexes_only_usable_chip_contacts() {
             Camera::ys_Default(),
             &|text| text.len() as f32 * 4.0,
         )
-        .pins
     };
     assert!(
-        ChipLookup::for_pin_colors(&small, &contacts(&small))
+        ChipLookup::for_pin_colors(&small, contacts(&small).ys_Contacts())
             .index
             .is_none()
     );
-    let pins = contacts(&large);
-    assert!(ChipLookup::for_pin_colors(&large, &pins).index.is_some());
+    let layout = contacts(&large);
+    let pins = layout.ys_Contacts();
+    assert!(ChipLookup::for_pin_colors(&large, pins).index.is_some());
     let panel_or_disabled: Vec<YsGraphContact> = pins
-        .into_iter()
+        .iter()
         .map(|pin| {
             YsGraphContact::new(
                 pin.ys_Key(),

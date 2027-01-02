@@ -194,7 +194,7 @@ fn dragging_existing_wire_moves_once_and_wrong_direction_cancels() {
         .ys_Position();
     let chip = graph
         .layout
-        .nodes
+        .ys_Nodes()
         .iter()
         .find(|node| super::super::layout::node_from_key(node.ys_Key()) == Node::Chip(0))
         .unwrap();
@@ -273,7 +273,7 @@ fn a_grabbed_bus_keeps_rows_under_the_pointer_and_resolves_the_release() {
     );
     let bus = graph
         .layout
-        .nodes
+        .ys_Nodes()
         .iter()
         .find(|n| super::super::layout::node_from_key(n.ys_Key()) == Node::Bus(2))
         .unwrap();
@@ -367,7 +367,7 @@ fn resize_uses_the_current_bus_limit_and_does_not_create_phantom_channels() {
     );
     assert!(
         !empty
-            .pins
+            .ys_Contacts()
             .iter()
             .any(|pin| super::super::layout::node_from_key(pin.ys_Key()) == Node::Bus(2))
     );
@@ -476,9 +476,10 @@ fn overlapping_grips_skip_removed_and_empty_buses_using_current_board() {
         10.0,
         1.0,
     );
+    let mut nodes = Vec::new();
     for side in [2, 3, 4] {
         let key = super::super::layout::node_key(Node::Bus(side));
-        graph.layout.nodes.push(YsGraphNode::new(
+        nodes.push(YsGraphNode::new(
             key,
             geometry,
             String::new(),
@@ -486,6 +487,7 @@ fn overlapping_grips_skip_removed_and_empty_buses_using_current_board() {
             Vec::new(),
         ));
     }
+    graph.layout = super::super::Layout::new(0.0, nodes, Vec::new());
     let at = (30.0, 38.0);
     let current = graph.view.as_ref().unwrap();
     assert!(matches!(

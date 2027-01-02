@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use yog_api::graphics::Vec2;
 use yog_script_native::{
     YsGraphBusLayout, YsGraphColumnLayout, YsGraphContact, YsGraphLabel, YsGraphNode,
-    YsGraphNodeGeometry, YsGraphPinRange, YsGraphPinRanges, YsGraphRowLayout, YsGraphView,
+    YsGraphNodeGeometry, YsGraphPinRanges, YsGraphRowLayout,
 };
 
 use super::flow::{flow_depths, flow_layout};
@@ -23,59 +23,41 @@ pub(super) fn contact_pin(contact: &YsGraphContact) -> Pin {
     Pin::new(node_from_key(contact.ys_Key()), contact.ys_Name())
 }
 
-#[derive(Default)]
-pub(super) struct Layout {
-    /// The unzoomed width used for automatic placement. Reuse it for
-    /// subsequent paints of this fitted board, not the visible world span.
-    pub(super) world_width: Option<f32>,
-    pub(super) nodes: Vec<YsGraphNode>,
-    pub(super) pins: Vec<YsGraphContact>,
-    pin_ranges: Option<YsGraphPinRanges>,
+pub(super) use yog_script_native::YsGraphLayout as Layout;
+
+// Only the host protocol conversion and safe Rust slice access live here.
+// The authored layout owns its contacts, nodes, index and hit-test policy.
+pub(super) trait LayoutAccess {
+    fn pin(&self, pin: &Pin, source: bool) -> Option<&YsGraphContact>;
+    fn hit(&self, x: f32, y: f32) -> Option<&YsGraphContact>;
+    fn header(&self, x: f32, y: f32) -> Option<&YsGraphNode>;
 }
 
-impl Layout {
-    pub(super) fn pin(&self, pin: &Pin, source: bool) -> Option<&YsGraphContact> {
+impl LayoutAccess for Layout {
+    fn pin(&self, pin: &Pin, source: bool) -> Option<&YsGraphContact> {
         let key = node_key(pin.node);
-        let Ok(count) = i32::try_from(self.pins.len()) else {
-            return self
-                .pins
+        let contacts = self.ys_Contacts();
+        if i32::try_from(contacts.len()).is_err() {
+            return contacts
                 .iter()
                 .find(|p| p.ys_Matches(key, &pin.name, source));
-        };
-        let range = self.pin_ranges.as_ref().map_or_else(
-            || YsGraphPinRange::new(0, count),
-            |index| index.ys_Range(key),
-        );
-        let at = YsGraphPinRanges::ys_Find(&self.pins, range, key, &pin.name, source);
-        usize::try_from(at).ok().and_then(|i| self.pins.get(i))
-    }
-
-    /// The shared policy selects dense indexing only when it repays its cost.
-    fn prepare_pin_ranges(&mut self, wire_count: usize) {
-        let Ok(pins) = i32::try_from(self.pins.len()) else {
-            return;
-        };
-        if YsGraphPinRanges::ys_ShouldIndex(pins, wire_count as u64) {
-            self.build_pin_ranges();
         }
+        let index = self.ys_FindContact(key, &pin.name, source);
+        usize::try_from(index).ok().and_then(|i| contacts.get(i))
     }
 
-    fn build_pin_ranges(&mut self) {
-        let mut index = YsGraphPinRanges::new();
-        index.ys_Build(&self.pins);
-        self.pin_ranges = Some(index);
+    fn hit(&self, x: f32, y: f32) -> Option<&YsGraphContact> {
+        let index = self.ys_NearestContact(Vec2::new(x, y), REACH * 2.0);
+        usize::try_from(index)
+            .ok()
+            .and_then(|i| self.ys_Contacts().get(i))
     }
 
-    /// The pin nearest `(x, y)` within reach.
-    pub(super) fn hit(&self, x: f32, y: f32) -> Option<&YsGraphContact> {
-        let index = YsGraphView::ys_NearestContact(&self.pins, Vec2::new(x, y), REACH * 2.0);
-        usize::try_from(index).ok().and_then(|i| self.pins.get(i))
-    }
-
-    /// The node whose title bar is at `(x, y)` (the topmost).
-    pub(super) fn header(&self, x: f32, y: f32) -> Option<&YsGraphNode> {
-        let index = YsGraphView::ys_TopmostHeader(&self.nodes, Vec2::new(x, y));
-        usize::try_from(index).ok().and_then(|i| self.nodes.get(i))
+    fn header(&self, x: f32, y: f32) -> Option<&YsGraphNode> {
+        let index = self.ys_TopmostHeader(Vec2::new(x, y));
+        usize::try_from(index)
+            .ok()
+            .and_then(|i| self.ys_Nodes().get(i))
     }
 }
 
@@ -121,10 +103,8 @@ pub(super) fn layout(
         placements: PlacementLookup::new(view, edits),
         cam,
         width_of,
-        out: Layout {
-            world_width: Some(w),
-            ..Layout::default()
-        },
+        nodes: Vec::new(),
+        contacts: Vec::new(),
     };
     let (in_w, out_w) = (l.panel_w(Node::In), l.panel_w(Node::Out));
     let depth = flow_depths(view);
@@ -140,8 +120,11 @@ pub(super) fn layout(
         let at = auto.position(chip.slot).unwrap_or((chips_x, EDGE));
         l.chip(chip, at);
     }
-    l.out.prepare_pin_ranges(view.wires.len());
-    l.out
+    let mut result = Layout::new(w, l.nodes, l.contacts);
+    if i32::try_from(result.ys_Contacts().len()).is_ok() {
+        result.ys_Prepare(view.wires.len() as u64);
+    }
+    result
 }
 
 /// The chips' columns' pitch — spread across the width `w`, closer when
@@ -190,7 +173,8 @@ struct Layouter<'a> {
     placements: PlacementLookup<'a>,
     cam: Camera,
     width_of: &'a dyn Fn(&str) -> f32,
-    out: Layout,
+    nodes: Vec<YsGraphNode>,
+    contacts: Vec<YsGraphContact>,
 }
 
 impl Layouter<'_> {
@@ -218,7 +202,7 @@ impl Layouter<'_> {
 
     /// A pin at world `at`.
     fn pin(&mut self, pin: Pin, at: (f32, f32), source: bool, usable: bool) {
-        self.out.pins.push(YsGraphContact::new(
+        self.contacts.push(YsGraphContact::new(
             node_key(pin.node),
             pin.name,
             self.cam.ys_ToLocal(graph_point(at)),
@@ -266,7 +250,7 @@ impl Layouter<'_> {
                 usable,
             );
         }
-        self.out.nodes.push(YsGraphNode::new(
+        self.nodes.push(YsGraphNode::new(
             node_key(node),
             YsGraphNodeGeometry::new(
                 Vec2::new(x, y),
@@ -312,7 +296,7 @@ impl Layouter<'_> {
                 }
             }
             let title = self.fit(&Strings::screen_alu_bus(&bus.side), BUS_W - TITLE_CUT);
-            self.out.nodes.push(YsGraphNode::new(
+            self.nodes.push(YsGraphNode::new(
                 node_key(node),
                 YsGraphNodeGeometry::new(Vec2::new(x, y), Vec2::new(BUS_W, nh), HEAD, 1.0)
                     .ys_Project(self.cam),
@@ -378,7 +362,7 @@ impl Layouter<'_> {
             format!("{} {} ({sleeping})", u16::from(chip.slot) + 1, chip.name)
         };
         let title = self.fit(&title, CHIP_W - TITLE_CUT);
-        self.out.nodes.push(YsGraphNode::new(
+        self.nodes.push(YsGraphNode::new(
             node_key(node),
             YsGraphNodeGeometry::new(
                 Vec2::new(x, y),

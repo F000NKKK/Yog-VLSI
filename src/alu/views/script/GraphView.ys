@@ -131,53 +131,6 @@ public sealed class GraphView {
         }
     }
 
-    // Node order is painter order; the last overlapping title wins.
-    public static i32 TopmostHeader(in List<GraphNode> nodes, Vector2 at) {
-        for (let mut i = nodes.Count - 1; i >= 0; i -= 1) {
-            if (nodes[i].Geometry.ContainsHeader(at)) { return i; }
-        }
-        return -1;
-    }
-
-    // A grip belongs to the topmost matching bus that still exists in the board.
-    public static i32 TopmostBusGrip(in List<GraphNode> nodes, Vector2 at, Func<i32, bool> isLive) {
-        for (let mut i = nodes.Count - 1; i >= 0; i -= 1) {
-            let node = nodes[i];
-            if (node.IsBus && node.Geometry.ContainsGrip(at, GraphBusLayout.GripHeight)
-                    && isLive(node.Key)) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
-    // Equal distances keep the earliest contact, and an exact horizontal
-    // hit cannot be improved. The original contact list is borrowed.
-    public static i32 NearestContact(in List<GraphContact> contacts, Vector2 at, f32 reachX) {
-        let mut hit = new GraphPinHit(at, reachX);
-        let mut nearest = -1;
-        for (let mut i = 0; i < contacts.Count; i += 1) {
-            let contact = contacts[i];
-            if (hit.Consider(contact.Position, contact.Reach)) {
-                nearest = i;
-                if (hit.Exact) { break; }
-            }
-        }
-        return nearest;
-    }
-
-    // Only deliberate empty canvas space removes a lifted wire.
-    public static bool RejectWireDrop(in List<GraphNode> nodes, Vector2 viewport, Vector2 at, bool hasPin) {
-        if (at.X < 0.0f32 || at.Y < 0.0f32 || at.X >= viewport.X || at.Y >= viewport.Y) {
-            return true;
-        }
-        if (hasPin) { return false; }
-        foreach (let node in nodes) {
-            if (node.Geometry.Contains(at)) { return true; }
-        }
-        return false;
-    }
-
     public readonly void BusGrip(in ICanvas2D canvas, in GraphNodeGeometry geometry, u32 color) {
         let at = geometry.Origin;
         let size = geometry.Size;

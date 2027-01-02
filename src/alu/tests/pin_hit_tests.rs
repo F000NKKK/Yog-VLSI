@@ -2,7 +2,7 @@ use super::*;
 
 fn previous_hit(layout: &Layout, x: f32, y: f32) -> Option<&YsGraphContact> {
     layout
-        .pins
+        .ys_Contacts()
         .iter()
         .filter(|p| {
             (p.ys_Position().y - y).abs() <= p.ys_Reach()
@@ -37,8 +37,10 @@ fn assert_hit(layout: &Layout, x: f32, y: f32) {
 #[test]
 fn hit_matches_existing_order_and_edge_semantics() {
     let edge = |index, x, y| contact(index, x, y, 5.0);
-    let mut layout = Layout {
-        pins: vec![
+    let layout = Layout::new(
+        0.0,
+        Vec::new(),
+        vec![
             edge(0, -0.0, 0.0),
             edge(1, 0.0, 0.0),
             edge(2, 12.0, 0.0),
@@ -49,8 +51,7 @@ fn hit_matches_existing_order_and_edge_semantics() {
             contact(7, 0.0, 0.0, f32::NAN),
             contact(8, 1.0, 0.0, -1.0),
         ],
-        ..Default::default()
-    };
+    );
     for x in [
         -12.01,
         -12.0,
@@ -67,8 +68,11 @@ fn hit_matches_existing_order_and_edge_semantics() {
             assert_hit(&layout, x, y);
         }
     }
-    assert!(std::ptr::eq(layout.hit(0.0, 0.0).unwrap(), &layout.pins[0]));
-    layout.pins.clear();
+    assert!(std::ptr::eq(
+        layout.hit(0.0, 0.0).unwrap(),
+        &layout.ys_Contacts()[0]
+    ));
+    let layout = Layout::new(0.0, Vec::new(), Vec::new());
     assert_hit(&layout, 0.0, 0.0);
 }
 
@@ -79,7 +83,7 @@ fn hit_matches_real_graph_before_and_after_zoom() {
     for zoom in [0.4, 1.0, 1.75, 3.0] {
         let camera = Camera::new(zoom, graph_point((17.0, -9.0)));
         let layout = layout(&view, &edits, 460.0, camera, &|s| s.len() as f32 * 6.0);
-        for pin in &layout.pins {
+        for pin in layout.ys_Contacts() {
             for dx in [-12.1, -12.0, -6.0, 0.0, 6.0, 12.0, 12.1] {
                 for dy in [-pin.ys_Reach(), 0.0, pin.ys_Reach(), pin.ys_Reach() + 0.1] {
                     assert_hit(&layout, pin.ys_Position().x + dx, pin.ys_Position().y + dy);
@@ -100,18 +104,19 @@ fn pin_hit_cost() {
     use std::{hint::black_box, time::Instant};
 
     for count in [16, 256, 1024] {
-        let layout = Layout {
-            pins: (0..count)
+        let layout = Layout::new(
+            0.0,
+            Vec::new(),
+            (0..count)
                 .map(|i| contact(i, (i % 16) as f32 * 32.0, (i / 16) as f32 * 10.0, 5.0))
                 .collect(),
-            ..Default::default()
-        };
+        );
         for (name, x, y) in [
             ("early", 0.0, 0.0),
             (
                 "late",
-                layout.pins[count - 1].ys_Position().x,
-                layout.pins[count - 1].ys_Position().y,
+                layout.ys_Contacts()[count - 1].ys_Position().x,
+                layout.ys_Contacts()[count - 1].ys_Position().y,
             ),
             ("miss", -32.0, -32.0),
             ("near", 1.0, 0.0),

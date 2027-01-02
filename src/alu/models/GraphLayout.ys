@@ -1,0 +1,82 @@
+using System.Numerics;
+
+// One placed graph owns its nodes, contacts and optional dense lookup.
+// Readers borrow the original layout rather than constructing snapshots.
+public sealed class GraphLayout {
+    private readonly f32 _worldWidth;
+    private readonly List<GraphNode> _nodes;
+    private readonly List<GraphContact> _contacts;
+    private GraphPinRanges _ranges = new GraphPinRanges();
+
+    public GraphLayout(f32 worldWidth, move List<GraphNode> nodes, move List<GraphContact> contacts) {
+        _worldWidth = worldWidth;
+        _nodes = move nodes;
+        _contacts = move contacts;
+    }
+
+    public f32 WorldWidth => _worldWidth;
+    public IReadOnlyList<GraphNode> Nodes => _nodes;
+    public IReadOnlyList<GraphContact> Contacts => _contacts;
+    public bool Indexed => _ranges.Indexed;
+
+    public void Prepare(u64 wireCount) {
+        if (!_ranges.Indexed && GraphPinRanges.ShouldIndex(_contacts.Count, wireCount)) {
+            _ranges.Build(in _contacts);
+        }
+    }
+
+    public readonly i32 FindContact(i32 key, string name, bool source) {
+        if (_ranges.Indexed) {
+            return GraphPinRanges.Find(in _contacts, _ranges.Range(key), key, name, source);
+        }
+        return GraphPinRanges.Find(in _contacts, new GraphPinRange(0, _contacts.Count), key, name, source);
+    }
+
+    // Node order is painter order; the last overlapping title wins.
+    public readonly i32 TopmostHeader(Vector2 at) {
+        for (let mut i = Nodes.Count - 1; i >= 0; i -= 1) {
+            if (Nodes[i].Geometry.ContainsHeader(at)) { return i; }
+        }
+        return -1;
+    }
+
+    // A grip belongs to the topmost matching bus that still exists in the board.
+    public readonly i32 TopmostBusGrip(Vector2 at, Func<i32, bool> isLive) {
+        for (let mut i = Nodes.Count - 1; i >= 0; i -= 1) {
+            let node = Nodes[i];
+            if (node.IsBus && node.Geometry.ContainsGrip(at, GraphBusLayout.GripHeight)
+                    && isLive(node.Key)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    // Equal distances keep the earliest contact, and an exact horizontal
+    // hit cannot be improved. The original contact list is borrowed.
+    public readonly i32 NearestContact(Vector2 at, f32 reachX) {
+        let mut hit = new GraphPinHit(at, reachX);
+        let mut nearest = -1;
+        for (let mut i = 0; i < Contacts.Count; i += 1) {
+            let contact = Contacts[i];
+            if (hit.Consider(contact.Position, contact.Reach)) {
+                nearest = i;
+                if (hit.Exact) { break; }
+            }
+        }
+        return nearest;
+    }
+
+    // Only deliberate empty canvas space removes a lifted wire.
+    public readonly bool RejectWireDrop(Vector2 viewport, Vector2 at, bool hasPin) {
+        if (at.X < 0.0f32 || at.Y < 0.0f32 || at.X >= viewport.X || at.Y >= viewport.Y) {
+            return true;
+        }
+        if (hasPin) { return false; }
+        foreach (let node in Nodes) {
+            if (node.Geometry.Contains(at)) { return true; }
+        }
+        return false;
+    }
+
+}

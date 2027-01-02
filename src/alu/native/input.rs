@@ -3,10 +3,10 @@
 
 use yog_api::ui::Pointer;
 
-use super::layout::contact_pin;
+use super::layout::{LayoutAccess, contact_pin};
 use super::{Camera, Drag, Graph, OFF_GRAPH, graph_coordinates, graph_point};
 use crate::board::{self, AluId, BoardView, Node, Request, Wire};
-use yog_script_native::{YsGraphBusLayout, YsGraphContact, YsGraphView};
+use yog_script_native::{YsGraphBusLayout, YsGraphContact};
 
 /// What the pointer did on the graph `g`; whether the graph took it.
 pub(super) fn pointer(g: &mut Graph, ev: Pointer, size: (f32, f32)) -> bool {
@@ -70,19 +70,15 @@ fn invalid_wire_drop(
     (w, h): (f32, f32),
     target: Option<&YsGraphContact>,
 ) -> bool {
-    YsGraphView::ys_RejectWireDrop(
-        &g.layout.nodes,
-        graph_point((w, h)),
-        graph_point((x, y)),
-        target.is_some(),
-    )
+    g.layout
+        .ys_RejectWireDrop(graph_point((w, h)), graph_point((x, y)), target.is_some())
 }
 
 /// What pressing at `(x, y)` starts: pulling a bus's bar, a wire from a
 /// pin (or one lifted off it), moving a node by its title, else the view.
 fn pressed(g: &Graph, view: &BoardView, x: f32, y: f32) -> Drag {
     let mut live = None;
-    let hit = YsGraphView::ys_TopmostBusGrip(&g.layout.nodes, graph_point((x, y)), |key| {
+    let hit = g.layout.ys_TopmostBusGrip(graph_point((x, y)), |key| {
         let Node::Bus(side) = super::layout::node_from_key(key) else {
             return false;
         };
@@ -93,7 +89,7 @@ fn pressed(g: &Graph, view: &BoardView, x: f32, y: f32) -> Drag {
         live.is_some()
     });
     if let Some(bus) = live {
-        let node = &g.layout.nodes[hit as usize];
+        let node = &g.layout.ys_Nodes()[hit as usize];
         let geometry = YsGraphBusLayout::new(node.ys_LabelCount(), i32::from(bus.channels));
         return Drag::Rows {
             side: bus.index,

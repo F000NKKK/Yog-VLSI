@@ -1,5 +1,5 @@
 use super::draw::draw;
-use super::layout::{layout, node_from_key};
+use super::layout::{LayoutAccess, layout, node_from_key};
 use super::*;
 use crate::board::Wire;
 use crate::board::{ChipView, SideView};
@@ -57,7 +57,7 @@ fn pins_sit_on_their_edges() {
         &|t| t.len() as f32 * 6.0,
     );
     let chip = l
-        .nodes
+        .ys_Nodes()
         .iter()
         .find(|n| node_from_key(n.ys_Key()) == Node::Chip(0))
         .unwrap();
@@ -74,11 +74,11 @@ fn pins_sit_on_their_edges() {
     assert!(l.pin(&Pin::new(Node::Out, "E"), false).unwrap().ys_Usable());
     // Nothing overlaps the panels.
     let (inp, outp) = (
-        l.nodes
+        l.ys_Nodes()
             .iter()
             .find(|n| node_from_key(n.ys_Key()) == Node::In)
             .unwrap(),
-        l.nodes
+        l.ys_Nodes()
             .iter()
             .find(|n| node_from_key(n.ys_Key()) == Node::Out)
             .unwrap(),
@@ -127,7 +127,7 @@ fn the_wheel_zooms_about_the_pointer_and_chips_follow_the_view() {
         t.len() as f32 * 6.0
     });
     let chip = l
-        .nodes
+        .ys_Nodes()
         .iter()
         .find(|n| node_from_key(n.ys_Key()) == Node::Chip(0))
         .unwrap();
@@ -136,7 +136,7 @@ fn the_wheel_zooms_about_the_pointer_and_chips_follow_the_view() {
         "panned out of the box, not held in it"
     );
     let side = l
-        .nodes
+        .ys_Nodes()
         .iter()
         .find(|n| node_from_key(n.ys_Key()) == Node::In)
         .unwrap();
@@ -156,7 +156,7 @@ fn the_wheel_zooms_about_the_pointer_and_chips_follow_the_view() {
         &|t| t.len() as f32 * 6.0,
     );
     let inp = l
-        .nodes
+        .ys_Nodes()
         .iter()
         .find(|n| node_from_key(n.ys_Key()) == Node::In)
         .unwrap();
@@ -176,7 +176,7 @@ fn a_bus_shows_its_rows_each_a_pin_to_drive_and_one_to_read() {
         &|t| t.len() as f32 * 6.0,
     );
     let bus = l
-        .nodes
+        .ys_Nodes()
         .iter()
         .find(|n| node_from_key(n.ys_Key()) == Node::Bus(2))
         .unwrap();
@@ -214,7 +214,7 @@ fn zooming_leaves_every_node_where_it_is_in_the_world() {
             Camera::new(zoom, graph_point((0.0, 0.0))),
             &|t| t.len() as f32 * 6.0,
         );
-        l.nodes
+        l.ys_Nodes()
             .iter()
             .map(|n| {
                 (

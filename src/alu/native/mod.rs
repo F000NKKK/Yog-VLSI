@@ -204,7 +204,7 @@ impl Graph {
     fn new(view: Option<BoardView>) -> Self {
         Graph {
             view,
-            layout: Layout::default(),
+            layout: Layout::new(0.0, Vec::new(), Vec::new()),
             drag: Drag::None,
             pointer: (0.0, 0.0),
             edits: Edits::default(),

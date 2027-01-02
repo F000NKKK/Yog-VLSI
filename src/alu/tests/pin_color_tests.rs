@@ -43,7 +43,7 @@ fn board(count: usize) -> BoardView {
     result
 }
 
-fn contacts(board: &BoardView) -> Vec<YsGraphContact> {
+fn contacts(board: &BoardView) -> yog_script_native::YsGraphLayout {
     layout(
         board,
         &Default::default(),
@@ -51,7 +51,6 @@ fn contacts(board: &BoardView) -> Vec<YsGraphContact> {
         Camera::ys_Default(),
         &|text| text.len() as f32 * 6.0,
     )
-    .pins
 }
 
 #[test]
@@ -68,9 +67,10 @@ fn pin_color_preserves_first_slot_and_name_including_unwired_duplicate_and_missi
             ];
             board.chips.push(duplicate);
         }
-        let pins = contacts(&board);
-        let chips = ChipLookup::for_pin_colors(&board, &pins);
-        for p in &pins {
+        let layout = contacts(&board);
+        let pins = layout.ys_Contacts();
+        let chips = ChipLookup::for_pin_colors(&board, pins);
+        for p in pins {
             assert_eq!(
                 pin_color(p, &|slot| chips.get(slot)),
                 legacy_color(&board, p),
@@ -109,7 +109,7 @@ fn full_slot_range_displays_256_instead_of_overflowing() {
             &|text| text.len() as f32 * 2.0,
         );
         let node = layout
-            .nodes
+            .ys_Nodes()
             .iter()
             .find(|node| super::super::layout::node_from_key(node.ys_Key()) == Node::Chip(255))
             .unwrap();
@@ -124,14 +124,15 @@ fn pin_color_amortized_cost() {
 
     for count in [1, 4, 16, 64, 256] {
         let board = board(count);
-        let pins = contacts(&board);
+        let layout = contacts(&board);
+        let pins = layout.ys_Contacts();
         let mut old = Vec::new();
         let mut new = Vec::new();
         for round in 0..9 {
             let legacy = || {
                 let start = Instant::now();
                 for _ in 0..4096 {
-                    for p in black_box(&pins) {
+                    for p in black_box(pins) {
                         black_box(legacy_color(black_box(&board), p));
                     }
                 }
@@ -140,13 +141,13 @@ fn pin_color_amortized_cost() {
             let current = || {
                 let start = Instant::now();
                 for _ in 0..4096 {
-                    let chips = ChipLookup::for_pin_colors(black_box(&board), black_box(&pins));
+                    let chips = ChipLookup::for_pin_colors(black_box(&board), black_box(pins));
                     if chips.indexed() {
-                        for p in &pins {
+                        for p in pins {
                             black_box(pin_color(p, &|slot| chips.get(slot)));
                         }
                     } else {
-                        for p in &pins {
+                        for p in pins {
                             black_box(pin_color(p, &|slot| ChipLookup::scan(&board.chips, slot)));
                         }
                     }

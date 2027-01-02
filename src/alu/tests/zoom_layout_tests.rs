@@ -45,7 +45,7 @@ impl WorldLayout {
         Self {
             nodes: graph
                 .layout
-                .nodes
+                .ys_Nodes()
                 .iter()
                 .map(|n| {
                     (
@@ -59,7 +59,7 @@ impl WorldLayout {
                 .collect(),
             pins: graph
                 .layout
-                .pins
+                .ys_Contacts()
                 .iter()
                 .map(|p| {
                     (
@@ -77,12 +77,12 @@ impl WorldLayout {
     }
 
     fn assert_unchanged(&self, graph: &Graph) {
-        assert_eq!(self.nodes.len(), graph.layout.nodes.len());
-        assert_eq!(self.pins.len(), graph.layout.pins.len());
+        assert_eq!(self.nodes.len(), graph.layout.ys_Nodes().len());
+        assert_eq!(self.pins.len(), graph.layout.ys_Contacts().len());
         for (node, world) in &self.nodes {
             let at = graph
                 .layout
-                .nodes
+                .ys_Nodes()
                 .iter()
                 .find(|n| &super::super::layout::node_from_key(n.ys_Key()) == node)
                 .unwrap();
@@ -156,7 +156,7 @@ fn edge_nodes_stay_put_through_repeated_pointer_zoom_and_pan() {
     for node in [Node::In, Node::Out, Node::Chip(0), Node::Bus(2)] {
         let start = graph
             .layout
-            .nodes
+            .ys_Nodes()
             .iter()
             .find(|n| super::super::layout::node_from_key(n.ys_Key()) == node)
             .unwrap();
@@ -179,7 +179,7 @@ fn edge_nodes_stay_put_through_repeated_pointer_zoom_and_pan() {
         }
         let start = graph
             .layout
-            .nodes
+            .ys_Nodes()
             .iter()
             .find(|n| super::super::layout::node_from_key(n.ys_Key()) == node)
             .unwrap();
@@ -243,10 +243,10 @@ fn initial_fit_and_world_layout_share_one_width() {
         Camera::ys_Default(),
         &|t| TestCanvas.measure(t),
     );
-    for n in &expected.nodes {
+    for n in expected.ys_Nodes() {
         let actual = graph
             .layout
-            .nodes
+            .ys_Nodes()
             .iter()
             .find(|a| {
                 super::super::layout::node_from_key(a.ys_Key())

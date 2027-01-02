@@ -8,7 +8,7 @@ use yog_api::ui::{Rect, Vec2};
 use yog_script_native::{YsGraphContact, YsGraphView, YsGraphWireCurve};
 
 use super::chip_lookup::ChipLookup;
-use super::layout::{layout, node_from_key};
+use super::layout::{LayoutAccess, layout, node_from_key};
 use super::{BG, BORDER, Camera, Drag, GRID, Graph, NODE, PIN_RIM, SHADOW, TEXT_DIM, TEXT_H};
 use crate::board::{BoardView, ChipView, Node, Pin, Wire};
 use crate::res::Strings;
@@ -26,7 +26,7 @@ pub(super) fn draw(d2: &dyn Canvas2D, g: &mut Graph, rect: Rect) {
     // The automatic layout uses the width at the initial fit. A zoom
     // or viewport resize changes the camera, not node positions.
     let world_width = if g.fitted {
-        g.layout.world_width.unwrap_or(rect.w)
+        g.layout.ys_WorldWidth()
     } else {
         g.camera = fit(view, &g.edits, rect, &width_of);
         g.fitted = true;
@@ -45,7 +45,7 @@ pub(super) fn draw(d2: &dyn Canvas2D, g: &mut Graph, rect: Rect) {
     );
     // Wires under the nodes (a wire behind a node doesn't cross its names).
     wires(&c, &graph_view, g, view);
-    graph_view.ys_Nodes(&c, &g.layout.nodes, c.at(Vec2::new(0.0, 0.0)));
+    graph_view.ys_Nodes(&c, g.layout.ys_Nodes(), c.at(Vec2::new(0.0, 0.0)));
     pins(&c, &graph_view, g, view);
     new_wire(&c, &graph_view, g);
     if view.chips.is_empty() {
@@ -66,7 +66,7 @@ fn fit(
     width_of: &dyn Fn(&str) -> f32,
 ) -> Camera {
     let whole = layout(view, edits, rect.w, Camera::ys_Default(), width_of);
-    Camera::ys_FitNodes(Vec2::new(rect.w, rect.h), &whole.nodes)
+    Camera::ys_FitNodes(Vec2::new(rect.w, rect.h), whole.ys_Nodes())
 }
 
 /// Every wire but the one lifted off its pin: a glow under those carrying
@@ -103,14 +103,14 @@ fn pins(c: &ClippedCanvas<'_>, graph_view: &YsGraphView, g: &Graph, view: &Board
             ]
         })
         .collect();
-    let chips = ChipLookup::for_pin_colors(view, &g.layout.pins);
+    let chips = ChipLookup::for_pin_colors(view, g.layout.ys_Contacts());
     // Select the lookup once per paint rather than branching at every dot.
     if chips.indexed() {
-        paint_pins(c, graph_view, &g.layout.pins, &wired, |slot| {
+        paint_pins(c, graph_view, g.layout.ys_Contacts(), &wired, |slot| {
             chips.get(slot)
         });
     } else {
-        paint_pins(c, graph_view, &g.layout.pins, &wired, |slot| {
+        paint_pins(c, graph_view, g.layout.ys_Contacts(), &wired, |slot| {
             ChipLookup::scan(&view.chips, slot)
         });
     }

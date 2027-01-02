@@ -473,6 +473,8 @@ fn graph_pointer_selection_matches_original_reverse_order_and_drop_policy() {
                     YsGraphNode::new(index as i32, geometry, String::new(), true, Vec::new())
                 })
                 .collect();
+            let layout = yog_script_native::YsGraphLayout::new(40.0, nodes, Vec::new());
+            let nodes = layout.ys_Nodes();
             let viewport = Vec2::new(40.0, 30.0);
             for x in [
                 -1.0f32,
@@ -503,10 +505,7 @@ fn graph_pointer_selection_matches_original_reverse_order_and_drop_policy() {
                         .iter()
                         .rposition(|node| node.ys_Geometry().ys_ContainsHeader(point))
                         .map_or(-1, |i| i as i32);
-                    assert_eq!(
-                        YsGraphView::ys_TopmostHeader(&nodes, point),
-                        expected_header
-                    );
+                    assert_eq!(layout.ys_TopmostHeader(point), expected_header);
                     for has_pin in [true, false] {
                         let expected = x < 0.0
                             || y < 0.0
@@ -517,7 +516,7 @@ fn graph_pointer_selection_matches_original_reverse_order_and_drop_policy() {
                                     .iter()
                                     .any(|node| node.ys_Geometry().ys_Contains(point)));
                         assert_eq!(
-                            YsGraphView::ys_RejectWireDrop(&nodes, viewport, point, has_pin),
+                            layout.ys_RejectWireDrop(viewport, point, has_pin),
                             expected,
                             "count={count}, zoom={zoom}, point={point:?}, pin={has_pin}"
                         );
@@ -595,6 +594,8 @@ fn graph_bus_grip_selects_only_live_buses_in_reverse_painter_order() {
                 YsGraphNode::new(key, geometry, String::new(), true, Vec::new())
             })
             .collect();
+        let layout = yog_script_native::YsGraphLayout::new(0.0, nodes, Vec::new());
+        let nodes = layout.ys_Nodes();
         for mask in 0u32..16 {
             for x in [-1.0f32, 0.0, 2.0, 12.0, 13.0, 14.0, f32::NAN] {
                 for y in [0.0f32, 13.0, 14.0, 17.0, 18.0, 19.0, 20.0, f32::NAN] {
@@ -618,7 +619,7 @@ fn graph_bus_grip_selects_only_live_buses_in_reverse_painter_order() {
                         })
                         .unwrap_or(-1);
                     let mut actual_calls = Vec::new();
-                    let actual = YsGraphView::ys_TopmostBusGrip(&nodes, at, |key| {
+                    let actual = layout.ys_TopmostBusGrip(at, |key| {
                         actual_calls.push(key);
                         mask & (1 << (key - first)) != 0
                     });

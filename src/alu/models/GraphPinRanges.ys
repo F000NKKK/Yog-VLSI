@@ -5,7 +5,8 @@ public sealed class GraphPinRanges {
     public const i32 PanelCount = 2;
     public const i32 SlotCount = 256;
     // Two bounds per node: 2 * (2 panels + 256 chips + 256 buses).
-    private i32[] _ranges = new i32[1028];
+    private i32[] _ranges = new i32[0];
+    public bool Indexed => _ranges.Length != 0;
 
     // Decide with division instead of overflowing the estimated lookup work.
     public static bool ShouldIndex(i32 contacts, u64 wires) {
@@ -16,6 +17,8 @@ public sealed class GraphPinRanges {
     }
 
     public void Build(in List<GraphContact> contacts) {
+        let ranges = new i32[1028];
+        _ranges = move ranges;
         for (let mut i = 0; i < contacts.Count; i += 1) {
             Include(contacts[i].Key, i);
         }
@@ -37,7 +40,7 @@ public sealed class GraphPinRanges {
         return -1;
     }
 
-    public void Include(i32 node, i32 position) {
+    private void Include(i32 node, i32 position) {
         let slot = node * 2;
         if (_ranges[slot + 1] == 0) {
             _ranges[slot] = position;
