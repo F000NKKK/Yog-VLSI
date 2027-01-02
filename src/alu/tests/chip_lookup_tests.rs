@@ -196,3 +196,63 @@ fn pin_color_workload_indexes_only_usable_chip_contacts() {
             .is_none()
     );
 }
+
+#[test]
+fn shared_lookup_policy_matches_both_previous_cost_estimates() {
+    for count in [0, 1, 2, 4, 16, 64, 256, 514, 1024, i32::MAX] {
+        for slots in [256, 514] {
+            for divisor in [1, 2] {
+                let threshold = if count == 0 {
+                    0
+                } else {
+                    ((slots as u64 + count as u64) * divisor as u64 + divisor as u64 - 1)
+                        / count as u64
+                };
+                for requests in (0..4096).chain([
+                    threshold.saturating_sub(1),
+                    threshold,
+                    threshold.saturating_add(1),
+                    u32::MAX as u64,
+                    u64::MAX,
+                ]) {
+                    let expected = requests.saturating_mul(count as u64) / divisor as u64
+                        > slots as u64 + count as u64;
+                    assert_eq!(
+                        YsGraphChipIndex::ys_WorthIndexing(count, requests, slots, divisor),
+                        expected,
+                        "count={count} requests={requests} slots={slots} divisor={divisor}",
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn shared_index_and_scan_preserve_first_match_and_borrowed_callback_order() {
+    use std::cell::RefCell;
+    let keys = [0, 256, 1, 513, 256, 0, 42];
+    let reads = RefCell::new(Vec::new());
+    let mut index = YsGraphChipIndex::new_overload_1(514);
+    index.ys_Build(keys.len() as i32, |i| {
+        reads.borrow_mut().push(i);
+        keys[i as usize]
+    });
+    assert_eq!(*reads.borrow(), (0..keys.len() as i32).collect::<Vec<_>>());
+    for key in 0..514 {
+        reads.borrow_mut().clear();
+        let wanted = keys.iter().position(|&x| x == key).map_or(-1, |i| i as i32);
+        let found = YsGraphChipIndex::ys_Find(keys.len() as i32, key, |i| {
+            reads.borrow_mut().push(i);
+            keys[i as usize]
+        });
+        assert_eq!(found, wanted);
+        assert_eq!(index.ys_get_Item(key), wanted);
+        let end = if wanted >= 0 {
+            wanted + 1
+        } else {
+            keys.len() as i32
+        };
+        assert_eq!(*reads.borrow(), (0..end).collect::<Vec<_>>());
+    }
+}

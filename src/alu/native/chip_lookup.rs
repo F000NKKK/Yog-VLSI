@@ -35,20 +35,25 @@ impl<'a> ChipLookup<'a> {
         upper_bound: usize,
         requests: impl FnOnce() -> usize,
     ) -> Self {
-        let build = YsGraphChipIndex::k_SlotCount as usize + chips.len();
-        let worth_indexing = |count: usize| count.saturating_mul(chips.len()) > build;
-        let index = (i32::try_from(chips.len()).is_ok()
-            && worth_indexing(upper_bound)
-            && worth_indexing(requests()))
-        .then(|| Self::index(chips));
+        let count = i32::try_from(chips.len()).ok();
+        let worth_indexing = |requests: usize| {
+            count.is_some_and(|count| {
+                YsGraphChipIndex::ys_WorthIndexing(
+                    count,
+                    requests as u64,
+                    YsGraphChipIndex::k_SlotCount,
+                    1,
+                )
+            })
+        };
+        let index =
+            (worth_indexing(upper_bound) && worth_indexing(requests())).then(|| Self::index(chips));
         Self { chips, index }
     }
 
     fn index(chips: &[ChipView]) -> YsGraphChipIndex {
         let mut index = YsGraphChipIndex::new();
-        for (position, chip) in chips.iter().enumerate() {
-            index.ys_Include(i32::from(chip.slot), position as i32);
-        }
+        index.ys_Build(chips.len() as i32, |i| i32::from(chips[i as usize].slot));
         index
     }
 
@@ -57,7 +62,13 @@ impl<'a> ChipLookup<'a> {
     }
 
     pub(super) fn scan(chips: &'a [ChipView], slot: u8) -> Option<&'a ChipView> {
-        chips.iter().find(|chip| chip.slot == slot)
+        let Ok(count) = i32::try_from(chips.len()) else {
+            return chips.iter().find(|chip| chip.slot == slot);
+        };
+        let index = YsGraphChipIndex::ys_Find(count, i32::from(slot), |i| {
+            i32::from(chips[i as usize].slot)
+        });
+        usize::try_from(index).ok().and_then(|i| chips.get(i))
     }
 
     pub(super) fn get(&self, slot: u8) -> Option<&'a ChipView> {

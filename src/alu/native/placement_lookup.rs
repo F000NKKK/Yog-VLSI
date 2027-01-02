@@ -23,16 +23,16 @@ impl<'a> PlacementLookup<'a> {
             .saturating_add(view.buses.len())
             .saturating_add(view.chips.len().saturating_mul(2))
             .saturating_add(view.wires.len().saturating_mul(2));
-        let index = (count > 1
-            && i32::try_from(count).is_ok()
-            && requests.saturating_mul(count) / 2 > (domain as usize).saturating_add(count))
-        .then(|| {
-            let mut index = YsGraphChipIndex::new_overload_1(domain);
-            for (position, &(node, _)) in view.layout.iter().enumerate() {
-                index.ys_Include(node_key(node), position as i32);
-            }
-            index
-        });
+        let index = i32::try_from(count)
+            .ok()
+            .filter(|&count| {
+                count > 1 && YsGraphChipIndex::ys_WorthIndexing(count, requests as u64, domain, 2)
+            })
+            .map(|count| {
+                let mut index = YsGraphChipIndex::new_overload_1(domain);
+                index.ys_Build(count, |i| node_key(view.layout[i as usize].0));
+                index
+            });
         Self { view, edits, index }
     }
 
@@ -47,12 +47,23 @@ impl<'a> PlacementLookup<'a> {
                     .layout
                     .get(index.ys_get_Item(node_key(node)) as usize)
                     .map(|(_, point)| *point),
-                None => self
-                    .view
-                    .layout
-                    .iter()
-                    .find(|(key, _)| *key == node)
-                    .map(|(_, point)| *point),
+                None => {
+                    let Ok(count) = i32::try_from(self.view.layout.len()) else {
+                        return self
+                            .view
+                            .layout
+                            .iter()
+                            .find(|(key, _)| *key == node)
+                            .map(|(_, p)| *p);
+                    };
+                    let index = YsGraphChipIndex::ys_Find(count, node_key(node), |i| {
+                        node_key(self.view.layout[i as usize].0)
+                    });
+                    usize::try_from(index)
+                        .ok()
+                        .and_then(|i| self.view.layout.get(i))
+                        .map(|(_, p)| *p)
+                }
             })
     }
 }

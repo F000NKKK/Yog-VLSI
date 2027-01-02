@@ -13,6 +13,31 @@ public sealed class GraphChipIndex {
         _positions = new i32[slots];
     }
 
+    // Index construction costs one write per row plus one per slot. The
+    // estimate uses division rather than a potentially overflowing product.
+    // Typical successful placement scans visit half of the stored rows.
+    public static bool WorthIndexing(i32 count, u64 requests, i32 slots, i32 scanDivisor) {
+        if (count <= 0 || slots <= 0 || scanDivisor <= 0) { return false; }
+        let cost = (u64)slots + (u64)count;
+        let divisor = (u64)scanDivisor;
+        return requests > (cost * divisor + divisor - (u64)1) / (u64)count;
+    }
+
+    // Keys come from the borrowed host snapshot; no duplicate key array is
+    // needed. The first occurrence is retained in both lookup paths.
+    public void Build(i32 count, Func<i32, i32> keyAt) {
+        for (let mut i = 0; i < count; i += 1) {
+            Include(keyAt(i), i);
+        }
+    }
+
+    public static i32 Find(i32 count, i32 key, Func<i32, i32> keyAt) {
+        for (let mut i = 0; i < count; i += 1) {
+            if (keyAt(i) == key) { return i; }
+        }
+        return -1;
+    }
+
     public void Include(i32 slot, i32 position) {
         if (_positions[slot] == 0) {
             _positions[slot] = position + 1;
