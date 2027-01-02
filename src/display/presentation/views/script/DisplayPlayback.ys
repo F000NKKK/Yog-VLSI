@@ -7,8 +7,7 @@ public sealed class DisplayPlayback {
     private readonly u64 _age;
     private readonly bool _spins;
     private u64 _heard;
-    private u64 _lastDraw = 0u64;
-    private bool _drawn = false;
+    private u64? _lastDraw = null;
     private f32 _aspect = 1.0f32;
 
     public DisplayPlayback(u64 now, u64 age, bool spins) {
@@ -30,8 +29,9 @@ public sealed class DisplayPlayback {
     public readonly u64 Elapsed(u64 now) => Math.SaturatingSubtract(now, _created);
 
     public readonly bool NeedsRedraw(u64 now) {
-        if (!_drawn) { return true; }
-        return _spins && Math.SaturatingSubtract(now, _lastDraw) >= RedrawInterval;
+        let last = _lastDraw;
+        if (last == null) { return true; }
+        return _spins && Math.SaturatingSubtract(now, last) >= RedrawInterval;
     }
 
     /// The host callback creates or replaces the actual texture and returns
@@ -42,7 +42,6 @@ public sealed class DisplayPlayback {
         let ticks = (f32)_age + seconds(Elapsed(now)) * ticksPerSecond;
         _aspect = redraw(ticks);
         _lastDraw = now;
-        _drawn = true;
     }
 
     public readonly DisplaySurface Surface(BlockPos position, string facing, f32 size) =>
