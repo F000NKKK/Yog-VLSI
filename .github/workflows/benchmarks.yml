@@ -42,10 +42,12 @@ jobs:
       # Pin the source SDK used by CI for canonical BlockPos/Point and
       # readonly dependency records, including loans through authored classes,
       # generated YUI lifecycle hooks, readonly value structs and common GFX clipping.
+      # Tagged dependency enums, nullable text and generated content declarations
+      # are also required for the authored network registration service.
       - uses: actions/checkout@v7
         with:
           repository: F000NKKK/Yog-Mod-Loader
-          ref: a56652e8e147729affb1bd0e7af426ff126889c5
+          ref: b036eba6c86a0b92423e877e026283f7785b41d1
           path: toolchain/Yog-Mod-Loader
       - name: Read pinned Substrate Data revision
         id: substrate-revision
@@ -94,5 +96,7 @@ jobs:
           tools/script-parity/run-alu-camera-local.sh
       - name: Compare native display and cable bus ABI
         run: python3 tests/run-native-probe.py --sdk toolchain/Yog-Mod-Loader --probe redstone-port --profile debug
+      - name: Compare native cable network registration ABI
+        run: python3 tests/run-native-probe.py --sdk toolchain/Yog-Mod-Loader --probe network-registration --profile debug
       - name: Smoke-test benchmark harness without timing
         run: toolchain/Yog-Mod-Loader/rust/target/debug/yog-script-compiler bench --test

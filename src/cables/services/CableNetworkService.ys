@@ -1,5 +1,59 @@
+using Yog;
+using System.Collections.Generic;
+using System.Logging;
+
 /// Physical cable networks: discovery, topology repair and channel I/O.
 mod CableNetworkService {
+    /// Publish all seven network contracts before reporting failures, as the
+    /// former native registration did. Keep block IDs in generated content.
+    public static void RegisterNetworks(string analog, string digital, u16 capacity) {
+        let analogSignal = RegisterSignal(analog, "analog", 1u16);
+        let digitalSignal = RegisterSignal(digital, "digital", capacity);
+        let analogCable = AttachCable(Blocks.AnalogCable, analog, "analog");
+        let digitalCable = AttachCable(Blocks.DigitalCable, digital, "digital");
+        let digitalPort = RegisterListener(digital, Blocks.RedstonePort);
+        let display = RegisterListener(digital, Blocks.Display);
+        let analogPort = RegisterListener(analog, Blocks.RedstonePort);
+        ReportRegistration(analogSignal);
+        ReportRegistration(digitalSignal);
+        ReportRegistration(analogCable);
+        ReportRegistration(digitalCable);
+        ReportRegistration(digitalPort);
+        ReportRegistration(display);
+        ReportRegistration(analogPort);
+    }
+
+    private static string? RegisterSignal(string capability, string prefix, u16 channels) {
+        let kinds = new List<string>();
+        let indicators = new List<IndicatorDef>();
+        let reply = YogPipes.RegisterCapability(new CapabilityDef(capability, move kinds, true, prefix, move indicators, Distribution.Nearest, null, Mechanic.Signal(channels, 0u8)));
+        if (reply == null) { return "Yog Pipes isn't loaded"; }
+        return reply.ErrorOrNull();
+    }
+
+    private static string? AttachCable(string block, string capability, string group) {
+        let mut groups = new List<string>();
+        groups.Add(group);
+        let parameters = new Dictionary<string, f64>();
+        let reply = YogPipes.Attach(new AttachDef(block, capability, move groups, move parameters));
+        if (reply == null) { return "Yog Pipes isn't loaded"; }
+        return reply.ErrorOrNull();
+    }
+
+    private static string? RegisterListener(string capability, string block) {
+        let kinds = new List<string>();
+        let groups = new List<string>();
+        let reply = YogPipes.RegisterEndpoint(new EndpointDef(capability, EndpointTarget.Block(block), move kinds, false, false, true, false, move groups, 0, 0u64, 0u32, null));
+        if (reply == null) { return "Yog Pipes isn't loaded"; }
+        return reply.ErrorOrNull();
+    }
+
+    private static void ReportRegistration(string? error) {
+        if (error != null) {
+            GameLog.Write(LogLevel.Warning, "yog-vlsi", "Yog Pipes: " + error, null);
+        }
+    }
+
     // Unknown face names have always been handled as the downward face.
     public static i32 SideIndex(string side) {
         if (side == "N") {

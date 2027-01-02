@@ -12,7 +12,7 @@ sdk = parser.add_mutually_exclusive_group(required=True)
 sdk.add_argument("--sdk", type=Path, help="Yog-Mod-Loader source checkout")
 sdk.add_argument("--registry", action="store_true", help="use the generated workspace registry lock, without source SDK overrides")
 parser.add_argument("--profile", choices=["debug", "release", "both"], default="both")
-parser.add_argument("--probe", choices=["pipe-import", "redstone-port"], default="pipe-import")
+parser.add_argument("--probe", choices=["pipe-import", "redstone-port", "network-registration"], default="pipe-import")
 parser.add_argument("--offline", action="store_true")
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]

@@ -18,19 +18,9 @@ use std::collections::HashMap;
 use yog_api::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use yog_api::sync::{LazyLock, Mutex};
 
-use yog_api::Schema;
-use yog_api::{BlockPos, EventPhase, Registry, warn};
-use yog_pipes::{AttachDef, CapabilityDef, Distribution, EndpointDef, EndpointTarget, Mechanic};
-
-/// What a Yog Pipes call answered; an error when Pipes isn't loaded.
-fn pipes<T>(answer: Option<Result<T, String>>) -> Result<T, String> {
-    answer.unwrap_or_else(|| Err(NO_PIPES.to_string()))
-}
-
-/// What a call says when Yog Pipes isn't there to answer.
-const NO_PIPES: &str = "Yog Pipes isn't loaded";
-
 use crate::content::Blocks;
+use yog_api::Schema;
+use yog_api::{BlockPos, EventPhase, Registry};
 
 pub const ANALOG: &str = "yog-vlsi:analog";
 pub const DIGITAL: &str = "yog-vlsi:digital";
@@ -178,101 +168,6 @@ pub fn cable_at(dim: &str, pos: BlockPos) -> Option<&'static str> {
     [ANALOG, DIGITAL].get(usize::try_from(index).ok()?).copied()
 }
 
-/// Tells Yog Pipes about the cables and the Redstone Port — once every mod
-/// has loaded.
-fn register_networks() {
-    let steps: [Result<(), String>; 7] = [
-        pipes(yog_pipes::register_capability(signal(
-            ANALOG,
-            ANALOG_WORD,
-            1,
-        ))),
-        pipes(yog_pipes::register_capability(signal(
-            DIGITAL,
-            DIGITAL_WORD,
-            BUS_CHANNELS,
-        ))),
-        pipes(yog_pipes::attach(cable(
-            Blocks::ANALOG_CABLE,
-            ANALOG,
-            ANALOG_WORD,
-        ))),
-        pipes(yog_pipes::attach(cable(
-            Blocks::DIGITAL_CABLE,
-            DIGITAL,
-            DIGITAL_WORD,
-        ))),
-        pipes(yog_pipes::register_endpoint(listener(
-            DIGITAL,
-            Blocks::REDSTONE_PORT,
-        ))),
-        // A Display reads its registers' writes off the bus (`display.rs`).
-        pipes(yog_pipes::register_endpoint(listener(
-            DIGITAL,
-            Blocks::DISPLAY,
-        ))),
-        pipes(yog_pipes::register_endpoint(listener(
-            ANALOG,
-            Blocks::REDSTONE_PORT,
-        ))),
-    ];
-    for r in steps {
-        if let Err(e) = r {
-            warn!("[yog-vlsi] Yog Pipes: {e}");
-        }
-    }
-}
-
-/// A cable's word: its capability's state prefix and its link group.
-const ANALOG_WORD: &str = "analog";
-const DIGITAL_WORD: &str = "digital";
-
-/// A signal network named `name` of `channels` channels, its block states
-/// prefixed `prefix`: one capability to a block, nearest first, no loss.
-fn signal(name: &str, prefix: &str, channels: u16) -> CapabilityDef {
-    CapabilityDef {
-        name: name.to_string(),
-        kinds: Vec::new(),
-        exclusive: true,
-        state_prefix: prefix.to_string(),
-        indicators: Vec::new(),
-        distribution: Distribution::Nearest,
-        events: None,
-        mechanic: Mechanic::Signal {
-            channels,
-            attenuation: 0,
-        },
-    }
-}
-
-/// `block` as a cable of `capability`, linking only to its own `group`.
-fn cable(block: &str, capability: &str, group: &str) -> AttachDef {
-    AttachDef {
-        block: block.to_string(),
-        capability: capability.to_string(),
-        groups: vec![group.into()],
-        params: HashMap::new(),
-    }
-}
-
-/// `block` as an endpoint of `capability` that hears its signals.
-fn listener(capability: &str, block: &str) -> EndpointDef {
-    EndpointDef {
-        capability: capability.to_string(),
-        target: EndpointTarget::Block(block.to_string()),
-        kinds: Vec::new(),
-        can_insert: false,
-        can_extract: false,
-        listens_signals: true,
-        listens_messages: false,
-        groups: Vec::new(),
-        priority: 0,
-        max_packet: 0,
-        pressure: 0,
-        handler: None,
-    }
-}
-
 /// The Redstone Ports — every [`PORT_CHECK_EVERY`] ticks, those that still
 /// stand (`check`).
 fn ports(check: bool) -> Vec<(Key, RedstonePort)> {
@@ -341,7 +236,7 @@ pub fn tick_outputs() {
 const STORE_KEY: &str = "redstone_ports";
 
 pub fn load() {
-    register_networks();
+    yog_script_native::ys_RegisterNetworks(ANALOG, DIGITAL, BUS_CHANNELS);
     let saved: Vec<(Key, RedstonePort)> = crate::saved::load(STORE_KEY);
     *PORTS.lock() = saved.into_iter().collect();
     PORTS_SEEN.lock().clear();
