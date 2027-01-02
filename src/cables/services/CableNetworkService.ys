@@ -167,6 +167,11 @@ mod CableNetworkService {
         if (block != analog && block != digital && block != port) {
             return null;
         }
+        return RefreshTopology(dimension, position);
+    }
+
+    /// Refresh the already identified topology at a world position.
+    public static string? RefreshTopology(string dimension, BlockPos position) {
         let reply = YogPipes.Refresh(new PipePos(dimension, position.X, position.Y, position.Z));
         if (reply == null) {
             return "Yog Pipes isn't loaded";

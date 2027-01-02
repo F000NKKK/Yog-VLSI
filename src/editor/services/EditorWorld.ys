@@ -16,6 +16,34 @@ mod EditorWorld {
         FillShell(dimension, room.Bounds(2), "minecraft:air");
     }
 
+    /// Remove occupied cells in the exact order of the world snapshot.
+    /// Forget a native port only after the block write and topology refresh.
+    public static void ClearInterior(string dimension, EditorRegion region,
+            Action<string> report, Action<BlockPos> forgetPort) {
+        let world = new World(dimension);
+        let blocks = world.ScanRegion(Start(region), End(region));
+        foreach (let placed in blocks) {
+            let state = placed.State;
+            let bracket = state.IndexOf("[");
+            let end = bracket < 0 ? state.Length : bracket;
+            let isPort = MatchesBlock(state, end, Blocks.RedstonePort);
+            world.SetBlock(placed.Pos, "minecraft:air");
+            if (isPort || MatchesBlock(state, end, Blocks.AnalogCable) ||
+                    MatchesBlock(state, end, Blocks.DigitalCable)) {
+                let error = CableNetworkService.RefreshTopology(dimension, placed.Pos);
+                if (error != null) {
+                    report(error);
+                }
+            }
+            if (isPort) {
+                forgetPort(placed.Pos);
+            }
+        }
+    }
+
+    private static bool MatchesBlock(string state, i32 end, string id) =>
+        end == id.Length && state.StartsWith(id);
+
     private static void FillShell(string dimension, EditorRegion region, string material) {
         let world = new World(dimension);
         for (let mut index = 0; index < 6; index += 1) {

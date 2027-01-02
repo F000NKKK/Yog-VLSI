@@ -206,10 +206,9 @@ fn faces(region: YsEditorRegion) -> [YsEditorRegion; 6] {
 fn build_room(origin_x: i32, origin_z: i32, size: i32) {
     let room = room(origin_x, origin_z, size);
     let interior = room.ys_Bounds(0);
-    let (lo, hi) = positions(interior);
     yog_script_native::ys_BuildShell(DIMENSION_ID, room);
     // What a previous design left inside.
-    clear_room_blocks(lo, hi);
+    clear_room_blocks(interior);
 }
 
 /// Opens `blueprint` (from `source`) in `player_name`'s lane and moves them
@@ -505,34 +504,22 @@ fn finish(player_name: &str, session: EditorSession) -> String {
     message
 }
 
-/// Remove occupied cells and invalidate Pipes topology after each world edit.
-fn clear_room_blocks(lo: BlockPos, hi: BlockPos) {
-    for yog_api::PlacedBlock { pos, state } in
-        yog_api::event::world::scan_region(DIMENSION_ID, lo, hi)
-    {
-        let id = yog_api::split_state(&state).0;
-        if let Some(e) = yog_script_native::ys_RemoveEditorBlock(
-            DIMENSION_ID,
-            pos,
-            id,
-            Blocks::ANALOG_CABLE,
-            Blocks::DIGITAL_CABLE,
-            Blocks::REDSTONE_PORT,
-            game::AIR,
-        ) {
-            yog_api::warn!("[yog-vlsi] Yog Pipes: {e}");
-        }
-        if id == Blocks::REDSTONE_PORT {
-            cables::forget_port(DIMENSION_ID, pos);
-        }
-    }
+/// Retain ownership of the native cache and the existing diagnostic sink.
+fn clear_room_blocks(interior: YsEditorRegion) {
+    yog_script_native::ys_ClearInterior(
+        DIMENSION_ID,
+        interior,
+        |error| yog_api::warn!("[yog-vlsi] Yog Pipes: {error}"),
+        |pos| cables::forget_port(DIMENSION_ID, pos),
+    );
 }
 
 /// Removes a field: what's in it, and its shell.
 fn remove_room(origin_x: i32, origin_z: i32, size: i32) {
     let room = room(origin_x, origin_z, size);
-    let (lo, hi) = positions(room.ys_Bounds(0));
-    clear_room_blocks(lo, hi);
+    let interior = room.ys_Bounds(0);
+    let (lo, hi) = positions(interior);
+    clear_room_blocks(interior);
     yog_script_native::ys_EraseShell(DIMENSION_ID, room);
     board::forget_in(DIMENSION_ID, lo, hi);
 }

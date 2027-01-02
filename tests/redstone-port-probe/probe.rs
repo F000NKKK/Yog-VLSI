@@ -4,6 +4,7 @@ use std::{ffi::c_void, ptr, sync::Mutex};
 mod display_audience;
 mod display_bus;
 mod display_placement;
+mod editor_interior;
 mod editor_skin;
 mod named_port;
 use yog_abi::{
@@ -14,7 +15,7 @@ use yog_api::event::block::{RedstonePower, SetRedstoneOutput, SetState, State};
 use yog_api::event::chat::Actionbar;
 use yog_api::event::entity::{Nbt, SetNbt};
 use yog_api::event::player::{GiveItem, Info};
-use yog_api::event::world::{FillRegion, ScanRegion};
+use yog_api::event::world::{FillRegion, ScanRegion, SetBlock};
 use yog_api::{BlockPos, Message, PlayerInfo, Registry, Schema, Service};
 use yog_script_native::{
     ys_CableIndex, ys_ClearChannel, ys_ClearInput, ys_ConfigurePort, ys_IsPort, ys_ReadInput,
@@ -29,6 +30,9 @@ enum Call {
     ScanRegion(String, BlockPos, BlockPos, Vec<u8>),
     FillRegion(String, BlockPos, BlockPos, String, Vec<u8>),
     SetState(String, BlockPos, String, Vec<u8>),
+    SetBlock(String, BlockPos, String, Vec<u8>),
+    EditorWarning(String),
+    ForgetEditorPort(BlockPos),
     PipeRefresh(String, BlockPos, Vec<u8>),
     PipeNetwork(String, String, BlockPos, Vec<u8>),
     PipeLevel(String, String, BlockPos, u8, Vec<u8>),
@@ -135,6 +139,9 @@ unsafe extern "C" fn call(
         match r.dim.as_str() {
             "placement:missing" => return status::NO_HANDLER,
             "placement:malformed" => vec![255],
+            dim if dim.starts_with("interior:missing:") => return status::NO_HANDLER,
+            dim if dim.starts_with("interior:malformed:") => vec![255],
+            dim if dim.starts_with("interior:") => editor_interior::reply(),
             _ => display_placement::reply(),
         }
     } else if id == address(FillRegion::ADDRESS) {
@@ -168,6 +175,21 @@ unsafe extern "C" fn call(
             "effects:missing" => return status::NO_HANDLER,
             "effects:malformed" => vec![255],
             "effects:refused" => false.to_bytes(),
+            _ => true.to_bytes(),
+        }
+    } else if id == address(SetBlock::ADDRESS) {
+        let Some(r) = SetBlock::from_bytes(bytes) else {
+            return status::BAD_PAYLOAD;
+        };
+        let dim = r.dim.clone();
+        CALLS
+            .lock()
+            .unwrap()
+            .push(Call::SetBlock(r.dim, r.pos, r.block, bytes.to_vec()));
+        match dim.split(':').nth(3) {
+            Some("missing") => return status::NO_HANDLER,
+            Some("malformed") => vec![255],
+            Some("refused") => false.to_bytes(),
             _ => true.to_bytes(),
         }
     } else if id == address("yog-pipes:level") {
@@ -824,6 +846,7 @@ fn main() {
     display_audience::removals();
     editor_skin::cases();
     editor_skin::shell_cases();
+    editor_interior::cases();
     editor_data_cases();
     editor_player_cases();
     let mut checks = 0;
