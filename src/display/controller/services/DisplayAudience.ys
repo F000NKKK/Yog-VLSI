@@ -1,0 +1,15 @@
+/// Resolves the current online viewers without retaining their transient
+/// player or entity snapshots. A disconnected viewer is skipped before
+/// the frame-delivery policy and ledger are consulted.
+mod DisplayAudience {
+    public static void Visit(Action<string, string, Point> visit) {
+        let players = Player.Online();
+        foreach (string name in players) {
+            let player = new Player(name).Info();
+            if (player == null) { continue; }
+            let entity = new Entity(player.Uuid).Info();
+            if (entity == null) { continue; }
+            visit(name, entity.Dimension, entity.Pos);
+        }
+    }
+}

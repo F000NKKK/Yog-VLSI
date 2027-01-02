@@ -93,3 +93,8 @@ Display placement denial/refund: 54 cases compare 192 exact SDK frames
 against the previous Rust effects. All player modes, unknown or missing
 player data, and missing/malformed world replies preserve the order of
 anchor clearing, player lookup, item return and actionbar notification.
+
+Display audience: 1027 scenarios compare the old Rust online-player and
+entity lookup with the authored YS visitor, including duplicate viewers,
+Unicode, order, empty and unavailable lists, failed player and entity replies.
+The probe compares 10,249 ordered SDK/callback records in each build profile.

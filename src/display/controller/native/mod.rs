@@ -249,12 +249,7 @@ fn send(n: u64) {
     }
     let mut sent = SENT.lock();
     let delivery = yog_script_native::YsDisplayDeliveryService::new(n);
-    for player in yog_api::event::player::online() {
-        let Some(info) = yog_api::event::player::info(&player)
-            .and_then(|p| yog_api::event::entity::info(&p.uuid))
-        else {
-            continue;
-        };
+    yog_script_native::ys_Visit(|player, dimension, position| {
         for (key, d) in displays.iter() {
             let (dim, x, y, z) = key;
             // The authored service decides visibility, refresh and frame age.
@@ -262,13 +257,13 @@ fn send(n: u64) {
             let id = OnceCell::new();
             if delivery.ys_Deliver(
                 dim,
-                &info.dimension,
+                dimension,
                 BlockPos::new(*x, *y, *z),
                 i32::from(d.size),
-                info.pos,
+                position,
                 d.shown_at,
                 || {
-                    sent.get(id.get_or_init(|| (player.clone(), key.clone())))
+                    sent.get(id.get_or_init(|| (player.to_owned(), key.clone())))
                         == Some(&d.delivery_stamp())
                 },
                 |age| {
@@ -284,7 +279,7 @@ fn send(n: u64) {
                         ops: d.gpu.front.clone(),
                     };
                     let bytes = yog_api::yog_data::to_bytes(&frame);
-                    yog_api::event::net::send_to_player(&player, FRAME_CHANNEL, &bytes);
+                    yog_api::event::net::send_to_player(player, FRAME_CHANNEL, &bytes);
                 },
             ) {
                 sent.insert(
@@ -293,7 +288,7 @@ fn send(n: u64) {
                 );
             }
         }
-    }
+    });
 }
 
 /// The way a Display's front faces: its block's `facing`.

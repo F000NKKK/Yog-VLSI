@@ -1,6 +1,7 @@
 // Exercise the generated VLSI methods through the real SDK's packed bus.
 // No game or world state is involved.
 use std::{ffi::c_void, ptr, sync::Mutex};
+mod display_audience;
 mod display_bus;
 mod display_placement;
 mod named_port;
@@ -32,6 +33,9 @@ enum Call {
     PipeLevel(String, String, BlockPos, u8, Vec<u8>),
     PipeEmit(String, String, BlockPos, u8, u8, Vec<u8>),
     PlayerRead(String),
+    Online(Vec<u8>),
+    EntityInfoRead(String, Vec<u8>),
+    Viewer(String, String, [u64; 3]),
     GiveItem(String, String, u32, Vec<u8>),
     Actionbar(String, String, Vec<u8>),
     EntityRead(String),
@@ -231,10 +235,15 @@ unsafe extern "C" fn call(
             Some("malformed") => vec![255],
             _ => return status::BAD_PAYLOAD,
         }
+    } else if id == address(yog_api::event::player::Online::ADDRESS) {
+        return unsafe { display_audience::online_reply(bytes, reply) };
+    } else if id == address(yog_api::event::entity::Info::ADDRESS) {
+        return unsafe { display_audience::entity_reply(bytes, reply) };
     } else if id == address(Info::ADDRESS) {
         let Some(r) = Info::from_bytes(bytes) else {
             return status::BAD_PAYLOAD;
         };
+        assert_eq!(r.to_bytes(), bytes);
         let frame = match r.player.as_str() {
             "player:live" => Some("test:live"),
             "player:empty" => Some("test:empty"),
@@ -806,6 +815,7 @@ fn main() {
     display_placement::cases();
     display_placement::effects();
     display_placement::refunds();
+    display_audience::cases();
     editor_data_cases();
     editor_player_cases();
     let mut checks = 0;
