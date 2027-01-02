@@ -1,4 +1,33 @@
 mod DisplayPlacementService {
+    /// A complete placement, including the initial occupancy check.
+    /// The caller obtains the localized denial message only when needed.
+    public static bool TryPlace(string dimension, BlockPos origin, string facing, u16 size) {
+        let footprint = Area(origin, facing, (i32)size);
+        if (!Fits(dimension, origin, footprint, new DisplayFootprint(origin, origin))) {
+            return false;
+        }
+        Stand(dimension, origin, footprint, facing);
+        return true;
+    }
+
+    /// Commit the authoritative persisted size after clearing the old area,
+    /// before placing the new blocks. No world call on an unchanged size.
+    public static bool TryResize(string dimension, BlockPos origin, string facing,
+            u16 current, u16 size, Action<u16> commit) {
+        if (size == current) { return true; }
+        let oldArea = Area(origin, facing, (i32)current);
+        let nextArea = Area(origin, facing, (i32)size);
+        if (!Fits(dimension, origin, nextArea, oldArea)) { return false; }
+        Clear(dimension, oldArea);
+        commit(size);
+        Stand(dimension, origin, nextArea, facing);
+        return true;
+    }
+
+    public static void Remove(string dimension, BlockPos origin, string facing, u16 size) {
+        Clear(dimension, Area(origin, facing, (i32)size));
+    }
+
     public static DisplayFootprint Area(BlockPos origin, string facing, i32 size) {
         let n = size - 1;
         let x = origin.X + (facing == "south" ? n : facing == "north" ? -n : 0);

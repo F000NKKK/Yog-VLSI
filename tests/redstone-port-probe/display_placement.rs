@@ -3,7 +3,8 @@ use super::{BlockPos, drain};
 use std::sync::Mutex;
 use yog_api::{Message, PlacedBlock};
 use yog_script_native::{
-    YsDisplayFootprint, ys_Area, ys_Clear, ys_Fits, ys_RefundPart, ys_RejectPlacement, ys_Stand,
+    YsDisplayFootprint, ys_Area, ys_Clear, ys_Fits, ys_RefundPart, ys_RejectPlacement, ys_Remove,
+    ys_Stand, ys_TryPlace, ys_TryResize,
 };
 
 static BLOCKS: Mutex<Vec<PlacedBlock>> = Mutex::new(Vec::new());
@@ -204,4 +205,139 @@ fn refund_oracle(player: &str) {
     {
         yog_api::event::player::give_item(player, "yog-vlsi:display", 1u32);
     }
+}
+
+/// Compare the complete authored placement/resize transitions including exact
+/// world calls, unchanged size, rejected growth, and persisted commit order.
+pub(super) fn transitions() {
+    let mut cases = 0;
+    for (facing, direction) in [
+        ("north", (-1, 0)),
+        ("south", (1, 0)),
+        ("east", (0, -1)),
+        ("west", (0, 1)),
+    ] {
+        for y in [-64, 64, 318, 319] {
+            let at = BlockPos::new(-16, y, 31);
+            for (current, requested) in [
+                (0u16, 0u16),
+                (1, 0),
+                (1, 1),
+                (8, 2),
+                (1, 8),
+                (8, 8),
+                (1, 1024),
+                (1, 65535),
+            ] {
+                let size = requested.clamp(1, 1024);
+                let old = area(at, direction, i32::from(current));
+                let next = area(at, direction, i32::from(size));
+                for (dimension, blocks) in [
+                    ("placement:empty", vec![]),
+                    ("placement:own", vec![block(at), block(old.1)]),
+                    ("placement:foreign", vec![block(at), block(next.1)]),
+                    ("placement:missing", vec![]),
+                    ("placement:malformed", vec![]),
+                ] {
+                    *BLOCKS.lock().unwrap() = blocks;
+                    let change = size != current;
+                    let fits = !change
+                        || (next.1.y <= 319
+                            && yog_api::event::world::scan_region(dimension, next.0, next.1)
+                                .iter()
+                                .all(|b| b.pos == at || inside(old, b.pos)));
+                    if change && fits {
+                        yog_api::event::world::fill_region(
+                            dimension,
+                            old.0,
+                            old.1,
+                            yog_api::yog_ids::game::AIR,
+                        );
+                    }
+                    let before_commit = drain();
+                    if change && fits {
+                        yog_api::event::world::fill_region(
+                            dimension,
+                            next.0,
+                            next.1,
+                            format!("yog-vlsi:display_part[facing={facing}]"),
+                        );
+                        yog_api::event::block::set_state(
+                            dimension,
+                            at,
+                            format!("yog-vlsi:display[facing={facing}]"),
+                        );
+                    }
+                    let after_commit = drain();
+                    let mut commits = 0;
+                    let actual = ys_TryResize(dimension, at, facing, current, size, |value| {
+                        commits += 1;
+                        assert_eq!(value, size);
+                        assert_eq!(drain(), before_commit);
+                    });
+                    assert_eq!(actual, fits);
+                    if change && fits {
+                        assert_eq!(commits, 1);
+                        assert_eq!(drain(), after_commit);
+                    } else {
+                        assert_eq!(commits, 0);
+                        assert_eq!(drain(), before_commit);
+                    }
+                    cases += 1;
+                }
+            }
+            let next = area(at, direction, 8);
+            for (dimension, blocks) in [
+                ("placement:empty", vec![]),
+                ("placement:anchor", vec![block(at)]),
+                ("placement:foreign", vec![block(next.1)]),
+                ("placement:missing", vec![]),
+                ("placement:malformed", vec![]),
+            ] {
+                *BLOCKS.lock().unwrap() = blocks;
+                let player = "player:unicode";
+                let message = "Нет места 🌍";
+                let fits = next.1.y <= 319
+                    && yog_api::event::world::scan_region(dimension, next.0, next.1)
+                        .iter()
+                        .all(|b| b.pos == at);
+                if fits {
+                    yog_api::event::world::fill_region(
+                        dimension,
+                        next.0,
+                        next.1,
+                        format!("yog-vlsi:display_part[facing={facing}]"),
+                    );
+                    yog_api::event::block::set_state(
+                        dimension,
+                        at,
+                        format!("yog-vlsi:display[facing={facing}]"),
+                    );
+                } else {
+                    yog_api::event::block::set_state(dimension, at, yog_api::yog_ids::game::AIR);
+                    refund_oracle(player);
+                    yog_api::event::chat::actionbar(player, message);
+                }
+                let expected = drain();
+                let actual = ys_TryPlace(dimension, at, facing, 8);
+                assert_eq!(actual, fits);
+                if !actual {
+                    ys_RejectPlacement(dimension, at, player, message);
+                }
+                assert_eq!(drain(), expected);
+                yog_api::event::world::fill_region(
+                    dimension,
+                    next.0,
+                    next.1,
+                    yog_api::yog_ids::game::AIR,
+                );
+                let expected_removal = drain();
+                ys_Remove(dimension, at, facing, 8);
+                assert_eq!(drain(), expected_removal);
+                cases += 1;
+            }
+        }
+    }
+    assert_eq!(cases, 720);
+    println!("PASS {cases} complete display transitions (exact calls, persisted commit order)");
 }

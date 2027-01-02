@@ -27,8 +27,8 @@ use yog_api::sync::{LazyLock, Mutex};
 use yog_api::Schema;
 use yog_api::{BlockPos, EventPhase, Registry};
 use yog_script_native::{
-    YsDisplayFootprint, YsDisplayFrameStamp, ys_Area, ys_Clear, ys_Fits, ys_RefundPart,
-    ys_RejectPlacement, ys_Stand,
+    YsDisplayFrameStamp, ys_Area, ys_RefundPart, ys_RejectPlacement, ys_Remove, ys_TryPlace,
+    ys_TryResize,
 };
 
 use crate::cables;
@@ -160,19 +160,16 @@ pub fn configure(
         return Ok(());
     };
     d.channel = bus.ys_FirstChannel(i32::from(channel)) as u16;
-    let size = size.clamp(1, MAX_SIZE);
-    if size == d.size {
-        return Ok(());
-    }
-    let old = ys_Area(pos, d.facing.word(), i32::from(d.size));
-    let requested = ys_Area(pos, d.facing.word(), i32::from(size));
-    if !ys_Fits(dim, pos, requested, old) {
-        return Err(());
-    }
-    ys_Clear(dim, old);
-    d.size = size;
-    stand(dim, pos, d);
-    Ok(())
+    ys_TryResize(
+        dim,
+        pos,
+        d.facing.word(),
+        d.size,
+        size.clamp(1, MAX_SIZE),
+        |size| d.size = size,
+    )
+    .then_some(())
+    .ok_or(())
 }
 
 // ── The blocks a Display stands in ───────────────────────────────────────────
@@ -186,12 +183,6 @@ impl Facing {
             Facing::W => "west",
         }
     }
-}
-
-/// Stands a Display's parts in its box and the Display at its corner.
-fn stand(dim: &str, pos: BlockPos, d: &Display) {
-    let b = ys_Area(pos, d.facing.word(), i32::from(d.size));
-    ys_Stand(dim, pos, b, d.facing.word());
 }
 
 /// The Display whose box holds `pos`.
@@ -371,13 +362,7 @@ pub fn register(registry: &mut Registry) {
 fn placed(e: &yog_api::event::block::Place) {
     // It faces as it was placed.
     let d = Display::new(facing_of(&e.dimension, e.pos));
-    let requested = ys_Area(e.pos, d.facing.word(), i32::from(d.size));
-    if !ys_Fits(
-        &e.dimension,
-        e.pos,
-        requested,
-        YsDisplayFootprint::new(e.pos, e.pos),
-    ) {
+    if !ys_TryPlace(&e.dimension, e.pos, d.facing.word(), d.size) {
         ys_RejectPlacement(
             &e.dimension,
             e.pos,
@@ -386,7 +371,6 @@ fn placed(e: &yog_api::event::block::Place) {
         );
         return;
     }
-    stand(&e.dimension, e.pos, &d);
     DISPLAYS
         .lock()
         .insert((e.dimension.clone(), e.pos.x, e.pos.y, e.pos.z), d);
@@ -404,8 +388,7 @@ fn broken(e: &yog_api::event::block::Break, part: bool) {
     crate::ui::display::invalidate_pending(&e.dimension, at);
     let key = (e.dimension.clone(), at.x, at.y, at.z);
     if let Some(d) = DISPLAYS.lock().remove(&key) {
-        let b = ys_Area(at, d.facing.word(), i32::from(d.size));
-        ys_Clear(&e.dimension, b);
+        ys_Remove(&e.dimension, at, d.facing.word(), d.size);
         if part {
             ys_RefundPart(&e.player_name);
         }

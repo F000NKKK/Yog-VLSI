@@ -818,6 +818,7 @@ fn main() {
     display_placement::cases();
     display_placement::effects();
     display_placement::refunds();
+    display_placement::transitions();
     display_audience::cases();
     display_audience::removals();
     editor_data_cases();
