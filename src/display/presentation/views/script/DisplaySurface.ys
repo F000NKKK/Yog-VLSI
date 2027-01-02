@@ -1,0 +1,9 @@
+using System.Numerics;
+
+/// A display's origin and axes in world-space block coordinates.
+public readonly struct DisplaySurface(Vector3 origin, Vector3 right, Vector3 up) {
+    public readonly Vector3 Origin = origin;
+    public readonly Vector3 Right = right;
+    public readonly Vector3 Up = up;
+}
+

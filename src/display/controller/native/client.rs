@@ -3,17 +3,21 @@ use std::time::{Duration, Instant};
 use yog_api::sync::{LazyLock, Mutex};
 use yog_api::yog_ids::time::TICKS_PER_SECOND;
 
-use yog_api::gfx_core::{DataType, DrawMode};
+use yog_api::core::BlockPos;
+use yog_api::gfx_core::{
+    DataType, DrawMode, TEXTURED_QUAD_BYTES, TEXTURED_QUAD_VERTICES, TEXTURED_VERTEX_STRIDE,
+    TEXTURED_VERTEX_UV_OFFSET, textured_quad_bytes,
+};
 use yog_api::gfx_gl::{Attrib, Buffer, ShaderProgram, VertexArray};
+use yog_api::graphics::Vec3;
 
-/// A vertex: position (3 floats), then its picture's uv (2): bytes per
-/// vertex, and where the uv starts.
-const STRIDE: u32 = 5 * FLOAT;
-const UV_OFFSET: u32 = 3 * FLOAT;
-const FLOAT: u32 = std::mem::size_of::<f32>() as u32;
 use yog_api::{GfxContext, Registry};
 
-use super::{FRAME_CHANNEL, Facing, Frame, Key};
+use super::{FRAME_CHANNEL, Frame, Key};
+use yog_script_native::ys_OnFace;
+
+#[cfg(test)]
+mod tests;
 
 mod frames;
 use crate::gpu;
@@ -52,26 +56,6 @@ fn received(frame: Frame) {
     SHOWN.lock().receive(frame, Instant::now());
 }
 
-/// The picture's corner (bottom left) and its sides (right, `width`
-/// long, and up, `height`), in world coordinates: on the face it faces,
-/// a hair out.
-fn quad(
-    pos: (i32, i32, i32),
-    facing: Facing,
-    size: f32,
-    height: f32,
-) -> ([f32; 3], [f32; 3], [f32; 3]) {
-    let (x, y, z) = (pos.0 as f32, pos.1 as f32, pos.2 as f32);
-    const OUT: f32 = 0.01;
-    let up = [0.0, height, 0.0];
-    match facing {
-        Facing::S => ([x, y, z + 1.0 + OUT], [size, 0.0, 0.0], up),
-        Facing::N => ([x + 1.0, y, z - OUT], [-size, 0.0, 0.0], up),
-        Facing::E => ([x + 1.0 + OUT, y, z + 1.0], [0.0, 0.0, -size], up),
-        Facing::W => ([x - OUT, y, z], [0.0, 0.0, size], up),
-    }
-}
-
 fn local_state() -> Option<yog_api::core::LocalState> {
     yog_api::call(&yog_api::event::client::local::State {}).flatten()
 }
@@ -103,21 +87,21 @@ fn render(gfx: &GfxContext) {
         };
         let vao = gfx.create_vao();
         let vbo = gfx.create_buffer();
-        vbo.upload_bytes(gfx, &[0u8; 6 * 5 * 4], true);
+        vbo.upload_bytes(gfx, &[0u8; TEXTURED_QUAD_BYTES], true);
         let attrib = |index, components, offset| Attrib {
             index,
             components,
             dtype: DataType::F32,
             normalized: false,
-            stride: STRIDE,
+            stride: TEXTURED_VERTEX_STRIDE,
             offset,
         };
         vao.attrib(gfx, &vbo, attrib(0, 3, 0));
-        vao.attrib(gfx, &vbo, attrib(1, 2, UV_OFFSET));
+        vao.attrib(gfx, &vbo, attrib(1, 2, TEXTURED_VERTEX_UV_OFFSET));
         *gl = Some(Gl { program, vao, vbo });
     }
     let Some(gl) = gl.as_ref() else { return };
-    let cam = gfx.camera_pos();
+    let cam = Vec3::from_array(gfx.camera_pos());
     gl.program.uniform_mat4(gfx, "view_proj", &gfx.view_proj());
     gl.program.uniform_1i(gfx, "screen", 0);
     gfx.set_depth(true, true);
@@ -143,27 +127,28 @@ fn render(gfx: &GfxContext) {
         }
         let Some(texture) = &s.texture else { continue };
         let size = s.frame.size as f32;
-        let (o, r, u) = quad(s.frame.pos, s.frame.facing, size, size / s.aspect);
-        let at = |a: f32, b: f32| [0, 1, 2].map(|i| o[i] + r[i] * a + u[i] * b - cam[i]);
-        // Two triangles; the texture's top row at the top.
-        let corners = [
-            (0.0, 0.0),
-            (1.0, 0.0),
-            (1.0, 1.0),
-            (0.0, 0.0),
-            (1.0, 1.0),
-            (0.0, 1.0),
-        ];
-        let mut data = Vec::with_capacity(6 * 5 * 4);
-        for (a, b) in corners {
-            let p = at(a, b);
-            for v in [p[0], p[1], p[2], a, 1.0 - b] {
-                data.extend_from_slice(&v.to_ne_bytes());
-            }
-        }
+        let (x, y, z) = s.frame.pos;
+        let surface = ys_OnFace(
+            BlockPos { x, y, z },
+            s.frame.facing.word(),
+            size,
+            size / s.aspect,
+        );
+        let data = textured_quad_bytes(
+            surface.ys_Origin(),
+            surface.ys_Right(),
+            surface.ys_Up(),
+            cam,
+        );
         gl.vbo.subdata_bytes(gfx, 0, &data);
         gfx.bind_texture(0, texture);
-        gfx.draw_arrays(&gl.vao, &gl.program, DrawMode::Triangles, 0, 6);
+        gfx.draw_arrays(
+            &gl.vao,
+            &gl.program,
+            DrawMode::Triangles,
+            0,
+            TEXTURED_QUAD_VERTICES,
+        );
     }
 }
 

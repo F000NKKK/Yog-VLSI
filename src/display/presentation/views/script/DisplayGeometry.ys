@@ -1,0 +1,25 @@
+using System.Numerics;
+
+mod DisplayGeometry {
+    public static DisplaySurface OnFace(BlockPos position, string facing, f32 size, f32 height) {
+        let offset = 0.01f32;
+        let x = (f32)position.X;
+        let y = (f32)position.Y;
+        let z = (f32)position.Z;
+        let up = new Vector3(0.0f32, height, 0.0f32);
+        if (facing == "north") {
+            return new DisplaySurface(new Vector3(x + 1.0f32, y, z - offset),
+                new Vector3(-size, 0.0f32, 0.0f32), up);
+        }
+        if (facing == "east") {
+            return new DisplaySurface(new Vector3(x + 1.0f32 + offset, y, z + 1.0f32),
+                new Vector3(0.0f32, 0.0f32, -size), up);
+        }
+        if (facing == "west") {
+            return new DisplaySurface(new Vector3(x - offset, y, z),
+                new Vector3(0.0f32, 0.0f32, size), up);
+        }
+        return new DisplaySurface(new Vector3(x, y, z + 1.0f32 + offset),
+            new Vector3(size, 0.0f32, 0.0f32), up);
+    }
+}
