@@ -46,10 +46,11 @@ jobs:
       # are also required for the authored network registration service.
       # The display placement service consumes typed SDK region collections and
       # performs generated world writes using owned text expressions.
+      # Display world rendering uses the shared textured quad pipeline in yog-gfx.
       - uses: actions/checkout@v7
         with:
           repository: F000NKKK/Yog-Mod-Loader
-          ref: 1b61b147704c81863929b03354d6b936abfdc1bb
+          ref: 12ab20ec109fa26a764b93225886b1d2f57a68cd
           path: toolchain/Yog-Mod-Loader
       - name: Read pinned Substrate Data revision
         id: substrate-revision

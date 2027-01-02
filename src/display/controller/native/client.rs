@@ -4,11 +4,8 @@ use yog_api::sync::{LazyLock, Mutex};
 use yog_api::yog_ids::time::TICKS_PER_SECOND;
 
 use yog_api::core::BlockPos;
-use yog_api::gfx_core::{
-    DataType, DrawMode, TEXTURED_QUAD_BYTES, TEXTURED_QUAD_VERTICES, TEXTURED_VERTEX_STRIDE,
-    TEXTURED_VERTEX_UV_OFFSET, textured_quad_bytes,
-};
-use yog_api::gfx_gl::{Attrib, Buffer, ShaderProgram, VertexArray};
+use yog_api::gfx_core::textured_quad_bytes;
+use yog_api::gfx_gl::WorldQuadRenderer;
 use yog_api::graphics::Vec3;
 
 use yog_api::{GfxContext, Registry};
@@ -26,31 +23,8 @@ use frames::DisplayFrames;
 /// How often a turning picture is drawn again.
 const REDRAW_EVERY: Duration = Duration::from_millis(33);
 
-struct Gl {
-    program: ShaderProgram,
-    vao: VertexArray,
-    vbo: Buffer,
-}
-
 static SHOWN: LazyLock<Mutex<DisplayFrames>> = LazyLock::new(Default::default);
-static GL: Mutex<Option<Gl>> = Mutex::new(None);
-
-const VERT: &str = "#version 330 core
-layout(location = 0) in vec3 pos;
-layout(location = 1) in vec2 uv;
-uniform mat4 view_proj;
-out vec2 v_uv;
-void main() {
-v_uv = uv;
-gl_Position = view_proj * vec4(pos, 1.0);
-}";
-const FRAG: &str = "#version 330 core
-in vec2 v_uv;
-uniform sampler2D screen;
-out vec4 color;
-void main() {
-color = texture(screen, v_uv);
-}";
+static GL: Mutex<Option<WorldQuadRenderer>> = Mutex::new(None);
 
 fn received(frame: Frame) {
     SHOWN.lock().receive(frame, Instant::now());
@@ -82,28 +56,14 @@ fn render(gfx: &GfxContext) {
     }
     let mut gl = GL.lock();
     if gl.is_none() {
-        let Ok(program) = gfx.create_shader(VERT, FRAG) else {
+        let Ok(renderer) = WorldQuadRenderer::create(gfx) else {
             return;
         };
-        let vao = gfx.create_vao();
-        let vbo = gfx.create_buffer();
-        vbo.upload_bytes(gfx, &[0u8; TEXTURED_QUAD_BYTES], true);
-        let attrib = |index, components, offset| Attrib {
-            index,
-            components,
-            dtype: DataType::F32,
-            normalized: false,
-            stride: TEXTURED_VERTEX_STRIDE,
-            offset,
-        };
-        vao.attrib(gfx, &vbo, attrib(0, 3, 0));
-        vao.attrib(gfx, &vbo, attrib(1, 2, TEXTURED_VERTEX_UV_OFFSET));
-        *gl = Some(Gl { program, vao, vbo });
+        *gl = Some(renderer);
     }
     let Some(gl) = gl.as_ref() else { return };
     let cam = Vec3::from_array(gfx.camera_pos());
-    gl.program.uniform_mat4(gfx, "view_proj", &gfx.view_proj());
-    gl.program.uniform_1i(gfx, "screen", 0);
+    gl.begin(gfx);
     gfx.set_depth(true, true);
     gfx.set_blend(false, 0, 0);
     for s in shown.visible.values_mut() {
@@ -140,15 +100,7 @@ fn render(gfx: &GfxContext) {
             surface.ys_Up(),
             cam,
         );
-        gl.vbo.subdata_bytes(gfx, 0, &data);
-        gfx.bind_texture(0, texture);
-        gfx.draw_arrays(
-            &gl.vao,
-            &gl.program,
-            DrawMode::Triangles,
-            0,
-            TEXTURED_QUAD_VERTICES,
-        );
+        gl.draw(gfx, texture, &data);
     }
 }
 
