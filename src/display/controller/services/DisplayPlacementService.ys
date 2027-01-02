@@ -19,4 +19,17 @@ mod DisplayPlacementService {
         }
         return true;
     }
+
+    /// Create the complete picture first, then replace its anchor with the controller.
+    /// World writes have historically been best-effort; retain their exact ordering.
+    public static void Stand(string dimension, BlockPos origin, DisplayFootprint footprint, string facing) {
+        let suffix = "[facing=" + facing + "]";
+        new World(dimension).FillRegion(footprint.From, footprint.To, Blocks.DisplayPart + suffix);
+        new World(dimension).SetState(origin, Blocks.Display + suffix);
+    }
+
+    /// Remove exactly the old inclusive footprint before updating the display.
+    public static void Clear(string dimension, DisplayFootprint footprint) {
+        new World(dimension).FillRegion(footprint.From, footprint.To, "minecraft:air");
+    }
 }

@@ -2,7 +2,7 @@
 use super::{BlockPos, drain};
 use std::sync::Mutex;
 use yog_api::{Message, PlacedBlock};
-use yog_script_native::{YsDisplayFootprint, ys_Area, ys_Fits};
+use yog_script_native::{YsDisplayFootprint, ys_Area, ys_Clear, ys_Fits, ys_Stand};
 
 static BLOCKS: Mutex<Vec<PlacedBlock>> = Mutex::new(Vec::new());
 pub(super) fn reply() -> Vec<u8> {
@@ -89,4 +89,57 @@ pub(super) fn cases() {
     println!(
         "PASS {cases} display placement cases, dimensions, geometry, invalid old size and exact ScanRegion frames"
     );
+}
+
+/// Match the historical native resize sequence, including all best-effort
+/// failures and an exact ordered capture of the real SDK's packed request.
+pub(super) fn effects() {
+    let mut cases = 0;
+    for (facing, direction) in [
+        ("north", (-1, 0)),
+        ("south", (1, 0)),
+        ("east", (0, -1)),
+        ("west", (0, 1)),
+    ] {
+        for y in [-64, 64, 318, 319] {
+            let at = BlockPos::new(-16, y, 31);
+            for (old_size, size) in [(0, 1), (8, 2), (1, 8)] {
+                let old = area(at, direction, old_size);
+                let next = area(at, direction, size);
+                for dim in [
+                    "effects:ok",
+                    "effects:missing",
+                    "effects:refused",
+                    "effects:malformed",
+                    "玩家🌍",
+                ] {
+                    yog_api::event::world::fill_region(
+                        dim,
+                        old.0,
+                        old.1,
+                        yog_api::yog_ids::game::AIR,
+                    );
+                    yog_api::event::world::fill_region(
+                        dim,
+                        next.0,
+                        next.1,
+                        format!("yog-vlsi:display_part[facing={facing}]"),
+                    );
+                    yog_api::event::block::set_state(
+                        dim,
+                        at,
+                        format!("yog-vlsi:display[facing={facing}]"),
+                    );
+                    let expected = drain();
+                    ys_Clear(dim, YsDisplayFootprint::new(old.0, old.1));
+                    ys_Stand(dim, at, YsDisplayFootprint::new(next.0, next.1), facing);
+                    assert_eq!(drain(), expected);
+                    assert_eq!(expected.len(), 3);
+                    cases += 1;
+                }
+            }
+        }
+    }
+    assert_eq!(cases, 240);
+    println!("PASS {cases} display placement/removal effect sequences (720 exact packed calls)");
 }

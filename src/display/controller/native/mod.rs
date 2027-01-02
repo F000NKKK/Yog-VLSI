@@ -27,7 +27,7 @@ use yog_api::sync::{LazyLock, Mutex};
 use yog_api::Schema;
 use yog_api::yog_ids::{game, gamemode};
 use yog_api::{BlockPos, EventPhase, Registry};
-use yog_script_native::{YsDisplayFootprint, ys_Area, ys_Fits};
+use yog_script_native::{YsDisplayFootprint, ys_Area, ys_Clear, ys_Fits, ys_Stand};
 
 use crate::cables;
 use crate::content::Blocks;
@@ -153,12 +153,7 @@ pub fn configure(dim: &str, pos: BlockPos, size: u16, channel: u16) -> Result<()
     if !ys_Fits(dim, pos, requested, old) {
         return Err(());
     }
-    yog_api::event::world::fill_region(
-        dim,
-        old.ys_From(),
-        old.ys_To(),
-        yog_api::yog_ids::game::AIR,
-    );
+    ys_Clear(dim, old);
     d.size = size;
     stand(dim, pos, d);
     Ok(())
@@ -180,17 +175,7 @@ impl Facing {
 /// Stands a Display's parts in its box and the Display at its corner.
 fn stand(dim: &str, pos: BlockPos, d: &Display) {
     let b = ys_Area(pos, d.facing.word(), i32::from(d.size));
-    yog_api::event::world::fill_region(
-        dim,
-        b.ys_From(),
-        b.ys_To(),
-        format!("{}[facing={}]", Blocks::DISPLAY_PART, d.facing.word()),
-    );
-    yog_api::event::block::set_state(
-        dim,
-        pos,
-        format!("{}[facing={}]", Blocks::DISPLAY, d.facing.word()),
-    );
+    ys_Stand(dim, pos, b, d.facing.word());
 }
 
 /// The Display whose box holds `pos`.
@@ -416,7 +401,7 @@ fn broken(e: &yog_api::event::block::Break, part: bool) {
     let key = (e.dimension.clone(), at.x, at.y, at.z);
     if let Some(d) = DISPLAYS.lock().remove(&key) {
         let b = ys_Area(at, d.facing.word(), i32::from(d.size));
-        yog_api::event::world::fill_region(&e.dimension, b.ys_From(), b.ys_To(), game::AIR);
+        ys_Clear(&e.dimension, b);
         if part && !creative(&e.player_name) {
             yog_api::event::player::give_item(&e.player_name, Blocks::DISPLAY, 1u32);
         }
