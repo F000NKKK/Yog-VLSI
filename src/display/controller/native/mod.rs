@@ -47,7 +47,7 @@ static NEXT_INSTANCE: AtomicU64 = AtomicU64::new(1);
 
 fn next_instance() -> u64 {
     NEXT_INSTANCE
-        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
+        .try_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
         .expect("display instance IDs exhausted")
 }
 
@@ -99,14 +99,16 @@ impl Display {
         }
     }
 
-    fn delivery_stamp(&self) -> (u64, u64, u16, Facing) {
+    fn delivery_stamp(&self) -> DeliveryStamp {
         (self.instance, self.gpu.version, self.size, self.facing)
     }
 }
 
 static DISPLAYS: LazyLock<Mutex<HashMap<Key, Display>>> = LazyLock::new(Default::default);
-/// What each player was last sent: incarnation, frame version and geometry.
-static SENT: LazyLock<Mutex<HashMap<(String, Key), (u64, u64, u16, Facing)>>> =
+/// Incarnation, frame version, size and facing in the delivery ledger.
+type DeliveryStamp = (u64, u64, u16, Facing);
+/// What each player was last sent.
+static SENT: LazyLock<Mutex<HashMap<(String, Key), DeliveryStamp>>> =
     LazyLock::new(Default::default);
 static TICKS: Mutex<u64> = Mutex::new(0);
 static BUS: LazyLock<yog_script_native::YsDisplayBusService> = LazyLock::new(|| {
