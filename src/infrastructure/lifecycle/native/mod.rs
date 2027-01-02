@@ -3,15 +3,18 @@ use crate::{
     board, cables, display, editor,
     ui::{self, port, workbench},
 };
-use yog_api::Registry;
+use yog_api::{Registry, di::Scope};
 
 #[yog_api::script_export(ServerLifecycleHost)]
-pub(crate) fn register(registry: &mut Registry) {
-    registry.on::<yog_api::event::server::game::Tick, _>(|_, _| {
+pub(crate) fn register(registry: &mut Registry, services: &Scope) {
+    let display_bus = services
+        .resolve::<yog_script_native::YsDisplayBusService>()
+        .expect("DisplayBusService registered by Mod.ys");
+    registry.on::<yog_api::event::server::game::Tick, _>(move |_, _| {
         yog_script_native::ys_ServerTick(
             cables::tick_inputs,
             board::tick,
-            display::tick,
+            || display::tick(&display_bus),
             cables::tick_outputs,
             workbench::tick,
         );

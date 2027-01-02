@@ -116,9 +116,6 @@ static DISPLAYS: LazyLock<Mutex<HashMap<Key, Display>>> = LazyLock::new(Default:
 static SENT: LazyLock<Mutex<HashMap<(String, Key), YsDisplayFrameStamp>>> =
     LazyLock::new(Default::default);
 static TICKS: Mutex<u64> = Mutex::new(0);
-static BUS: LazyLock<yog_script_native::YsDisplayBusService> = LazyLock::new(|| {
-    yog_script_native::YsDisplayBusService::new(cables::DIGITAL, i32::from(cables::BUS_CHANNELS))
-});
 
 /// What a client is sent: a Display and what it shows.
 #[derive(Debug, Clone, Schema)]
@@ -151,12 +148,18 @@ pub fn get(dim: &str, pos: BlockPos) -> Option<Display> {
 
 /// Sets a Display's size and first channel; a size that doesn't fit is
 /// refused (`Err`), the channel set all the same.
-pub fn configure(dim: &str, pos: BlockPos, size: u16, channel: u16) -> Result<(), ()> {
+pub fn configure(
+    bus: &yog_script_native::YsDisplayBusService,
+    dim: &str,
+    pos: BlockPos,
+    size: u16,
+    channel: u16,
+) -> Result<(), ()> {
     let mut displays = DISPLAYS.lock();
     let Some(d) = displays.get_mut(&(dim.to_string(), pos.x, pos.y, pos.z)) else {
         return Ok(());
     };
-    d.channel = BUS.ys_FirstChannel(i32::from(channel)) as u16;
+    d.channel = bus.ys_FirstChannel(i32::from(channel)) as u16;
     let size = size.clamp(1, MAX_SIZE);
     if size == d.size {
         return Ok(());
@@ -206,7 +209,7 @@ pub fn owner(dim: &str, pos: BlockPos) -> Option<BlockPos> {
 
 /// The bus's writes into the GPUs, after the ALUs stepped; then what they
 /// show out to the players near them.
-pub fn tick() {
+pub fn tick(bus: &yog_script_native::YsDisplayBusService) {
     let n = {
         let mut t = TICKS.lock();
         *t += 1;
@@ -229,7 +232,7 @@ pub fn tick() {
                     crate::content::Blocks::DIGITAL_CABLE,
                 );
             }
-            if let Some(error) = BUS.ys_Tick(
+            if let Some(error) = bus.ys_Tick(
                 dim,
                 pos,
                 i32::from(d.channel),

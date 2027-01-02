@@ -7,7 +7,7 @@ mod script;
 use std::collections::HashMap;
 use yog_api::Schema;
 use yog_api::sync::{LazyLock, Mutex};
-use yog_api::{BlockPos, EventPhase, Registry};
+use yog_api::{BlockPos, EventPhase, Registry, di::Scope};
 
 use crate::cables::BUS_CHANNELS;
 use crate::content::Blocks;
@@ -85,7 +85,10 @@ pub fn invalidate_pending(dimension: &str, pos: BlockPos) {
 }
 
 #[yog_api::script_export(DisplayViewHost)]
-pub fn setup(registry: &mut Registry) {
+pub fn setup(registry: &mut Registry, services: &Scope) {
+    let display_bus = services
+        .resolve::<yog_script_native::YsDisplayBusService>()
+        .expect("DisplayBusService registered by Mod.ys");
     script::setup(registry);
 
     registry.on_client_packet(CHANNEL, |ev| {
@@ -94,7 +97,7 @@ pub fn setup(registry: &mut Registry) {
         }
     });
 
-    registry.on_packet(CHANNEL, |ev| {
+    registry.on_packet(CHANNEL, move |ev| {
         let Ok(edit) = yog_api::yog_data::read_bytes::<DisplayEdit>(&ev.payload) else {
             return;
         };
@@ -121,7 +124,8 @@ pub fn setup(registry: &mut Registry) {
             }
             pending.remove(&ev.player);
         }
-        if display::configure(&edit.dimension, pos, edit.size, edit.channel).is_err() {
+        if display::configure(&display_bus, &edit.dimension, pos, edit.size, edit.channel).is_err()
+        {
             yog_api::event::chat::actionbar(&ev.player, Strings::display_no_room(edit.size));
         }
     });

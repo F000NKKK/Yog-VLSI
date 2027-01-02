@@ -1,13 +1,14 @@
 using Yog;
+using System.DependencyInjection;
 
 /// Component registration for the authored mod.
 public sealed class Lifecycle {
-    public static void Initialize(ref Registry registry) {
+    public static void Initialize(ref Registry registry, in Scope services) {
         WorkbenchHost.Setup(ref registry);
         AluHost.Setup(ref registry);
         BoardHost.Setup(ref registry);
         PortHost.Setup(ref registry);
-        DisplayViewHost.Setup(ref registry);
+        DisplayViewHost.Setup(ref registry, in services);
         DisplayHost.Register(ref registry);
         EditorHost.Register(ref registry);
         CommandsHost.Register(ref registry);

@@ -1,0 +1,8 @@
+/// Stable capability identifiers and physical bus limits shared by every cable consumer.
+/// Compile-time values, with no runtime state or service locator.
+public sealed class CableNetworkContract {
+    public const string Analog = "yog-vlsi:analog";
+    public const string Digital = "yog-vlsi:digital";
+    public const u8 SideChannel = 0u8;
+    public const u16 BusChannels = 256u16;
+}

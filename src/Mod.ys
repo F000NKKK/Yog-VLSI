@@ -5,12 +5,14 @@ using System.DependencyInjection;
 /// The standard authored mod entry point; the loader owns the composition root.
 public sealed class Mod {
     public static void ConfigureServices(ref ContainerBuilder builder) {
+        builder.Register<DisplayBusService>(Lifetime.Singleton, () => new Shared<DisplayBusService>(
+            new DisplayBusService(CableNetworkContract.Digital, (i32)CableNetworkContract.BusChannels)));
     }
 
     public static void Register(ref Registry registry, in Scope services) {
         GameLog.Write(LogLevel.Information, "yog-vlsi", "initializing VLSI microchip system...", null);
-        Lifecycle.Initialize(ref registry);
-        ServerLifecycleHost.Register(ref registry);
+        Lifecycle.Initialize(ref registry, in services);
+        ServerLifecycleHost.Register(ref registry, in services);
         GameLog.Write(LogLevel.Information, "yog-vlsi", "ready.", null);
     }
 }

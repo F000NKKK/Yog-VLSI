@@ -22,12 +22,12 @@ use crate::content::Blocks;
 use yog_api::Schema;
 use yog_api::{BlockPos, EventPhase, Registry};
 
-pub const ANALOG: &str = "yog-vlsi:analog";
-pub const DIGITAL: &str = "yog-vlsi:digital";
+pub const ANALOG: &str = yog_script_native::YsCableNetworkContract::k_Analog;
+pub const DIGITAL: &str = yog_script_native::YsCableNetworkContract::k_Digital;
 /// The channel an ALU side's level travels on.
-pub const SIDE_CHANNEL: u8 = 0;
+pub const SIDE_CHANNEL: u8 = yog_script_native::YsCableNetworkContract::k_SideChannel;
 /// A digital bus's channels (an ALU's tier sees the first of them).
-pub const BUS_CHANNELS: u16 = 256;
+pub const BUS_CHANNELS: u16 = yog_script_native::YsCableNetworkContract::k_BusChannels;
 
 /// A Redstone Port.
 #[derive(Debug, Clone, PartialEq, Eq, Schema)]
