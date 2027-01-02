@@ -4,9 +4,7 @@ use yog_api::sync::{LazyLock, Mutex};
 use yog_api::yog_ids::time::TICKS_PER_SECOND;
 
 use yog_api::core::BlockPos;
-use yog_api::gfx_core::textured_quad_bytes;
 use yog_api::gfx_gl::WorldQuadRenderer;
-use yog_api::graphics::Vec3;
 
 use yog_api::{GfxContext, Registry};
 
@@ -62,7 +60,6 @@ fn render(gfx: &GfxContext) {
         *gl = Some(renderer);
     }
     let Some(gl) = gl.as_ref() else { return };
-    let cam = Vec3::from_array(gfx.camera_pos());
     gl.begin(gfx);
     gfx.set_depth(true, true);
     gfx.set_blend(false, 0, 0);
@@ -94,13 +91,7 @@ fn render(gfx: &GfxContext) {
             size,
             size / s.aspect,
         );
-        let data = textured_quad_bytes(
-            surface.ys_Origin(),
-            surface.ys_Right(),
-            surface.ys_Up(),
-            cam,
-        );
-        gl.draw(gfx, texture, &data);
+        surface.ys_Draw(&gl.surface(gfx, texture));
     }
 }
 

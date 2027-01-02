@@ -1,10 +1,16 @@
 using System.Numerics;
+using Yog.Graphics;
 
 /// A display's origin and axes in world-space block coordinates.
 public readonly struct DisplaySurface(Vector3 origin, Vector3 right, Vector3 up) {
     public readonly Vector3 Origin = origin;
     public readonly Vector3 Right = right;
     public readonly Vector3 Up = up;
+
+    /// Draw on the host's currently bound picture, without owning its texture.
+    public readonly void Draw(in IWorldSurface target) {
+        target.Draw(Origin, Right, Up);
+    }
 
     public static DisplaySurface OnFace(BlockPos position, string facing, f32 size, f32 height) {
         let offset = 0.01f32;

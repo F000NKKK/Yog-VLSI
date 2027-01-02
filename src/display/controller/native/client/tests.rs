@@ -1,5 +1,9 @@
 use super::super::Facing;
 use super::*;
+use std::cell::RefCell;
+use yog_api::gfx_core::textured_quad_bytes;
+use yog_api::gfx_gl::WorldSurface;
+use yog_api::graphics::Vec3;
 
 /// Before migration: independently compute all six interleaved vertices.
 fn reference(pos: BlockPos, facing: Facing, size: f32, height: f32, cam: Vec3) -> Vec<u8> {
@@ -29,6 +33,19 @@ fn reference(pos: BlockPos, facing: Facing, size: f32, height: f32, cam: Vec3) -
     result
 }
 
+struct Capture {
+    camera: Vec3,
+    vertices: RefCell<Vec<u8>>,
+}
+
+impl WorldSurface for Capture {
+    fn draw(&self, origin: Vec3, right: Vec3, up: Vec3) {
+        self.vertices
+            .borrow_mut()
+            .extend(textured_quad_bytes(origin, right, up, self.camera));
+    }
+}
+
 #[test]
 fn display_world_surface_matches_original_packed_vertices() {
     for facing in [Facing::N, Facing::S, Facing::E, Facing::W] {
@@ -49,14 +66,13 @@ fn display_world_surface_matches_original_packed_vertices() {
                         Vec3::new(-2e7, 32.0, 2e7),
                     ] {
                         let surface = YsDisplaySurface::ys_OnFace(at, facing.word(), size, height);
+                        let target = Capture {
+                            camera: cam,
+                            vertices: RefCell::new(Vec::new()),
+                        };
+                        surface.ys_Draw(&target);
                         assert_eq!(
-                            textured_quad_bytes(
-                                surface.ys_Origin(),
-                                surface.ys_Right(),
-                                surface.ys_Up(),
-                                cam
-                            )
-                            .as_slice(),
+                            target.vertices.into_inner(),
                             reference(at, facing, size, height, cam),
                             "{at:?} {facing:?} {size} {aspect} {cam:?}"
                         );
