@@ -44,10 +44,12 @@ jobs:
       # generated YUI lifecycle hooks, readonly value structs and common GFX clipping.
       # Tagged dependency enums, nullable text and generated content declarations
       # are also required for the authored network registration service.
+      # The display placement service consumes typed SDK region collections and
+      # performs generated world writes using owned text expressions.
       - uses: actions/checkout@v7
         with:
           repository: F000NKKK/Yog-Mod-Loader
-          ref: b036eba6c86a0b92423e877e026283f7785b41d1
+          ref: 144e396252784253f944c1dfc534cb74de24a352
           path: toolchain/Yog-Mod-Loader
       - name: Read pinned Substrate Data revision
         id: substrate-revision

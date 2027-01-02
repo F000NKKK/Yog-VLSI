@@ -825,9 +825,9 @@ dependencies = [
 
 [[package]]
 name = "yog-api"
-version = "0.110.12"
+version = "0.110.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c0216bd976c9e5c15a4ebae1d4d1242a37f73bd82bde832df457933412192166"
+checksum = "89f0ac37d81ef7b1a98dce7c3257135bb559a559ca0eeb50e3a237c5d1afee2c"
 dependencies = [
  "ctor",
  "substrate-data",
@@ -972,9 +972,9 @@ dependencies = [
 
 [[package]]
 name = "yog-event"
-version = "0.16.5"
+version = "0.16.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fccd2e2f153a1537dda2dfe95eff569df405708d3d0713ebc33248fa65eda0aa"
+checksum = "57f9026e350b70d7167ac8b54707e6b1821f7ca74967bfb764786df90a9c4dfe"
 dependencies = [
  "pastey",
  "substrate-data",
@@ -1059,9 +1059,9 @@ dependencies = [
 
 [[package]]
 name = "yog-interop"
-version = "0.30.4"
+version = "0.30.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e31a6060f6d4845cdd4f378c4eadd51bc613ba94b40c915dd8df7748906213be"
+checksum = "8df30b5315aaf872ff4f2e202cfd8eecec6d5103f58b6ff850c50ff2ef06f53b"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1139,7 +1139,7 @@ dependencies = [
 
 [[package]]
 name = "yog-script-native"
-version = "0.64.14"
+version = "0.64.18"
 dependencies = [
  "yog-api",
  "yog-di",
