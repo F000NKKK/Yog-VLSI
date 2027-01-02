@@ -1,5 +1,29 @@
 // World operations for the editor shell. Geometry remains independent of the SDK.
 mod EditorWorld {
+    /// Place the barrier before the visible skin. The interior is owned by the session.
+    public static void BuildShell(string dimension, EditorRoom room) {
+        FillShell(dimension, room.Bounds(1), "minecraft:barrier");
+        let grid = new EditorSkinGrid(room.Bounds(0));
+        let skin = room.Bounds(2);
+        for (let mut index = 0; index < 6; index += 1) {
+            PaintSkin(dimension, grid.ForFace(skin.ShellFace(index)));
+        }
+    }
+
+    /// Erase both shell layers after the session has cleared occupied interior cells.
+    public static void EraseShell(string dimension, EditorRoom room) {
+        FillShell(dimension, room.Bounds(1), "minecraft:air");
+        FillShell(dimension, room.Bounds(2), "minecraft:air");
+    }
+
+    private static void FillShell(string dimension, EditorRegion region, string material) {
+        let world = new World(dimension);
+        for (let mut index = 0; index < 6; index += 1) {
+            let face = region.ShellFace(index);
+            world.FillRegion(Start(face), End(face), material);
+        }
+    }
+
     /// Apply the ordered skin plan directly through the shared world SDK.
     /// A refused write does not skip later grid lines or intersections.
     public static void PaintSkin(string dimension, EditorGridFace plan) {

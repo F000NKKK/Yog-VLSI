@@ -29,9 +29,8 @@ use yog_api::Schema;
 use yog_api::yog_ids::{game, gamemode, id, ns};
 use yog_api::{BlockPos, EventPhase, Registry};
 use yog_script_native::{
-    YsEditorRegion, YsEditorRoom, YsEditorSkinGrid, ys_ReadEditorEntityData,
-    ys_ReadEditorPlayerData, ys_ReadEditorPlayerGamemode, ys_ReadEditorPlayerUuid,
-    ys_WriteEditorEntityData,
+    YsEditorRegion, YsEditorRoom, ys_ReadEditorEntityData, ys_ReadEditorPlayerData,
+    ys_ReadEditorPlayerGamemode, ys_ReadEditorPlayerUuid, ys_WriteEditorEntityData,
 };
 
 #[cfg(test)]
@@ -196,16 +195,10 @@ fn interior(origin_x: i32, origin_z: i32, size: i32) -> (BlockPos, BlockPos) {
     positions(room(origin_x, origin_z, size).ys_Bounds(0))
 }
 
-/// Preserve the world's write order: floor, ceiling, west, east, north, south.
+/// Enumerate authored shell geometry for the host tests.
+#[cfg(test)]
 fn faces(region: YsEditorRegion) -> [YsEditorRegion; 6] {
-    [
-        region.ys_Face(1, false),
-        region.ys_Face(1, true),
-        region.ys_Face(0, false),
-        region.ys_Face(0, true),
-        region.ys_Face(2, false),
-        region.ys_Face(2, true),
-    ]
+    std::array::from_fn(|index| region.ys_ShellFace(index as i32))
 }
 
 /// Wraps the lane's cube in its barrier shell and the skin that shows it,
@@ -214,14 +207,7 @@ fn build_room(origin_x: i32, origin_z: i32, size: i32) {
     let room = room(origin_x, origin_z, size);
     let interior = room.ys_Bounds(0);
     let (lo, hi) = positions(interior);
-    for face in faces(room.ys_Bounds(1)) {
-        let (from, to) = positions(face);
-        yog_api::event::world::fill_region(DIMENSION_ID, from, to, WALL);
-    }
-    let grid = YsEditorSkinGrid::new(interior);
-    for face in faces(room.ys_Bounds(2)) {
-        yog_script_native::ys_PaintSkin(DIMENSION_ID, grid.ys_ForFace(face));
-    }
+    yog_script_native::ys_BuildShell(DIMENSION_ID, room);
     // What a previous design left inside.
     clear_room_blocks(lo, hi);
 }
@@ -547,13 +533,7 @@ fn remove_room(origin_x: i32, origin_z: i32, size: i32) {
     let room = room(origin_x, origin_z, size);
     let (lo, hi) = positions(room.ys_Bounds(0));
     clear_room_blocks(lo, hi);
-    for face in faces(room.ys_Bounds(1))
-        .into_iter()
-        .chain(faces(room.ys_Bounds(2)))
-    {
-        let (from, to) = positions(face);
-        yog_api::event::world::fill_region(DIMENSION_ID, from, to, game::AIR);
-    }
+    yog_script_native::ys_EraseShell(DIMENSION_ID, room);
     board::forget_in(DIMENSION_ID, lo, hi);
 }
 

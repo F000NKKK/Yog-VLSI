@@ -823,6 +823,7 @@ fn main() {
     display_audience::cases();
     display_audience::removals();
     editor_skin::cases();
+    editor_skin::shell_cases();
     editor_data_cases();
     editor_player_cases();
     let mut checks = 0;

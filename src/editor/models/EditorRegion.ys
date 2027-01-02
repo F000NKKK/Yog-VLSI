@@ -9,6 +9,10 @@ public record EditorRegion(i32 MinX, i32 MinY, i32 MinZ, i32 MaxX, i32 MaxY, i32
         axis == 1 && !upper ? MinY : MaxY,
         axis == 2 && !upper ? MinZ : MaxZ);
 
+    /// Shell order: floor, ceiling, west, east, north, south (0 through 5).
+    public readonly EditorRegion ShellFace(i32 index) =>
+        Face(index < 2 ? 1 : index < 4 ? 0 : 2, (index % 2) != 0);
+
     public readonly i32 Lower(i32 axis) => axis == 0 ? MinX : axis == 1 ? MinY : MinZ;
     public readonly i32 Upper(i32 axis) => axis == 0 ? MaxX : axis == 1 ? MaxY : MaxZ;
 
