@@ -2,6 +2,7 @@
 // No game or world state is involved.
 use std::{ffi::c_void, ptr, sync::Mutex};
 mod display_bus;
+mod display_placement;
 mod named_port;
 use yog_abi::{
     ABI_VERSION, YogApi, YogBus, YogBytes, YogGfxApi, YogHandlerFn, YogReply, YogStatus, YogStr,
@@ -10,6 +11,7 @@ use yog_abi::{
 use yog_api::event::block::{RedstonePower, SetRedstoneOutput, State};
 use yog_api::event::entity::{Nbt, SetNbt};
 use yog_api::event::player::Info;
+use yog_api::event::world::ScanRegion;
 use yog_api::{BlockPos, Message, PlayerInfo, Registry, Schema, Service};
 use yog_script_native::{
     ys_CableIndex, ys_ClearChannel, ys_ClearInput, ys_ConfigurePort, ys_IsPort, ys_ReadInput,
@@ -21,6 +23,7 @@ enum Call {
     Read(String, BlockPos),
     Write(String, BlockPos, i32),
     State(String, BlockPos),
+    ScanRegion(String, BlockPos, BlockPos, Vec<u8>),
     PipeRefresh(String, BlockPos, Vec<u8>),
     PipeNetwork(String, String, BlockPos, Vec<u8>),
     PipeLevel(String, String, BlockPos, u8, Vec<u8>),
@@ -108,6 +111,21 @@ unsafe extern "C" fn call(
             return status::NO_HANDLER;
         }
         frame
+    } else if id == address(ScanRegion::ADDRESS) {
+        let Some(r) = ScanRegion::from_bytes(bytes) else {
+            return status::BAD_PAYLOAD;
+        };
+        CALLS.lock().unwrap().push(Call::ScanRegion(
+            r.dim.clone(),
+            r.from,
+            r.to,
+            bytes.to_vec(),
+        ));
+        match r.dim.as_str() {
+            "placement:missing" => return status::NO_HANDLER,
+            "placement:malformed" => vec![255],
+            _ => display_placement::reply(),
+        }
     } else if id == address("yog-pipes:level") {
         let Some(r) = LevelRequest::from_bytes(bytes) else {
             return status::BAD_PAYLOAD;
@@ -717,6 +735,7 @@ fn main() {
     routing_cases();
     service_cases(p);
     display_bus::cases(p);
+    display_placement::cases();
     editor_data_cases();
     editor_player_cases();
     let mut checks = 0;

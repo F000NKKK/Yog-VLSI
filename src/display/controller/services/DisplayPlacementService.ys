@@ -1,0 +1,22 @@
+mod DisplayPlacementService {
+    public static DisplayFootprint Area(BlockPos origin, string facing, i32 size) {
+        let n = size - 1;
+        let x = origin.X + (facing == "south" ? n : facing == "north" ? -n : 0);
+        let z = origin.Z + (facing == "west" ? n : facing == "east" ? -n : 0);
+        return new DisplayFootprint(
+            new BlockPos(Math.Min(origin.X, x), origin.Y, Math.Min(origin.Z, z)),
+            new BlockPos(Math.Max(origin.X, x), origin.Y + n, Math.Max(origin.Z, z)));
+    }
+
+    /// The previous footprint is just the anchor during initial placement.
+    public static bool Fits(string dimension, BlockPos origin, DisplayFootprint requested,
+            DisplayFootprint previous) {
+        if (requested.To.Y > 319) { return false; }
+        let blocks = new World(dimension).ScanRegion(requested.From, requested.To);
+        foreach (let placed in blocks) {
+            let at = placed.Pos;
+            if (at != origin && !previous.Contains(at)) { return false; }
+        }
+        return true;
+    }
+}

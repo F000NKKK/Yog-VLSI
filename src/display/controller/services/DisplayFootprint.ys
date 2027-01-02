@@ -1,0 +1,8 @@
+/// Inclusive world-space footprint shared by placement, resizing and lookup.
+/// The SDK's BlockPos carries coordinates without a duplicate vector type.
+public record DisplayFootprint(BlockPos From, BlockPos To) {
+    public readonly bool Contains(BlockPos position) =>
+        position.X >= From.X && position.X <= To.X &&
+        position.Y >= From.Y && position.Y <= To.Y &&
+        position.Z >= From.Z && position.Z <= To.Z;
+}

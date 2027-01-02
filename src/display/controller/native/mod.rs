@@ -27,6 +27,7 @@ use yog_api::sync::{LazyLock, Mutex};
 use yog_api::Schema;
 use yog_api::yog_ids::{game, gamemode};
 use yog_api::{BlockPos, EventPhase, Registry};
+use yog_script_native::{YsDisplayFootprint, ys_Area, ys_Fits};
 
 use crate::cables;
 use crate::content::Blocks;
@@ -147,11 +148,17 @@ pub fn configure(dim: &str, pos: BlockPos, size: u16, channel: u16) -> Result<()
     if size == d.size {
         return Ok(());
     }
-    let old = area(pos, d.facing, d.size);
-    if !fits(dim, pos, d.facing, size, Some(old)) {
+    let old = ys_Area(pos, d.facing.word(), i32::from(d.size));
+    let requested = ys_Area(pos, d.facing.word(), i32::from(size));
+    if !ys_Fits(dim, pos, requested, old) {
         return Err(());
     }
-    yog_api::event::world::fill_region(dim, old.0, old.1, yog_api::yog_ids::game::AIR);
+    yog_api::event::world::fill_region(
+        dim,
+        old.ys_From(),
+        old.ys_To(),
+        yog_api::yog_ids::game::AIR,
+    );
     d.size = size;
     stand(dim, pos, d);
     Ok(())
@@ -168,70 +175,15 @@ impl Facing {
             Facing::W => "west",
         }
     }
-
-    /// Right, seen from in front.
-    fn right(self) -> (i32, i32) {
-        match self {
-            Facing::S => (1, 0),
-            Facing::N => (-1, 0),
-            Facing::E => (0, -1),
-            Facing::W => (0, 1),
-        }
-    }
-}
-
-/// The box a Display's picture fills: from its block (bottom left, seen from
-/// the front) `size` blocks right and up.
-fn area(pos: BlockPos, facing: Facing, size: u16) -> (BlockPos, BlockPos) {
-    let n = size as i32 - 1;
-    let (dx, dz) = facing.right();
-    let far = (pos.x + dx * n, pos.y + n, pos.z + dz * n);
-    (
-        BlockPos {
-            x: pos.x.min(far.0),
-            y: pos.y,
-            z: pos.z.min(far.2),
-        },
-        BlockPos {
-            x: pos.x.max(far.0),
-            y: far.1,
-            z: pos.z.max(far.2),
-        },
-    )
-}
-
-fn inside(b: (BlockPos, BlockPos), p: BlockPos) -> bool {
-    (b.0.x..=b.1.x).contains(&p.x)
-        && (b.0.y..=b.1.y).contains(&p.y)
-        && (b.0.z..=b.1.z).contains(&p.z)
-}
-
-/// The world's top, a Display may not reach past.
-const WORLD_TOP: i32 = 319;
-
-/// Whether a picture `size` blocks a side fits at `pos`: nothing in its box
-/// but the Display itself and, resizing, the blocks it stands in now (`own`).
-fn fits(
-    dim: &str,
-    pos: BlockPos,
-    facing: Facing,
-    size: u16,
-    own: Option<(BlockPos, BlockPos)>,
-) -> bool {
-    let b = area(pos, facing, size);
-    b.1.y <= WORLD_TOP
-        && yog_api::event::world::scan_region(dim, b.0, b.1)
-            .iter()
-            .all(|b| b.pos == pos || own.is_some_and(|o| inside(o, b.pos)))
 }
 
 /// Stands a Display's parts in its box and the Display at its corner.
 fn stand(dim: &str, pos: BlockPos, d: &Display) {
-    let b = area(pos, d.facing, d.size);
+    let b = ys_Area(pos, d.facing.word(), i32::from(d.size));
     yog_api::event::world::fill_region(
         dim,
-        b.0,
-        b.1,
+        b.ys_From(),
+        b.ys_To(),
         format!("{}[facing={}]", Blocks::DISPLAY_PART, d.facing.word()),
     );
     yog_api::event::block::set_state(
@@ -249,7 +201,8 @@ pub fn owner(dim: &str, pos: BlockPos) -> Option<BlockPos> {
             y: *y,
             z: *z,
         };
-        (d == dim && inside(area(at, disp.facing, disp.size), pos)).then_some(at)
+        (d == dim && ys_Area(at, disp.facing.word(), i32::from(disp.size)).ys_Contains(pos))
+            .then_some(at)
     })
 }
 
@@ -427,7 +380,13 @@ fn creative(player: &str) -> bool {
 fn placed(e: &yog_api::event::block::Place) {
     // It faces as it was placed.
     let d = Display::new(facing_of(&e.dimension, e.pos));
-    if !fits(&e.dimension, e.pos, d.facing, d.size, None) {
+    let requested = ys_Area(e.pos, d.facing.word(), i32::from(d.size));
+    if !ys_Fits(
+        &e.dimension,
+        e.pos,
+        requested,
+        YsDisplayFootprint::new(e.pos, e.pos),
+    ) {
         yog_api::event::block::set_state(&e.dimension, e.pos, game::AIR);
         if !creative(&e.player_name) {
             yog_api::event::player::give_item(&e.player_name, Blocks::DISPLAY, 1u32);
@@ -456,8 +415,8 @@ fn broken(e: &yog_api::event::block::Break, part: bool) {
     crate::ui::display::invalidate_pending(&e.dimension, at);
     let key = (e.dimension.clone(), at.x, at.y, at.z);
     if let Some(d) = DISPLAYS.lock().remove(&key) {
-        let b = area(at, d.facing, d.size);
-        yog_api::event::world::fill_region(&e.dimension, b.0, b.1, game::AIR);
+        let b = ys_Area(at, d.facing.word(), i32::from(d.size));
+        yog_api::event::world::fill_region(&e.dimension, b.ys_From(), b.ys_To(), game::AIR);
         if part && !creative(&e.player_name) {
             yog_api::event::player::give_item(&e.player_name, Blocks::DISPLAY, 1u32);
         }
@@ -510,7 +469,11 @@ mod tests {
             y: 64,
             z: -5,
         };
-        let b = |f| area(at, f, 3);
+        let footprint = |f: Facing| ys_Area(at, f.word(), 3);
+        let b = |f| {
+            let footprint = footprint(f);
+            (footprint.ys_From(), footprint.ys_To())
+        };
         // Seen from the south (it faces south), right is east.
         assert_eq!(
             b(Facing::S),
@@ -560,15 +523,12 @@ mod tests {
                 }
             )
         );
-        assert!(inside(
-            b(Facing::S),
-            BlockPos {
-                x: 11,
-                y: 65,
-                z: -5
-            }
-        ));
-        assert!(!inside(b(Facing::S), BlockPos { x: 9, y: 65, z: -5 }));
+        assert!(footprint(Facing::S).ys_Contains(BlockPos {
+            x: 11,
+            y: 65,
+            z: -5
+        }));
+        assert!(!footprint(Facing::S).ys_Contains(BlockPos { x: 9, y: 65, z: -5 }));
     }
 }
 
