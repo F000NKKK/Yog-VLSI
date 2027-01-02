@@ -1,35 +1,49 @@
 //! Owns the client display picture cache and retired GPU handles.
-use std::{
-    collections::HashMap,
-    time::{Duration, Instant},
-};
+use std::{collections::HashMap, time::Instant};
 use yog_api::gfx_gl::Texture;
+use yog_script_native::YsDisplayPlayback;
 
 use super::{Frame, Key};
 use crate::gpu;
 
+#[cfg(test)]
+use std::time::Duration;
+#[cfg(test)]
 const FORGET_AFTER: Duration = Duration::from_secs(3);
 
 pub(super) struct Shown {
     pub(super) frame: Frame,
-    heard: Instant,
-    pub(super) heard_at_creation: Instant,
-    pub(super) spins: bool,
+    pub(super) playback: YsDisplayPlayback,
     pub(super) texture: Option<Texture>,
-    pub(super) aspect: f32,
-    pub(super) drawn: Option<Instant>,
 }
 
-#[derive(Default)]
 pub(super) struct DisplayFrames {
     pub(super) visible: HashMap<Key, Shown>,
     pub(super) retired: Vec<Texture>,
     epoch: Option<(u64, u64)>,
-    tombstones: HashMap<Key, (u64, Instant)>,
+    clock: Instant,
+    tombstones: HashMap<Key, (u64, u64)>,
+}
+
+impl Default for DisplayFrames {
+    fn default() -> Self {
+        Self {
+            visible: HashMap::new(),
+            retired: Vec::new(),
+            epoch: None,
+            clock: Instant::now(),
+            tombstones: HashMap::new(),
+        }
+    }
 }
 
 impl DisplayFrames {
+    pub(super) fn timestamp(&self, now: Instant) -> u64 {
+        u64::try_from(now.saturating_duration_since(self.clock).as_nanos()).unwrap_or(u64::MAX)
+    }
+
     pub(super) fn receive(&mut self, frame: Frame, now: Instant) {
+        let now = self.timestamp(now);
         // A new server process can reuse incarnation counters. Transport
         // packets are ordered within a connection; never compare epochs.
         if self.epoch != Some(frame.epoch) {
@@ -63,7 +77,7 @@ impl DisplayFrames {
                 return;
             }
             if stamp.ys_Matches(previous) {
-                shown.heard = now;
+                shown.playback.ys_Heard(now);
                 return;
             }
         }
@@ -75,13 +89,9 @@ impl DisplayFrames {
         self.visible.insert(
             key,
             Shown {
+                playback: YsDisplayPlayback::new(now, frame.age, spins),
                 frame,
-                heard: now,
-                heard_at_creation: now,
-                spins,
                 texture,
-                aspect: 1.0,
-                drawn: None,
             },
         );
     }
@@ -114,10 +124,11 @@ impl DisplayFrames {
     }
 
     pub(super) fn expire(&mut self, now: Instant) {
+        let now = self.timestamp(now);
         self.tombstones
-            .retain(|_, (_, heard)| now.saturating_duration_since(*heard) < FORGET_AFTER);
+            .retain(|_, (_, heard)| !YsDisplayPlayback::ys_Expired(now, *heard));
         self.visible.retain(|_, shown| {
-            let keep = now.saturating_duration_since(shown.heard) < FORGET_AFTER;
+            let keep = !shown.playback.ys_IsExpired(now);
             if !keep && let Some(texture) = shown.texture.take() {
                 self.retired.push(texture);
             }

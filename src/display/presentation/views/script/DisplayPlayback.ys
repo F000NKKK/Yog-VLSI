@@ -1,0 +1,50 @@
+/// Playback and visibility of one received picture. Time is monotonic
+/// nanoseconds supplied by the host; textures remain owned by the renderer.
+public sealed class DisplayPlayback {
+    private const u64 RedrawInterval = 33000000u64;
+    private const u64 ExpirationInterval = 3000000000u64;
+    private readonly u64 _created;
+    private readonly u64 _age;
+    private readonly bool _spins;
+    private u64 _heard;
+    private u64 _lastDraw = 0u64;
+    private bool _drawn = false;
+    private f32 _aspect = 1.0f32;
+
+    public DisplayPlayback(u64 now, u64 age, bool spins) {
+        _created = now;
+        _heard = now;
+        _age = age;
+        _spins = spins;
+    }
+
+    public void Heard(u64 now) {
+        _heard = now;
+    }
+
+    public static bool Expired(u64 now, u64 heard) =>
+        Math.SaturatingSubtract(now, heard) >= ExpirationInterval;
+
+    public readonly bool IsExpired(u64 now) => Expired(now, _heard);
+
+    public readonly u64 Elapsed(u64 now) => Math.SaturatingSubtract(now, _created);
+
+    public readonly bool NeedsRedraw(u64 now) {
+        if (!_drawn) { return true; }
+        return _spins && Math.SaturatingSubtract(now, _lastDraw) >= RedrawInterval;
+    }
+
+    /// The host callback creates or replaces the actual texture and returns
+    /// its aspect. An unchanged still picture never invokes the callback.
+    public void Refresh(u64 now, f32 ticksPerSecond, Func<u64, f32> seconds,
+            Func<f32, f32> redraw) {
+        if (!NeedsRedraw(now)) { return; }
+        let ticks = (f32)_age + seconds(Elapsed(now)) * ticksPerSecond;
+        _aspect = redraw(ticks);
+        _lastDraw = now;
+        _drawn = true;
+    }
+
+    public readonly DisplaySurface Surface(BlockPos position, string facing, f32 size) =>
+        DisplaySurface.OnFace(position, facing, size, size / _aspect);
+}

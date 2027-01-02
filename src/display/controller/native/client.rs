@@ -9,6 +9,7 @@ use yog_api::gfx_gl::WorldQuadRenderer;
 use yog_api::{GfxContext, Registry};
 
 use super::{FRAME_CHANNEL, Frame, Key};
+#[cfg(test)]
 use yog_script_native::YsDisplaySurface;
 
 #[cfg(test)]
@@ -17,9 +18,6 @@ mod tests;
 mod frames;
 use crate::gpu;
 use frames::DisplayFrames;
-
-/// How often a turning picture is drawn again.
-const REDRAW_EVERY: Duration = Duration::from_millis(33);
 
 static SHOWN: LazyLock<Mutex<DisplayFrames>> = LazyLock::new(Default::default);
 static GL: Mutex<Option<WorldQuadRenderer>> = Mutex::new(None);
@@ -63,34 +61,27 @@ fn render(gfx: &GfxContext) {
     gl.begin(gfx);
     gfx.set_depth(true, true);
     gfx.set_blend(false, 0, 0);
+    let now = shown.timestamp(now);
     for s in shown.visible.values_mut() {
-        let stale = match s.drawn {
-            None => true,
-            Some(at) => s.spins && now - at >= REDRAW_EVERY,
-        };
-        if stale {
-            let ticks = s.frame.age as f32
-                + now
-                    .saturating_duration_since(s.heard_at_creation)
-                    .as_secs_f32()
-                    * TICKS_PER_SECOND as f32;
-            let (w, h, pixels) = gpu::render(&s.frame.ops, ticks);
-            if let Some(t) = s.texture.take() {
-                gfx.delete_texture(t);
-            }
-            s.texture = Some(gfx.create_texture_rgba(w as u32, h as u32, &pixels, false));
-            s.aspect = w as f32 / h as f32;
-            s.drawn = Some(now);
-        }
+        s.playback.ys_Refresh(
+            now,
+            TICKS_PER_SECOND as f32,
+            |nanos| Duration::from_nanos(nanos).as_secs_f32(),
+            |ticks| {
+                let (w, h, pixels) = gpu::render(&s.frame.ops, ticks);
+                if let Some(t) = s.texture.take() {
+                    gfx.delete_texture(t);
+                }
+                s.texture = Some(gfx.create_texture_rgba(w as u32, h as u32, &pixels, false));
+                w as f32 / h as f32
+            },
+        );
         let Some(texture) = &s.texture else { continue };
         let size = s.frame.size as f32;
         let (x, y, z) = s.frame.pos;
-        let surface = YsDisplaySurface::ys_OnFace(
-            BlockPos { x, y, z },
-            s.frame.facing.word(),
-            size,
-            size / s.aspect,
-        );
+        let surface = s
+            .playback
+            .ys_Surface(BlockPos { x, y, z }, s.frame.facing.word(), size);
         surface.ys_Draw(&gl.surface(gfx, texture));
     }
 }

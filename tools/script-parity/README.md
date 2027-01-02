@@ -809,3 +809,9 @@ without the ALU-specific clamp; the output reads Pipes only when configured
 as output and preserves the historical zero fallback. The prior Rust
 `emit`, `level` and `refresh` calls have all been removed from the mod
 source. Remaining Rust Pipes operations are registration and network-info.
+
+`run-display-frame-stamp-local.sh` compiles the authored frame stamp, surface
+and playback against the source SDK on JVM 21. The oracle checks 800,000
+unsigned frame-identity combinations and 2,016 playback steps, including the
+33 ms redraw boundary, refresh without restarting animation, expiry, full
+u64 frame age and the exact aspect of the drawn surface.

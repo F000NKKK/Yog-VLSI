@@ -6,11 +6,11 @@ fn main() {
     let [root, api, javac, work] = args.as_slice() else {
         panic!("mod, API jar, javac, work directory required")
     };
-    let sources = vec![(
-        "DisplayFrameStamp.ys".to_owned(),
-        fs::read_to_string(root.join("src/display/controller/services/DisplayFrameStamp.ys"))
-            .unwrap(),
-    )];
+    let sources = [
+        ("DisplayFrameStamp.ys", "src/display/controller/services/DisplayFrameStamp.ys"),
+        ("DisplaySurface.ys", "src/display/presentation/views/script/DisplaySurface.ys"),
+        ("DisplayPlayback.ys", "src/display/presentation/views/script/DisplayPlayback.ys"),
+    ].into_iter().map(|(name, path)| (name.to_owned(), fs::read_to_string(root.join(path)).unwrap())).collect::<Vec<_>>();
     let build = JvmBuild {
         javac,
         release: 17,

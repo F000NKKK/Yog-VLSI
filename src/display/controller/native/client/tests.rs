@@ -82,3 +82,95 @@ fn display_world_surface_matches_original_packed_vertices() {
         }
     }
 }
+
+#[test]
+fn playback_preserves_redraw_lifetime_age_and_aspect() {
+    use yog_script_native::YsDisplayPlayback;
+    const MS: u64 = 1_000_000;
+    // The old client used Duration comparisons and binary32 age arithmetic.
+    // Test the generated state machine, including duplicate packet refreshes,
+    // a frozen picture, and an animated picture at the exact redraw boundary.
+    let mut cases = 0;
+    for created in [0, 1, 1 << 63, u64::MAX - 4_000 * MS] {
+        for age in [0, 1, 20, 1 << 24, 1 << 63, u64::MAX] {
+            for spins in [false, true] {
+                for aspect in [1.0, 16.0 / 9.0, 9.0 / 16.0] {
+                    let mut playback = YsDisplayPlayback::new(created, age, spins);
+                    let mut heard = created;
+                    let mut drawn: Option<u64> = None;
+                    let start = BlockPos { x: 1, y: 2, z: 3 };
+                    for delta in [
+                        0,
+                        1,
+                        32 * MS,
+                        33 * MS - 1,
+                        33 * MS,
+                        33 * MS + 1,
+                        66 * MS,
+                        999 * MS,
+                        1_000 * MS,
+                        1_033 * MS,
+                        2_999 * MS,
+                        3_000 * MS,
+                        3_999 * MS,
+                        4_000 * MS,
+                    ] {
+                        let now = created.saturating_add(delta);
+                        if matches!(delta, 1_000_000_000) {
+                            playback.ys_Heard(now);
+                            heard = now;
+                        }
+                        let expected = drawn.is_none_or(|last| {
+                            spins
+                                && Duration::from_nanos(now.saturating_sub(last))
+                                    >= Duration::from_millis(33)
+                        });
+                        assert_eq!(playback.ys_NeedsRedraw(now), expected);
+                        assert_eq!(playback.ys_Elapsed(now), now.saturating_sub(created));
+                        assert_eq!(
+                            playback.ys_IsExpired(now),
+                            Duration::from_nanos(now.saturating_sub(heard))
+                                >= Duration::from_secs(3)
+                        );
+                        let mut calls = 0;
+                        let mut clocks = 0;
+                        playback.ys_Refresh(
+                            now,
+                            TICKS_PER_SECOND as f32,
+                            |ns| {
+                                clocks += 1;
+                                assert_eq!(ns, now - created);
+                                Duration::from_nanos(ns).as_secs_f32()
+                            },
+                            |ticks| {
+                                calls += 1;
+                                let reference = age as f32
+                                    + Duration::from_nanos(now - created).as_secs_f32()
+                                        * TICKS_PER_SECOND as f32;
+                                assert_eq!(ticks.to_bits(), reference.to_bits());
+                                aspect
+                            },
+                        );
+                        assert_eq!(clocks, usize::from(expected));
+                        assert_eq!(calls, usize::from(expected));
+                        if expected {
+                            drawn = Some(now);
+                        }
+                        let surface = playback.ys_Surface(start, Facing::E.word(), 8.0);
+                        let capture = Capture {
+                            camera: Vec3::ZERO,
+                            vertices: RefCell::new(Vec::new()),
+                        };
+                        surface.ys_Draw(&capture);
+                        assert_eq!(
+                            capture.vertices.into_inner(),
+                            reference(start, Facing::E, 8.0, 8.0 / aspect, Vec3::ZERO)
+                        );
+                        cases += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(cases, 2016);
+}

@@ -146,7 +146,7 @@ fn a_new_incarnation_replaces_equal_version_and_ignores_old_frames() {
     assert_eq!(shown.frame.ops, replacement.ops);
     assert_eq!(shown.frame.instance, replacement.instance);
     assert_eq!(shown.texture.unwrap().handle, 19);
-    assert!(shown.drawn.is_none());
+    assert!(shown.playback.ys_NeedsRedraw(cache.timestamp(now)));
     original.version += 1;
     cache.receive(original.clone(), now);
     original.size = 0;
@@ -275,4 +275,71 @@ fn frame_stamp_matches_legacy_delivery_rules() {
         }
     }
     assert_eq!(checked, 800_000);
+}
+
+#[test]
+fn duplicate_delivery_keeps_animation_origin_and_new_version_restarts_it() {
+    let mut cache = DisplayFrames::default();
+    let now = Instant::now();
+    let mut picture = frame(8, 1);
+    picture.age = 20;
+    picture.ops.push(gpu::Op::Draw(gpu::Draw {
+        mode: gpu::mode::LINES,
+        color: 255,
+        turn: [0; 3],
+        spin: [1, 0, 0],
+        scale: 32,
+        vertices: vec![],
+        indices: vec![],
+    }));
+    cache.receive(picture.clone(), now);
+    let at = cache.timestamp(now);
+    let show = cache.visible.get_mut(&key(OVERWORLD)).unwrap();
+    show.playback.ys_Refresh(
+        at,
+        20.0,
+        |_| 0.0,
+        |ticks| {
+            assert_eq!(ticks, 20.0);
+            1.0
+        },
+    );
+
+    // A heartbeat carries a newer age but the same picture identity.
+    // It may extend the lifetime, not restart animation or invalidate the texture.
+    let later = now + Duration::from_secs(2);
+    picture.age = 999;
+    cache.receive(picture.clone(), later);
+    let at = cache.timestamp(later);
+    let show = cache.visible.get_mut(&key(OVERWORLD)).unwrap();
+    assert_eq!(show.playback.ys_Elapsed(at), 2_000_000_000);
+    show.playback.ys_Refresh(
+        at,
+        20.0,
+        |ns| Duration::from_nanos(ns).as_secs_f32(),
+        |ticks| {
+            assert_eq!(ticks, 60.0);
+            2.0
+        },
+    );
+    let at = cache.timestamp(later + Duration::from_secs(1));
+    assert!(!cache.visible[&key(OVERWORLD)].playback.ys_IsExpired(at));
+
+    picture.version += 1;
+    picture.age = 5;
+    let replacement = later + Duration::from_millis(1);
+    cache.receive(picture, replacement);
+    let at = cache.timestamp(replacement);
+    let show = cache.visible.get_mut(&key(OVERWORLD)).unwrap();
+    assert_eq!(show.playback.ys_Elapsed(at), 0);
+    assert!(show.playback.ys_NeedsRedraw(at));
+    show.playback.ys_Refresh(
+        at,
+        20.0,
+        |_| 0.0,
+        |ticks| {
+            assert_eq!(ticks, 5.0);
+            1.0
+        },
+    );
 }

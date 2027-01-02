@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compile the authored value type on the JVM and compare unsigned frame rules.
+# Compile the authored frame identity and playback on the JVM; verify both policies.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 root=$PWD
